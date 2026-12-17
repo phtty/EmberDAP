@@ -229,6 +229,7 @@ QTabWidget#docTabs::pane {
     background: #ffffff; border: 1px solid #dbe4ef; border-radius: 10px; top: -1px;
 }
 QTabWidget#docTabs::tab-bar { left: 0px; }
+QTabWidget#docTabs QTabBar { qproperty-drawBase: 0; background: transparent; }
 QTabBar::tab {
     background: #eef4fb; color: #4a6788; border: 1px solid #dbe4ef; border-bottom: none;
     border-top-left-radius: 8px; border-top-right-radius: 8px;
@@ -391,6 +392,7 @@ QTabWidget#docTabs::pane {
     background: #1b1713; border: 1px solid #3d2f22; border-radius: 10px; top: -1px;
 }
 QTabWidget#docTabs::tab-bar { left: 0px; }
+QTabWidget#docTabs QTabBar { qproperty-drawBase: 0; background: transparent; }
 QTabBar::tab {
     background: #241d16; color: #c9ad8e; border: 1px solid #3d2f22; border-bottom: none;
     border-top-left-radius: 8px; border-top-right-radius: 8px;

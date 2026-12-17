@@ -68,6 +68,16 @@ assert (c.red(), c.green(), c.blue()) == (18, 16, 13)
 pt = win.log_view.mapTo(win, win.log_view.rect().center() + QPoint(0, 10)); c = pm.pixelColor(int(pt.x()*dpr), int(pt.y()*dpr))
 print("dark log bg:", c.red(), c.green(), c.blue())
 assert (c.red(), c.green(), c.blue()) == (23, 19, 15)
+# dark mode: open files and ensure no white base line around the tab bar
+win._open_file_into_tab(FIXTURES / "sample-a.bin", 0x08000000)
+QTest.qWait(300)
+win.grab().save(str(ev / "ui-emberdap-dark-tabs.png"))
+pm2 = win.grab().toImage(); dpr2 = pm2.devicePixelRatio()
+tb = win.doc_tabs.tabBar()
+for yy in range(1, 7):
+    pt = tb.mapTo(win, QPoint(tb.width() - 30, yy))
+    c = pm2.pixelColor(int(pt.x() * dpr2), int(pt.y() * dpr2))
+    assert c.red() < 150 and c.green() < 150 and c.blue() < 150, (yy, c.red(), c.green(), c.blue())
 # reset light
 win._apply_theme(False); QTest.qWait(200)
 win.close(); app.quit()

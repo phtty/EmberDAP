@@ -17,13 +17,12 @@ from PySide6.QtWidgets import QApplication
 
 app = QApplication.instance() or QApplication(_sys.argv)
 
-# Isolate QSettings into a temporary INI file so tests never touch real user settings.
-_tmp_settings = tempfile.mkdtemp(prefix="emberdap-settings-test-")
-QSettings.setDefaultFormat(QSettings.IniFormat)
-QSettings.setPath(QSettings.IniFormat, QSettings.UserScope, _tmp_settings)
-
+import emberdap.gui.main_window as _mw_mod  # noqa: E402
 from emberdap.gui.main_window import MainWindow  # noqa: E402
 from emberdap.gui.multi_flash_dialog import ProbeFlashWorker  # noqa: E402
+
+# Isolate MainWindow's QSettings into a temporary INI file.
+_ini_path = tempfile.mktemp(prefix="emberdap-settings-test-", suffix=".ini")
 
 
 def run_worker_reset_check(auto_reset: bool) -> int:
@@ -67,7 +66,9 @@ def run_worker_reset_check(auto_reset: bool) -> int:
     assert done and done[0][1] is True, done
     return FakeTarget.reset_count
 
-with patch("emberdap.gui.main_window.CmsisDapProbe.list_devices", staticmethod(lambda: [])):
+with patch("emberdap.gui.main_window.CmsisDapProbe.list_devices", staticmethod(lambda: [])), \
+     patch.object(_mw_mod, "QSettings",
+                  lambda *a, **k: QSettings(_ini_path, QSettings.IniFormat)):
     win = MainWindow(ASSETS)
     win.show()
     app.processEvents()

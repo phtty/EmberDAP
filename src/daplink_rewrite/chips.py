@@ -52,6 +52,10 @@ class ChipInfo:
     uid_size: int
     builtin: bool = True
     extra: dict[str, Any] = field(default_factory=dict)
+    family: str = ""
+    source_pack: str = ""
+    profile_id: str = ""
+    adapter_id: str = ""
 
     @property
     def vendor_name(self) -> str:
@@ -117,6 +121,12 @@ class ChipDatabase:
 
     def models(self, vendor: str, series: str) -> list[str]:
         return list(self._raw.get(vendor, {}).get(series, {}).keys())
+
+    def chip_for(self, vendor: str, series: str, model: str) -> ChipInfo | None:
+        info = self._raw.get(vendor, {}).get(series, {}).get(model)
+        if not isinstance(info, dict):
+            return None
+        return self._to_chip(vendor, series, model, info)
 
     def find(self, model: str) -> list[ChipInfo]:
         key = model.strip().lower()

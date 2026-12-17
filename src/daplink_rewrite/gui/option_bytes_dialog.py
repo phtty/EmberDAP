@@ -22,7 +22,8 @@ from ..option_hw import (
 
 class OptionBytesDialog(QDialog):
     def __init__(self, parent, cfg_path: Path | None, chip, probe_id: str, clock: int, port: str,
-                 opt_flm_path: Path | None = None, db=None, preset_rdp_level0: bool = False):
+                 opt_flm_path: Path | None = None, db=None, preset_rdp_level0: bool = False,
+                 adapter=None):
         super().__init__(parent)
         self.setWindowTitle(f"选项字节配置 - {chip.model}")
         self.resize(920, 600)
@@ -33,18 +34,24 @@ class OptionBytesDialog(QDialog):
         self.opt_flm_path = opt_flm_path
         self.db = db
         self.preset_rdp_level0 = preset_rdp_level0
+        self.adapter = adapter
         self.config: OptionConfig | None = load_option_config(cfg_path)
         self.raw_words: list[int] = [0] * (self.config.word_count if self.config else 0)
         self._read_done = False
-        self.is_stm32f4 = is_stm32f4_opt_flm(
-            opt_flm_path.name if opt_flm_path is not None else (chip.algooptb or ""))
+        self.is_stm32f4 = (
+            getattr(adapter, "adapter_id", "") == "stm32f4"
+            if adapter is not None else
+            is_stm32f4_opt_flm(
+                opt_flm_path.name if opt_flm_path is not None else (chip.algooptb or ""))
+        )
         self._widgets: dict[tuple[int, str], object] = {}
         self._build()
         self._render_fields()
         if self.preset_rdp_level0:
             for (wi, fname), w in self._widgets.items():
-                if fname == "RDP" and isinstance(w, QComboBox):
-                    idx = w.findData(0xAA)
+                if isinstance(w, QComboBox) and fname.upper() in ("RDP", "FAP"):
+                    val = 0xAA if fname.upper() == "RDP" else 0xA5
+                    idx = w.findData(val)
                     if idx >= 0:
                         w.setCurrentIndex(idx)
             self.detail.setPlainText(
@@ -57,10 +64,16 @@ class OptionBytesDialog(QDialog):
         self.lbl_info = QLabel()
         v.addWidget(self.lbl_info)
         if self.config is not None:
-            self.lbl_info.setText(
-                f"配置: {self.config.path.name}  地址: 0x{self.config.address:08X}  "
-                f"掩码: {self.config.mask.hex(' ').upper()}  选项字节数: {self.config.word_count}"
-            )
+            if self.adapter is not None:
+                self.lbl_info.setText(
+                    f"配置: {self.config.path.name}  适配器: {self.adapter.display_name}  "
+                    f"选项字节数: {self.config.word_count}"
+                )
+            else:
+                self.lbl_info.setText(
+                    f"配置: {self.config.path.name}  地址: 0x{self.config.address:08X}  "
+                    f"掩码: {self.config.mask.hex(' ').upper()}  选项字节数: {self.config.word_count}"
+                )
         self.table = QTableWidget(0, 5)
         self.table.setHorizontalHeaderLabels(["字段", "类型", "位", "当前值", "说明 / 选项"])
         self.table.horizontalHeader().setSectionResizeMode(QHeaderView.Stretch)
@@ -72,8 +85,19 @@ class OptionBytesDialog(QDialog):
         self.detail.setMaximumHeight(110)
         v.addWidget(self.detail)
         row = QHBoxLayout()
-        self.btn_unlock = QPushButton("解锁 (RDP=0)")
-        self.btn_unlock.setToolTip("将 RDP 预置为 Level 0，随后可点击“编程选项字节”执行解除读保护")
+        unlock_text, unlock_tip = "解锁 (RDP=0)", "将 RDP 预置为 Level 0，随后可点击“编程选项字节”执行解除读保护"
+        if self.config is not None:
+            field_names = {f.name.upper() for ob in self.config.option_bytes for f in ob.fields}
+            if "RDP" in field_names:
+                pass
+            elif "FAP" in field_names:
+                unlock_text = "解锁 (FAP=0xA5)"
+                unlock_tip = "将 FAP 预置为 0xA5（解除访问保护），随后点击“编程选项字节”写入"
+            elif "SPC" in field_names:
+                unlock_text = "解锁 (SPC=0xAA)"
+                unlock_tip = "将 SPC 预置为 0xAA（无保护），随后点击“编程选项字节”写入"
+        self.btn_unlock = QPushButton(unlock_text)
+        self.btn_unlock.setToolTip(unlock_tip)
         self.btn_unlock.clicked.connect(self._preset_unlock)
         self.btn_read = QPushButton("从芯片读取")
         self.btn_read.clicked.connect(self.read_from_target)
@@ -92,17 +116,23 @@ class OptionBytesDialog(QDialog):
         self.btn_write.setEnabled(False)  # requires a successful read first
 
     def _preset_unlock(self) -> None:
-        for (_wi, fname), w in self._widgets.items():
-            if fname.upper() == "RDP" and isinstance(w, QComboBox):
-                idx = w.findData(0xAA)
-                if idx >= 0:
-                    w.setCurrentIndex(idx)
-                    self.detail.appendPlainText(
-                        "解锁模式：已将 RDP 预置为 Level 0 (0xAA)。请先“从芯片读取”确认其它字段，"
-                        "再点击“编程选项字节”执行擦除+写入（会要求高风险确认）。"
-                    )
-                    return
-        self.detail.appendPlainText("当前芯片的选项字节配置中没有 RDP 字段，无法预置解锁。")
+        # STM32 uses RDP; Artery uses FAP.  Pre-select the safe/unlocked value.
+        for target_name, value, label in (
+            ("RDP", 0xAA, "RDP Level 0 (0xAA)"),
+            ("FAP", 0xA5, "FAP 解除保护 (0xA5)"),
+            ("SPC", 0xAA, "SPC 无保护 (0xAA)"),
+        ):
+            for (_wi, fname), w in self._widgets.items():
+                if fname.upper() == target_name and isinstance(w, QComboBox):
+                    idx = w.findData(value)
+                    if idx >= 0:
+                        w.setCurrentIndex(idx)
+                        self.detail.appendPlainText(
+                            f"解锁模式：已将 {target_name} 预置为 {label}。"
+                            "请先“从芯片读取”确认其它字段，再点击“编程选项字节”执行擦除+写入（会要求高风险确认）。"
+                        )
+                        return
+        self.detail.appendPlainText("当前芯片的选项字节配置中没有 RDP/FAP/SPC 字段，无法预置解锁。")
 
     def _render_fields(self) -> None:
         cfg = self.config
@@ -155,10 +185,14 @@ class OptionBytesDialog(QDialog):
                         w.setCurrentIndex(idx)
                 elif isinstance(w, QLineEdit):
                     w.setText(f"0x{val:X}")
-        src = "FLASH_OPTCR @ 0x40023C14" if self.is_stm32f4 else f"0x{cfg.address:08X}"
+        if self.adapter is not None:
+            src = self.adapter.read_source(self.chip, cfg)
+        else:
+            src = "FLASH_OPTCR @ 0x40023C14" if self.is_stm32f4 else f"0x{cfg.address:08X}"
+        wfmt = "08X" if any(ob.size > 16 for ob in cfg.option_bytes) else "04X"
         self.detail.setPlainText(
             f"读取来源: {src}\n" +
-            "当前原始字: " + " ".join(f"{w:04X}" for w in self.raw_words) + "\n" +
+            "当前原始字: " + " ".join(format(w & 0xFFFFFFFF, wfmt) for w in self.raw_words) + "\n" +
             "\n".join(
                 f"[{wi}] {ob.name}: " + ", ".join(f"{k}=0x{v:X}" for k, v in decoded[wi].items())
                 for wi, ob in enumerate(cfg.option_bytes)
@@ -191,7 +225,7 @@ class OptionBytesDialog(QDialog):
         if cfg is None:
             return
         try:
-            if self.db is not None and self.chip.algooptb:
+            if self.adapter is None and self.db is not None and self.chip.algooptb:
                 p = self.db.flm_path(self.chip.algooptb)
                 if p is not None:
                     self.opt_flm_path = p
@@ -199,26 +233,38 @@ class OptionBytesDialog(QDialog):
             with CmsisDapProbe.open_first(self.probe_id or None) as probe:
                 probe.connect(self.port, self.clock)
                 t = CortexMTarget(probe)
-                words, raw = read_option_words(t, cfg, self.is_stm32f4)
+                if self.adapter is not None:
+                    result = self.adapter.read(t, self.chip, cfg)
+                    words = result.words
+                    detail = result.detail
+                else:
+                    words, raw = read_option_words(t, cfg, self.is_stm32f4)
+                    detail = ""
                 probe.disconnect()
             self.raw_words = words
             self._read_done = True
-            self.btn_write.setEnabled(self.opt_flm_path is not None)
+            self.btn_write.setEnabled(self.adapter is not None or self.opt_flm_path is not None)
             self._set_widget_values()
             if self.preset_rdp_level0:
                 for (wi, fname), w in self._widgets.items():
-                    if fname == "RDP" and isinstance(w, QComboBox):
-                        idx = w.findData(0xAA)
-                        if idx >= 0:
-                            w.setCurrentIndex(idx)
-            self.detail.appendPlainText("读取成功；当前值已回填（修改后点击“编程选项字节”写入）。")
+                    if isinstance(w, QComboBox):
+                        upper = fname.upper()
+                        val = 0xAA if upper in ("RDP", "SPC") else (0xA5 if upper == "FAP" else None)
+                        if val is not None:
+                            idx = w.findData(val)
+                            if idx >= 0:
+                                w.setCurrentIndex(idx)
+            self.detail.appendPlainText(
+                "读取成功；当前值已回填（修改后点击“编程选项字节”写入）。"
+                + (f"\n{detail}" if detail else "")
+            )
         except Exception as exc:  # noqa: BLE001
             QMessageBox.warning(self, "读取失败", f"{type(exc).__name__}: {exc}")
 
     def write_to_target(self) -> None:
         cfg = self.config
-        if cfg is None or self.opt_flm_path is None:
-            QMessageBox.warning(self, "不可写入", "缺少选项字节 FLM 或配置。")
+        if cfg is None or (self.adapter is None and self.opt_flm_path is None):
+            QMessageBox.warning(self, "不可写入", "缺少选项字节 FLM/适配器或配置。")
             return
         if not self._read_done:
             QMessageBox.information(self, "提示", "请先点击“从芯片读取”，确认当前配置后再写入。")
@@ -226,16 +272,22 @@ class OptionBytesDialog(QDialog):
         try:
             values = self._collect_values()
             words = cfg.compose(values, self.raw_words)
-            data = cfg.words_to_bytes(words)
+            if self.adapter is None:
+                data = cfg.words_to_bytes(words)
         except Exception as exc:  # noqa: BLE001
             QMessageBox.warning(self, "输入错误", str(exc))
             return
+        if self.adapter is not None:
+            source = self.adapter.read_source(self.chip, cfg)
+        else:
+            source = "FLASH_OPTCR(0x40023C14)" if self.is_stm32f4 else hex(cfg.address)
+        wfmt = "08X" if any(ob.size > 16 for ob in cfg.option_bytes) else "04X"
         msg = (
             "即将编程目标芯片的选项字节！\n"
-            f"来源/地址: {'FLASH_OPTCR(0x40023C14)' if self.is_stm32f4 else hex(cfg.address)}\n"
-            f"新值: {' '.join(f'{w:04X}' for w in words)}\n"
+            f"来源/地址: {source}\n"
+            f"新值: {' '.join(format(w & 0xFFFFFFFF, wfmt) for w in words)}\n"
         )
-        if self.is_stm32f4:
+        if self.is_stm32f4 and len(words) >= 2 and all(ob.size == 16 for ob in cfg.option_bytes[:2]):
             msg += f"OPTCR 写入值: 0x{(words[1] << 16) | words[0]:08X}\n"
         msg += (
             "\n写选项字节（尤其是 RDP 读保护位）可能导致芯片无法继续调试或不可恢复，"
@@ -247,18 +299,27 @@ class OptionBytesDialog(QDialog):
             with CmsisDapProbe.open_first(self.probe_id or None) as probe:
                 probe.connect(self.port, self.clock)
                 t = CortexMTarget(probe)
-                old_rdp = self.raw_words[0] >> 8 & 0xFF if self.raw_words else None
-                new_words = write_option_words(
-                    t, cfg, words, self.opt_flm_path, self.chip,
-                    self.is_stm32f4, reset_after=True,
-                )
+                old_rdp = (self.raw_words[0] >> 8 & 0xFF) if (self.is_stm32f4 and self.raw_words) else None
+                adapter_detail = ""
+                if self.adapter is not None:
+                    result = self.adapter.write(
+                        t, self.chip, cfg, words,
+                        flm_path=self.opt_flm_path, reset_after=True,
+                    )
+                    new_words = result.words
+                    adapter_detail = result.detail
+                else:
+                    new_words = write_option_words(
+                        t, cfg, words, self.opt_flm_path, self.chip,
+                        self.is_stm32f4, reset_after=True,
+                    )
                 probe.disconnect()
             self.raw_words = new_words
             self._set_widget_values()
-            self.detail.appendPlainText("写入、回读校验并复位成功。")
-            new_rdp = self.raw_words[0] >> 8 & 0xFF if self.raw_words else None
-            extra = ""
-            if self.is_stm32f4 and old_rdp not in (None, 0xAA) and new_rdp == 0xAA:
+            self.detail.appendPlainText("写入、回读校验并复位成功。" + (f"\n{adapter_detail}" if adapter_detail else ""))
+            new_rdp = (self.raw_words[0] >> 8 & 0xFF) if (self.is_stm32f4 and self.raw_words) else None
+            extra = ("\n\n" + adapter_detail) if adapter_detail else ""
+            if self.is_stm32f4 and old_rdp not in (None, 0xAA) and new_rdp == 0xAA and not extra:
                 extra = "\n\n已解除读保护：主 Flash 已由芯片整片擦除，请重新烧录固件。"
             QMessageBox.information(self, "完成", "选项字节已写入并校验通过（已复位生效）。" + extra)
         except Exception as exc:  # noqa: BLE001

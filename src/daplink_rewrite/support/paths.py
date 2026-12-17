@@ -1,0 +1,60 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (C) 2026 EmberDAP contributors
+"""Application data, support-pack and built-in profile path resolution."""
+from __future__ import annotations
+
+import os
+import sys
+from pathlib import Path
+
+
+def app_data_dir() -> Path:
+    """Per-user writable data directory (never the installation directory)."""
+    override = os.environ.get("EMBERDAP_HOME")
+    if override:
+        path = Path(override)
+    elif sys.platform == "win32":
+        base = os.environ.get("LOCALAPPDATA") or os.environ.get("APPDATA") or str(Path.home())
+        path = Path(base) / "EmberDAP"
+    elif sys.platform == "darwin":
+        path = Path.home() / "Library" / "Application Support" / "EmberDAP"
+    else:
+        path = Path.home() / ".config" / "emberdap"
+    path.mkdir(parents=True, exist_ok=True)
+    return path
+
+
+def user_packs_dir() -> Path:
+    path = app_data_dir() / "packs"
+    path.mkdir(parents=True, exist_ok=True)
+    return path
+
+
+def user_profiles_dir() -> Path:
+    path = app_data_dir() / "profiles"
+    path.mkdir(parents=True, exist_ok=True)
+    return path
+
+
+def pack_cache_dir() -> Path:
+    path = app_data_dir() / "cache"
+    path.mkdir(parents=True, exist_ok=True)
+    return path
+
+
+def builtin_profiles_dirs() -> list[Path]:
+    """Candidate locations of the shipped sidecar option profiles."""
+    dirs: list[Path] = []
+    env = os.environ.get("EMBERDAP_PROFILES")
+    if env:
+        dirs.append(Path(env))
+    # Source tree: src/daplink_rewrite/support/paths.py -> project root
+    dirs.append(Path(__file__).resolve().parents[3] / "profiles")
+    # PyInstaller onedir: data files are next to _internal or inside it.
+    meipass = getattr(sys, "_MEIPASS", None)
+    if meipass:
+        dirs.append(Path(meipass) / "profiles")
+    exe = Path(sys.executable).resolve().parent
+    dirs.append(exe / "profiles")
+    dirs.append(exe / "_internal" / "profiles")
+    return [d for d in dirs if d.is_dir()]

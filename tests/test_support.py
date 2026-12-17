@@ -1,0 +1,459 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (C) 2026 EmberDAP contributors
+"""Unit tests for the modular support-pack subsystem and option adapters."""
+from __future__ import annotations
+
+import json
+import sys
+import tempfile
+import unittest
+import zipfile
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "src"))
+
+from daplink_rewrite.chips import ChipInfo, AlgoProgram
+from daplink_rewrite.option_bytes import load_option_config
+from daplink_rewrite.support.adapters import (
+    At32F455OptionAdapter,
+    Gd32H7OptionAdapter,
+    Stm32F4OptionAdapter,
+    Stm32H7OptionAdapter,
+)
+from daplink_rewrite.support.bootstrap import build_container
+from daplink_rewrite.support.cmsis_pack import CmsisPackLoader
+from daplink_rewrite.support.chip_catalog import PackChipDatabase
+from daplink_rewrite.support.container import Container
+from daplink_rewrite.support.interfaces import (
+    LoadedPack,
+    OptionByteAdapter,
+    SupportPackLoader,
+)
+from daplink_rewrite.support.registry import SupportRegistry
+
+
+def _demo_chip(vendor="TestVendor", family="TESTFAM", series="TEST Series",
+               model="TESTCHIP1", **extra) -> ChipInfo:
+    return ChipInfo(
+        vendor=vendor, series=series, model=model,
+        rambase=0x20000000, ramsize=0x4000,
+        algooptb=extra.pop("algooptb", ""), obconfig=extra.pop("obconfig", ""),
+        algoprog=extra.pop("algoprog", (AlgoProgram("test.FLM", 0x08000000, 0x10000),)),
+        ap=0, uid_addr=0, uid_size=0, builtin=False,
+        extra={"flash_ranges": [(0x08000000, 0x08010000)]},
+        family=family, source_pack=extra.pop("source_pack", ""),
+        adapter_id=extra.pop("adapter_id", ""),
+        profile_id=extra.pop("profile_id", ""),
+    )
+
+
+class FakeLoader:
+    def __init__(self, devices, algorithms=None):
+        self._devices = list(devices)
+        self._algos = algorithms or {}
+
+    def can_load(self, source: Path) -> bool:
+        return source.suffix == ".pack"
+
+    def load(self, source: Path, cache_dir: Path) -> LoadedPack:
+        return LoadedPack(
+            name="FakePack", vendor="TestVendor", version="1.0.0",
+            path=source, devices=tuple(self._devices),
+            algorithms=dict(self._algos),
+        )
+
+
+class SupportCoreTests(unittest.TestCase):
+    def test_container_collections_and_singletons(self):
+        c = Container()
+        c.register("svc", instance="hello")
+        self.assertEqual(c.resolve("svc"), "hello")
+        c = build_container()
+        adapters = c.resolve_all(OptionByteAdapter)
+        self.assertEqual({a.adapter_id for a in adapters},
+                         {"stm32f4", "stm32h7", "at32f455", "gd32h7"})
+        self.assertEqual(len(c.resolve_all(SupportPackLoader)), 1)
+
+    def test_registry_matches_profiles_and_injects_adapter(self):
+        with tempfile.TemporaryDirectory() as td:
+            tmp = Path(td)
+            prof_dir = tmp / "profiles"
+            prof_dir.mkdir()
+            (prof_dir / "test.json").write_text(json.dumps({
+                "adapter": "fake",
+                "match": {"vendors": ["TestVendor"], "families": ["TESTFAM"]},
+                "uid": {"addr": "0x1000", "size": 4}, "ap": 2,
+                "option_bytes": [{
+                    "name": "OB0", "size": 32,
+                    "fields": [{"name": "VAL", "type": "edit", "bits": [7, 0], "default": "0x12"}],
+                }],
+            }), encoding="utf-8")
+
+            class FakeAdapter:
+                adapter_id = "fake"
+                display_name = "Fake"
+
+                def supports(self, chip, profile):
+                    return profile.adapter_id == self.adapter_id
+
+                def read(self, target, chip, profile):
+                    from daplink_rewrite.support.interfaces import OptionByteResult
+                    return OptionByteResult([0])
+
+                def write(self, target, chip, profile, words, *, flm_path=None, reset_after=True):
+                    from daplink_rewrite.support.interfaces import OptionByteResult
+                    return OptionByteResult(words)
+
+                def read_source(self, chip, profile):
+                    return "fake"
+
+            c = Container()
+            c.register_collection_item(SupportPackLoader, FakeLoader([_demo_chip()]))
+            c.register_collection_item(OptionByteAdapter, FakeAdapter())
+            reg = SupportRegistry.from_directories(
+                c.resolve_all(SupportPackLoader), c.resolve_all(OptionByteAdapter),
+                [prof_dir], [], tmp / "cache",
+            )
+            reg.load_pack(tmp / "x.pack")
+            db = PackChipDatabase(reg)
+            self.assertEqual(db.stats()["models"], 1)
+            chip = db.find("TESTCHIP1")[0]
+            self.assertEqual(chip.adapter_id, "fake")
+            self.assertEqual(chip.uid_addr, 0x1000)
+            self.assertEqual(chip.ap, 2)
+            self.assertIsNotNone(db.option_profile(chip))
+            self.assertIsInstance(db.option_adapter(chip), FakeAdapter)
+
+    def test_cmsis_pack_loader_minimal_pack(self):
+        pdsc = """<?xml version="1.0" encoding="UTF-8"?>
+<package schemaVersion="1.4" xmlns:xs="http://www.w3.org/2001/XMLSchema-instance">
+  <vendor>TestVendor</vendor><name>TestPack</name>
+  <description>Minimal test pack</description><url>https://example.invalid</url>
+  <releases><release version="1.0.0">initial</release></releases>
+  <devices>
+    <family Dfamily="TestFamily" Dvendor="TestVendor:1">
+      <device Dname="TESTCHIP1">
+        <memory name="Flash" access="rx" start="0x08000000" size="0x10000" default="1" startup="1"/>
+        <memory name="RAM" access="rwx" start="0x20000000" size="0x4000" default="1"/>
+        <algorithm name="Flash/test.FLM" start="0x08000000" size="0x10000" default="1"/>
+        <algorithm name="Flash/test_OPT.FLM" start="0x1FFFC000" size="0x4" default="0"/>
+      </device>
+    </family>
+  </devices>
+</package>
+"""
+        with tempfile.TemporaryDirectory() as td:
+            tmp = Path(td)
+            pack = tmp / "TestVendor.TestPack.1.0.0.pack"
+            with zipfile.ZipFile(pack, "w") as z:
+                z.writestr("TestVendor.TestPack.pdsc", pdsc)
+                z.writestr("Flash/test.FLM", b"FAKE-FLM-MAIN")
+                z.writestr("Flash/test_OPT.FLM", b"FAKE-FLM-OPT")
+            loaded = CmsisPackLoader().load(pack, tmp / "cache")
+            self.assertEqual(len(loaded.devices), 1)
+            dev = loaded.devices[0]
+            self.assertEqual(dev.model, "TESTCHIP1")
+            self.assertEqual(dev.rambase, 0x20000000)
+            self.assertEqual(dev.algoprog[0].algorithm, "test.FLM")
+            self.assertEqual(dev.algooptb, "test_OPT.FLM")
+            self.assertTrue(loaded.algorithms["test.FLM"].is_file())
+            self.assertEqual(loaded.algorithms["test.FLM"].read_bytes(), b"FAKE-FLM-MAIN")
+
+
+class FakeRegsTarget:
+    """Small register/memory model for adapter unit tests."""
+
+    def __init__(self):
+        self.regs: dict[int, int] = {}
+        self.bytes_mem: dict[int, int] = {}
+        self.reset_count = 0
+        self.extra = {}
+
+    def read_memory(self, addr: int) -> int:
+        if hasattr(self, "_on_read"):
+            return self._on_read(addr)
+        return self.regs.get(addr, 0)
+
+    def read_memory_block8(self, addr: int, size: int) -> bytes:
+        if hasattr(self, "_read_block8"):
+            return self._read_block8(addr, size)
+        return bytes(self.bytes_mem.get(addr + i, 0) for i in range(size))
+
+    def write_memory(self, addr: int, value: int) -> None:
+        if hasattr(self, "_on_write"):
+            self._on_write(addr, value)
+        else:
+            self.regs[addr] = value
+
+    def write_memory_block8(self, addr: int, data: bytes) -> None:
+        for i, b in enumerate(data):
+            self.bytes_mem[addr + i] = b
+
+    def reset(self) -> None:
+        self.reset_count += 1
+
+
+class H7FakeTarget(FakeRegsTarget):
+    def __init__(self):
+        super().__init__()
+        self.regs.update({
+            0x5200200C: 1, 0x52002018: 1, 0x5200210C: 1,
+            0x5200201C: 0xAA << 8, 0x52002040: 0,
+            0x52002028: 0, 0x52002128: 0, 0x52002030: 0, 0x52002130: 0,
+            0x52002038: 0, 0x52002138: 0,
+        })
+        self._key_seq = []
+        self._opt_seq = []
+        self.bank2_writes = []
+        self.prg_to_cur = {
+            0x52002020: 0x5200201C, 0x52002044: 0x52002040,
+            0x5200202C: 0x52002028, 0x5200212C: 0x52002128,
+            0x52002034: 0x52002030, 0x52002134: 0x52002130,
+            0x5200203C: 0x52002038, 0x5200213C: 0x52002138,
+        }
+
+    def _on_write(self, addr, value):
+        if addr in (0x52002004, 0x52002104):
+            self._key_seq.append((addr, value))
+            if len(self._key_seq) >= 2 and self._key_seq[-2][1] == 0x45670123 and value == 0xCDEF89AB:
+                cr = 0x5200200C if addr == 0x52002004 else 0x5200210C
+                self.regs[cr] = self.regs.get(cr, 1) & ~1
+            return
+        if addr == 0x52002008:
+            self._opt_seq.append(value)
+            if len(self._opt_seq) >= 2 and self._opt_seq[-2] == 0x08192A3B and value == 0x4C5D6E7F:
+                self.regs[0x52002018] = self.regs.get(0x52002018, 1) & ~1
+            return
+        if addr == 0x52002018 and (value & 2):
+            for prg, cur in self.prg_to_cur.items():
+                self.regs[cur] = self.regs.get(prg, 0)
+            self.regs[0x5200201C] &= ~1
+            self.regs[0x52002018] = value & ~2
+            return
+        if addr in (0x5200212C, 0x52002134, 0x5200213C):
+            self.bank2_writes.append(addr)
+        self.regs[addr] = value
+
+
+class At32FakeTarget(FakeRegsTarget):
+    def __init__(self):
+        super().__init__()
+        self.regs = {0x40023C0C: 0, 0x40023C10: 0, 0x40023C1C: 0}
+        self.usd = bytearray(b"\xff" * 96)
+        self._unlock_seq = []
+        self._usdunlock_seq = []
+        self.usd_base = 0x1FFFF800
+
+    def _read_block8(self, addr, size):
+        off = addr - self.usd_base
+        return bytes(self.usd[off:off + size]).ljust(size, b"\xff")
+
+    def _on_write(self, addr, value):
+        if addr == 0x40023C04:
+            self._unlock_seq.append(value)
+            if len(self._unlock_seq) >= 2 and self._unlock_seq[-2:] == [0x45670123, 0xCDEF89AB]:
+                self.regs[0x40023C10] = self.regs.get(0x40023C10, 0) & ~(1 << 7)
+            return
+        if addr == 0x40023C08:
+            self._usdunlock_seq.append(value)
+            if len(self._usdunlock_seq) >= 2 and self._usdunlock_seq[-2:] == [0x45670123, 0xCDEF89AB]:
+                self.regs[0x40023C10] = self.regs.get(0x40023C10, 0) | (1 << 9)
+            return
+        if addr == 0x40023C0C:
+            sts = self.regs.get(addr, 0)
+            self.regs[addr] = sts & ~value
+            return
+        if addr == 0x40023C10:
+            if value & (1 << 5) and value & (1 << 6):
+                self.usd[:] = b"\xff" * 96
+                self.regs[0x40023C0C] |= 0x20
+            self.regs[addr] = value
+            return
+        if self.usd_base <= addr < self.usd_base + 96:
+            if self.regs.get(0x40023C10, 0) & (1 << 4):
+                off = addr - self.usd_base
+                self.usd[off:off + 4] = (value & 0xFFFFFFFF).to_bytes(4, "little")
+            return
+        self.regs[addr] = value
+
+
+class Gd32FakeTarget(FakeRegsTarget):
+    EFT = (0x5200201C, 0x52002050, 0x52002028, 0x52002030, 0x52002038, 0x52002040)
+    MDF = (0x52002020, 0x52002054, 0x5200202C, 0x52002034, 0x5200203C, 0x52002044)
+
+    def __init__(self):
+        super().__init__()
+        init = (0x01C6AAD0, 0x00000087, 0xFF, 0xFF, 0x3FFFFFFF, 0x1FF00800)
+        for a, v in zip(self.EFT, init):
+            self.regs[a] = v
+        self.regs[0x5200200C] = 1
+        self.regs[0x52002018] = 1
+        self._key_seq = []
+        self._obkey_seq = []
+
+    def _on_write(self, addr, value):
+        if addr == 0x52002004:
+            self._key_seq.append(value)
+            if len(self._key_seq) >= 2 and self._key_seq[-2:] == [0x45670123, 0xCDEF89AB]:
+                self.regs[0x5200200C] &= ~1
+            return
+        if addr == 0x52002008:
+            self._obkey_seq.append(value)
+            if len(self._obkey_seq) >= 2 and self._obkey_seq[-2:] == [0x08192A3B, 0x4C5D6E7F]:
+                self.regs[0x52002018] &= ~1
+            return
+        if addr == 0x52002018 and (value & 2):
+            for eft, mdf in zip(self.EFT, self.MDF):
+                self.regs[eft] = self.regs.get(mdf, 0)
+            self.regs[addr] = value & ~2
+            return
+        self.regs[addr] = value
+
+
+class AdapterTests(unittest.TestCase):
+    def _profile(self, rel: str):
+        prof = load_option_config(ROOT / "profiles" / rel)
+        self.assertIsNotNone(prof)
+        return prof
+
+    def test_profiles_load_and_match(self):
+        f4 = self._profile("stm32f4/stm32f4_STM32F40xxx_41xxx_OPT.json")
+        self.assertEqual(f4.adapter_id, "stm32f4")
+        self.assertTrue(f4.matches(_demo_chip("STM32(意法半导体)", "STM32F407", "STM32F4 Series", "STM32F407VG")))
+        h7 = self._profile("stm32h7/stm32h7_opt.json")
+        self.assertEqual(h7.word_count, 9)
+        at = self._profile("at32f455/at32f455_usd.json")
+        self.assertEqual(at.word_count, 22)
+        self.assertEqual(at.option_bytes[0].offset, 0)
+        gd = self._profile("gd32h7/gd32h7_opt.json")
+        self.assertEqual(gd.word_count, 6)
+        values = [{"BOR_TH": 1}] + [{} for _ in gd.option_bytes[1:]]
+        words = gd.compose(values)
+        self.assertEqual(words[0] & 0xC, 0x4)
+        self.assertGreater(words[0], 0xFFFF)
+
+    def test_stm32f4_adapter_basic(self):
+        adapter = Stm32F4OptionAdapter()
+        prof = self._profile("stm32f4/stm32f4_STM32F40xxx_41xxx_OPT.json")
+        chip = _demo_chip("STM32(意法半导体)", "STM32F407", "STM32F4 Series", "STM32F407VG")
+        chip = ChipInfo(**{**chip.__dict__, "adapter_id": "stm32f4"})
+        self.assertTrue(adapter.supports(chip, prof))
+        t = FakeRegsTarget()
+        t.regs[0x40023C14] = 0x0FFFA5AA
+        t.bytes_mem.update({
+            0x40023C14: 0xAA, 0x40023C15: 0xA5, 0x40023C16: 0xFF, 0x40023C17: 0x0F,
+        })
+        res = adapter.read(t, chip, prof)
+        self.assertEqual(res.words[0], 0xA5AA)
+        self.assertEqual(res.words[1], 0x0FFF)
+
+    def test_stm32h7_adapter_dual_bank(self):
+        adapter = Stm32H7OptionAdapter()
+        prof = self._profile("stm32h7/stm32h7_opt.json")
+        chip = _demo_chip("STM32(意法半导体)", "STM32H743", "STM32H7 Series", "STM32H743VITx")
+        chip = ChipInfo(**{**chip.__dict__, "adapter_id": "stm32h7",
+                           "extra": {"flash_ranges": [(0x08000000, 0x08100000),
+                                                       (0x08100000, 0x08200000)]}})
+        self.assertTrue(adapter.supports(chip, prof))
+        t = H7FakeTarget()
+        res = adapter.read(t, chip, prof)
+        self.assertEqual(len(res.words), 9)
+        self.assertEqual((res.words[0] >> 8) & 0xFF, 0xAA)
+        base = prof.compose([{} for _ in prof.option_bytes], res.words)
+        base[0] = prof.option_bytes[0].fields[4].encode(base[0], 0xAA)
+        base[1] = prof.option_bytes[1].fields[0].encode(base[1], 0x0800)
+        base[1] = prof.option_bytes[1].fields[1].encode(base[1], 0x0800)
+        out = adapter.write(t, chip, prof, base, reset_after=True)
+        self.assertEqual(t.reset_count, 1)
+        self.assertTrue(any(addr == 0x5200213C for addr in t.bank2_writes))
+        self.assertEqual(out.words[1] & 0xFFFF, 0x0800)
+        self.assertEqual((out.words[0] >> 8) & 0xFF, 0xAA)
+
+    def test_stm32h7_adapter_single_bank_skips_bank2(self):
+        adapter = Stm32H7OptionAdapter()
+        prof = self._profile("stm32h7/stm32h7_opt.json")
+        chip = _demo_chip("STM32(意法半导体)", "STM32H723", "STM32H7 Series", "STM32H723ZGT6")
+        chip = ChipInfo(**{**chip.__dict__, "adapter_id": "stm32h7",
+                           "extra": {"flash_ranges": [(0x08000000, 0x08100000)]}})
+        t = H7FakeTarget()
+        res = adapter.read(t, chip, prof)
+        self.assertEqual(res.words[4], 0)
+        self.assertEqual(res.words[6], 0)
+        self.assertEqual(res.words[8], 0)
+        out = adapter.write(t, chip, prof, res.words, reset_after=True)
+        self.assertEqual(t.bank2_writes, [])
+        self.assertEqual(len(out.words), 9)
+
+    def test_at32f455_adapter_roundtrip(self):
+        adapter = At32F455OptionAdapter()
+        prof = self._profile("at32f455/at32f455_usd.json")
+        chip = _demo_chip("Artery(雅特力)", "AT32F455", "AT32F45x Series", "AT32F455CCT7")
+        chip = ChipInfo(**{**chip.__dict__, "adapter_id": "at32f455"})
+        self.assertTrue(adapter.supports(chip, prof))
+        t = At32FakeTarget()
+        t.usd[0:2] = bytes([0xA5, 0x5A])
+        res = adapter.read(t, chip, prof)
+        self.assertEqual(res.words[0], 0xA5)
+        values = [{} for _ in prof.option_bytes]
+        values[0] = {"FAP": 0xA5}
+        values[1] = {"nWDT_ATO_EN": 0}
+        values[2] = {"DATA0": 0x12}
+        words = prof.compose(values, res.words)
+        out = adapter.write(t, chip, prof, words, reset_after=True)
+        self.assertEqual(t.reset_count, 1)
+        self.assertEqual(out.words[2], 0x12)
+        off = prof.option_bytes[2].offset
+        self.assertEqual(t.usd[off], 0x12)
+        self.assertEqual(t.usd[off + 1], 0xED)
+        self.assertTrue(prof.option_bytes[0].requires_inverse)
+
+    def test_at32f455_refuses_high_level_protection(self):
+        adapter = At32F455OptionAdapter()
+        prof = self._profile("at32f455/at32f455_usd.json")
+        chip = _demo_chip("Artery(雅特力)", "AT32F455", "AT32F45x Series", "AT32F455CCT7")
+        chip = ChipInfo(**{**chip.__dict__, "adapter_id": "at32f455"})
+        t = At32FakeTarget()
+        t.usd[0:2] = bytes([0xCC, 0x33])
+        res = adapter.read(t, chip, prof)
+        values = [{} for _ in prof.option_bytes]
+        values[0] = {"FAP": 0xA5}
+        words = prof.compose(values, res.words)
+        with self.assertRaises(RuntimeError):
+            adapter.write(t, chip, prof, words, reset_after=True)
+        t2 = At32FakeTarget()
+        t2.usd[0:2] = bytes([0xA5, 0x5A])
+        res2 = adapter.read(t2, chip, prof)
+        vals2 = [{} for _ in prof.option_bytes]
+        vals2[0] = {"FAP": 0xCC}
+        with self.assertRaises(RuntimeError):
+            adapter.write(t2, chip, prof, prof.compose(vals2, res2.words), reset_after=True)
+
+    def test_gd32h7_adapter_roundtrip(self):
+        adapter = Gd32H7OptionAdapter()
+        prof = self._profile("gd32h7/gd32h7_opt.json")
+        chip = _demo_chip("GigaDevice(兆易创新)", "GD32H737", "GD32H7xx Series", "GD32H737VG")
+        chip = ChipInfo(**{**chip.__dict__, "adapter_id": "gd32h7"})
+        self.assertTrue(adapter.supports(chip, prof))
+        t = Gd32FakeTarget()
+        res = adapter.read(t, chip, prof)
+        self.assertEqual((res.words[0] >> 8) & 0xFF, 0xAA)
+        values = [{} for _ in prof.option_bytes]
+        values[0] = {"BOR_TH": 1, "NWDG_HW": 1, "SPC": 0xAA,
+                     "NRST_DPSLP": 1, "NRST_STDBY": 1,
+                     "FWDGSPD_DPSLP": 1, "FWDGSPD_STDBY": 1,
+                     "ITCMECCEN": 1, "DTCM0ECCEN": 1, "DTCM1ECCEN": 0,
+                     "IOSPDOPEN": 1, "SCR": 0}
+        values[1] = {"ITCM_SZ_SHRRAM": 7, "DTCM_SZ_SHRRAM": 8, "DATA": 0x1234}
+        values[5] = {"BOOT_ADDR0": 0x0800, "BOOT_ADDR1": 0x0800}
+        words = prof.compose(values, res.words)
+        out = adapter.write(t, chip, prof, words, reset_after=True)
+        self.assertEqual(t.reset_count, 1)
+        self.assertEqual((out.words[1] >> 16) & 0xFFFF, 0x1234)
+        self.assertEqual(out.words[0] & 0xC, 0x4)
+        self.assertEqual(t.regs[0x52002018] & 1, 1)
+        self.assertEqual(t.regs[0x5200200C] & 1, 1)
+
+
+if __name__ == "__main__":
+    unittest.main()

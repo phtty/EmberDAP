@@ -12,9 +12,11 @@ Schema:
 """
 from __future__ import annotations
 
+import fnmatch
 import json
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import Any
 
 
 def _int(value, default: int = 0) -> int:
@@ -64,6 +66,9 @@ class OptionByte:
     size: int = 16
     requires_inverse: bool = False
     fields: list[OptionField] = field(default_factory=list)
+    # Optional storage offset (bytes) used by register/memory based adapters.
+    offset: int | None = None
+    meta: dict[str, Any] = field(default_factory=dict)
 
 
 @dataclass
@@ -72,6 +77,12 @@ class OptionConfig:
     address: int
     mask: bytes = b""
     option_bytes: list[OptionByte] = field(default_factory=list)
+    adapter_id: str = ""
+    match: dict[str, Any] = field(default_factory=dict)
+    uid_addr: int = 0
+    uid_size: int = 0
+    ap: int = 0
+    extra: dict[str, Any] = field(default_factory=dict)
 
     @property
     def word_count(self) -> int:
@@ -99,7 +110,8 @@ class OptionConfig:
                     w = f.encode(w, int(values[i][f.name]))
                 elif base_words is None:
                     w = f.encode(w, f.default)
-            words[i] = w & 0xFFFF
+            width = max(1, min(64, int(ob.size or 16)))
+            words[i] = w & ((1 << width) - 1)
         return words
 
     def words_to_bytes(self, words: list[int]) -> bytes:
@@ -107,6 +119,44 @@ class OptionConfig:
 
     def bytes_to_words(self, data: bytes) -> list[int]:
         return [int.from_bytes(data[2 * i:2 * i + 2], "little") for i in range(len(self.option_bytes))]
+
+    def matches(self, chip: Any) -> bool:
+        """Return True if this profile matches a chip (vendor/family/device globs)."""
+        match = self.match or {}
+        if not match or not self.adapter_id:
+            return False
+        vendors = match.get("vendors") or match.get("vendor") or []
+        families = match.get("families") or match.get("family") or match.get("series") or []
+        devices = match.get("devices") or match.get("device") or match.get("models") or []
+        if isinstance(vendors, str):
+            vendors = [vendors]
+        if isinstance(families, str):
+            families = [families]
+        if isinstance(devices, str):
+            devices = [devices]
+
+        def _any(patterns: list[str], candidates: list[str]) -> bool:
+            if not patterns:
+                return True
+            for pat in patterns:
+                p = str(pat).lower()
+                for cand in candidates:
+                    if fnmatch.fnmatch(str(cand).lower(), p):
+                        return True
+            return False
+
+        vendor_name = str(getattr(chip, "vendor", "") or "")
+        vendor_short = getattr(chip, "vendor_name", vendor_name)
+        series = str(getattr(chip, "series", "") or "")
+        model = str(getattr(chip, "model", "") or "")
+        family = str(getattr(chip, "family", "") or "")
+        if not _any(vendors, [vendor_name, str(vendor_short)]):
+            return False
+        if not _any(families, [series, family, f"{series} {family}"]):
+            return False
+        if devices and not _any(devices, [model]):
+            return False
+        return True
 
 
 def load_option_config(path: Path | str | None) -> OptionConfig | None:
@@ -147,15 +197,27 @@ def load_option_config(path: Path | str | None) -> OptionConfig | None:
             size=int(ob.get("size", 16) or 16),
             requires_inverse=bool(ob.get("requires_inverse", False)),
             fields=fields,
+            offset=(int(str(ob["offset"]), 0) if ob.get("offset") is not None else None),
+            meta={k: v for k, v in ob.items() if k not in {
+                "name", "desc", "size", "requires_inverse", "fields", "offset",
+            }},
         ))
     mask_hex = str(raw.get("mask", "")).replace(" ", "")
     try:
         mask = bytes.fromhex(mask_hex)
     except Exception:
         mask = b""
+    uid = raw.get("uid") if isinstance(raw.get("uid"), dict) else {}
+    known = {"address", "mask", "option_bytes", "adapter", "match", "uid", "ap"}
     return OptionConfig(
         path=p,
         address=_int(raw.get("address")),
         mask=mask,
         option_bytes=obs,
+        adapter_id=str(raw.get("adapter") or ""),
+        match=raw.get("match") if isinstance(raw.get("match"), dict) else {},
+        uid_addr=_int(uid.get("addr")),
+        uid_size=_int(uid.get("size")),
+        ap=_int(raw.get("ap")),
+        extra={k: v for k, v in raw.items() if k not in known},
     )

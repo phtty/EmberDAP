@@ -83,6 +83,7 @@ def main() -> int:
         print("PyInstaller is not installed: run `pip install pyinstaller` first")
         return 2
     assets = ROOT / "assets"
+    profiles = ROOT / "profiles"
     if not (assets / "chips_db.json").is_file():
         print(f"missing assets: {assets / 'chips_db.json'}")
         return 2
@@ -92,6 +93,7 @@ def main() -> int:
         "--name", "EmberDAP",
         "--paths", str(ROOT / "src"),
         "--add-data", f"{assets}{sep}assets",
+        "--add-data", f"{profiles}{sep}profiles",
         "--collect-all", "libusb_package",
         "--collect-all", "hidapi",
         "--collect-all", "pyocd",

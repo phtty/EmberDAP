@@ -114,6 +114,24 @@ sudo usermod -aG plugdev $USER
 
 Windows 下 CMSIS-DAP v2 探针需要 WinUSB 驱动（DAPLink/官方工具通常已安装）。
 
+## 芯片支持包与选项字节适配
+
+新架构支持从用户目录加载标准 **CMSIS-Pack（`.pack`）**，并通过侧载 Profile
+与可注入 Adapter 适配选项字节：
+
+- 当前支持范围：**STM32F4、STM32H7、AT32F455、GD32H7**
+- 入口：**设置 → 芯片支持包(&P)...**，支持导入/移除 `.pack`；支持包保存在
+  `%LOCALAPPDATA%\EmberDAP\packs`（Linux 为 `~/.config/emberdap/packs`）
+- 侧载 Profile 位于 `profiles/`，描述选项字节字段、布局、匹配规则、UID/AP
+- 支持包只提供芯片厂商官方器件/内存/FLM/SVD；程序源码仓库不携带厂商 Pack
+- 未导入支持包时仍回退到 `assets/` 参考数据，便于与旧实现对照
+- 新增芯片只需新增 Adapter 并在 `bootstrap.py` 注册 + 添加 Profile JSON，
+  无需修改 GUI；详细说明见 [`docs/support-packs.md`](docs/support-packs.md)
+
+选项字节适配状态：STM32F4 沿用已验证流程并在新架构下完成实机回读对比；
+STM32H7、AT32F455、GD32H7 依据官方 HAL/固件库/参考手册/SVD 实现并通过
+FakeTransport 离线单测，等待对应开发板实机验证。
+
 ## 已还原的资产（assets/）
 
 - `chips_db.json` — 芯片数据库：93 个厂商、658 个系列、7031 个型号

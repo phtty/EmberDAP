@@ -66,7 +66,10 @@ class MainWindow(QMainWindow):
     def __init__(self, assets_dir: str | Path | None = None):
         super().__init__()
         self.assets_dir = Path(assets_dir) if assets_dir else APP_ASSETS
-        self.db = ChipDatabase(self.assets_dir)
+        self._using_packs = False
+        self._pack_errors: list[tuple[str, str]] = []
+        self._pack_summary = ""
+        self.db = self._create_database()
         self.chip: ChipInfo | None = None
         self.algo: FlashAlgo | None = None
         self.algo_name: str = ""
@@ -151,6 +154,8 @@ class MainWindow(QMainWindow):
         self.act_multi = _make_action(self, "multi", "量产多路烧录...", self._open_multi_flash_dialog)
 
         self.act_ob = _make_action(self, "config", "选项字节配置...", self.action_option_bytes)
+        self.act_support_packs = _make_action(
+            self, "open", "芯片支持包(&P)...", self._open_support_packs_dialog)
         self.act_dark = _make_action(self, "settings", "橙黑主题（深色）", self._apply_theme, checkable=True)
         self.act_about = _make_action(self, "about", "关于(&A)", self.action_about)
         self.act_license = _make_action(self, "about", "开源许可(&L)...", self.action_license)
@@ -171,7 +176,7 @@ class MainWindow(QMainWindow):
         m_tools = mb.addMenu("工具(&U)")
         m_tools.addActions([self.act_rtt, self.act_jscope, self.act_multi])
         m_settings = mb.addMenu("设置(&S)")
-        m_settings.addActions([self.act_ob, self.act_dark])
+        m_settings.addActions([self.act_ob, self.act_support_packs, self.act_dark])
         m_lang = mb.addMenu("语言(&L)")
         a_zh = QAction("中文", self, triggered=lambda: self.log("当前语言: 中文"))
         a_en = QAction("English (TODO)", self, triggered=lambda: self.log("语言切换: English（当前仅实现中文界面）"))
@@ -527,6 +532,72 @@ class MainWindow(QMainWindow):
         self.setStatusBar(QStatusBar(self))
         self.statusBar().showMessage("就绪")
         self.log(f"{APP_NAME} {APP_VERSION} 已启动。")
+        if self._using_packs:
+            self.log(f"已加载芯片支持包: {self._pack_summary}")
+        elif self._pack_errors:
+            self.log(f"芯片支持包加载失败: {self._pack_errors[0][1]}")
+        else:
+            self.log("未导入芯片支持包，使用内置参考芯片数据。")
+
+    # ---------------------------------------------------------- database
+    def _create_database(self):
+        """Compose the chip catalog: user CMSIS-Packs if present, else legacy."""
+        self._using_packs = False
+        self._pack_errors = []
+        self._pack_summary = ""
+        try:
+            from ..support.bootstrap import build_pack_database
+            from ..support.paths import user_packs_dir
+
+            packs_dir = user_packs_dir()
+            if any(packs_dir.glob("*.pack")):
+                pdb = build_pack_database(packs_dir=packs_dir)
+                stats = pdb.stats()
+                if stats["models"] > 0:
+                    self._using_packs = True
+                    self._pack_errors = list(pdb.registry.errors)
+                    self._pack_summary = (
+                        f"{len(pdb.registry.loaded_packs)} 个支持包 / "
+                        f"{stats['models']} 个受支持型号"
+                    )
+                    return pdb
+                self._pack_errors = list(pdb.registry.errors)
+                if not self._pack_errors:
+                    self._pack_errors = [
+                        ("支持包", "支持包中没有匹配当前内置 Profile/Adapter 的器件")
+                    ]
+        except Exception as exc:  # noqa: BLE001
+            self._pack_errors = [("支持包", f"{type(exc).__name__}: {exc}")]
+        self._using_packs = False
+        return ChipDatabase(self.assets_dir)
+
+    def _open_support_packs_dialog(self) -> None:
+        from ..support.pack_manager import SupportPackManager
+        from .support_packs_dialog import SupportPacksDialog
+
+        manager = SupportPackManager()
+        dlg = SupportPacksDialog(self, manager=manager, current_db=self.db)
+        dlg.exec()
+        if dlg.changed:
+            self._reload_database()
+
+    def _reload_database(self) -> None:
+        self.chip = None
+        self.algo = None
+        self.algo_name = ""
+        self.db = self._create_database()
+        self.vendor_combo.blockSignals(True)
+        self.vendor_combo.clear()
+        self.vendor_combo.blockSignals(False)
+        self.series_combo.clear()
+        self.model_combo.clear()
+        self._init_db_views()
+        if self._using_packs:
+            self.log(f"已切换芯片数据源: {self._pack_summary}")
+        else:
+            self.log("未导入芯片支持包，已切换回内置参考芯片数据。")
+        for path, err in self._pack_errors[:3]:
+            self.log(f"支持包错误: {Path(path).name}: {err}")
 
     # ------------------------------------------------------------ DB views
     def _init_db_views(self) -> None:
@@ -545,10 +616,17 @@ class MainWindow(QMainWindow):
             if self.series_combo.itemText(i).startswith("STM32F4"):
                 self.series_combo.setCurrentIndex(i)
                 break
+        chosen = -1
         for i in range(self.model_combo.count()):
-            if self.model_combo.itemText(i) == "STM32F407xG":
-                self.model_combo.setCurrentIndex(i)
+            text = self.model_combo.itemText(i)
+            if text == "STM32F407xG":
+                chosen = i
                 break
+            if chosen < 0 and text.startswith("STM32F407"):
+                chosen = i
+        if chosen >= 0:
+            self.model_combo.setCurrentIndex(chosen)
+        self._on_model_changed()
 
     def _on_vendor_changed(self) -> None:
         vendor = self.vendor_combo.currentText()
@@ -574,10 +652,10 @@ class MainWindow(QMainWindow):
         model = self.model_combo.currentText()
         if not (vendor and series and model):
             return
-        raw = self.db._raw.get(vendor, {}).get(series, {}).get(model)
-        if not isinstance(raw, dict):
+        chip = self.db.chip_for(vendor, series, model)
+        if chip is None:
             return
-        self.chip = self.db._to_chip(vendor, series, model, raw)
+        self.chip = chip
         self._load_chip_algorithms()
 
     def _setup_search_popup(self) -> None:
@@ -1309,9 +1387,10 @@ class MainWindow(QMainWindow):
             return
         cfg_path = self.db.obconfig_path(self.chip.obconfig) if self.chip.obconfig else None
         opt_flm = self.db.flm_path(self.chip.algooptb) if self.chip.algooptb else None
+        adapter = self.db.option_adapter(self.chip) if hasattr(self.db, "option_adapter") else None
         dlg = OptionBytesDialog(self, cfg_path, self.chip, self._selected_probe_id(), self._clock_hz(),
                                 self._port_name(), opt_flm_path=opt_flm, db=self.db,
-                                preset_rdp_level0=preset_rdp_level0)
+                                preset_rdp_level0=preset_rdp_level0, adapter=adapter)
         dlg.exec()
 
     def _open_rtt_dialog(self) -> None:

@@ -96,7 +96,8 @@ with patch.object(MainWindow, "_run_task", fake_run_task), \
      patch("daplink_rewrite.gui.main_window.CmsisDapProbe.list_devices", staticmethod(fake_list_devices)):
     win = MainWindow(ASSETS)
     for name in ("_open_option_bytes_dialog", "_open_rtt_dialog", "_open_jscope_dialog",
-                 "_open_multi_flash_dialog", "_open_license_dialog"):
+                 "_open_multi_flash_dialog", "_open_license_dialog",
+                 "_open_support_packs_dialog"):
         setattr(win, name, lambda *a, _n=name, **k: events["dialogs"].append(_n))
     win._apply_theme(False)
     win.show()

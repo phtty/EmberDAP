@@ -56,6 +56,21 @@ def main() -> None:
                 dlg.table.selectRow(0)
                 dlg.remove_selected()
             assert dlg.table.rowCount() == 0
+            # Batch import from a directory (used for the downloaded vendor pack folder).
+            src_dir = home / "import-src"
+            src_dir.mkdir()
+            shutil.copy2(ARTERY_PACK, src_dir / ARTERY_PACK.name)
+            with patch.object(
+                QFileDialog, "getExistingDirectory", return_value=str(src_dir)
+            ):
+                dlg.changed = False
+                dlg.import_directory()
+            assert dlg.changed
+            assert dlg.table.rowCount() == 1
+            with patch.object(QMessageBox, "question", return_value=QMessageBox.Yes):
+                dlg.table.selectRow(0)
+                dlg.remove_selected()
+            assert dlg.table.rowCount() == 0
             print("support packs dialog import/remove OK")
         else:
             print("Artery pack missing; skip import/remove")

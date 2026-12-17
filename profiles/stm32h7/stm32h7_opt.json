@@ -784,6 +784,10 @@
      "bits": "0x2"
     },
     {
+     "op": "delay_ms",
+     "ms": 2
+    },
+    {
      "op": "wait_until",
      "address": "0x5200201C",
      "mask": "0x1",
@@ -832,7 +836,7 @@
    ]
   },
   "reset": true,
-  "reset_delay_ms": 50,
+  "reset_delay_ms": 200,
   "verify": true,
   "ignore_verify_read_error_expr": "(((old_words[0] >> 8) & 0xFF) != ((words[0] >> 8) & 0xFF)) and (((words[0] >> 8) & 0xFF) == 0xAA)",
   "read_source": "STM32H7 FLASH_OPTSR/PRAR/SCAR/WPSN/BOOT 寄存器（Profile 驱动，自动单/双 Bank）",

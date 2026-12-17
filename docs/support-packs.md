@@ -259,7 +259,7 @@ STM32H7 已迁移到 `register_sequence` + 安全表达式：通过 `dual_bank` 
 | 系列 | 读取 | 写入 | 状态 |
 |---|---|---|---|
 | STM32F4 | FLASH_OPTCR 寄存器 | OPT FLM / AHB-AP OPTCR 流程（RDP 0↔1 解锁） | 已沿用原有 STM32F407xG 实机验证流程；新架构下已实机回读与旧路径一致 |
-| STM32H7 | OPTSR/BOOT/PRAR/SCAR/WPSN 寄存器 | **Profile 驱动 `register_sequence` + 表达式**（单/双 Bank 条件与 RDP 守卫均在 Profile JSON 中） | 已迁移到通用 Adapter；离线 FakeTransport 单测通过，**待 H7 开发板实机验证** |
+| STM32H7 | OPTSR/BOOT/PRAR/SCAR/WPSN 寄存器 | **Profile 驱动 `register_sequence` + 表达式**（单/双 Bank 条件与 RDP 守卫均在 Profile JSON 中） | 已迁移到通用 Adapter；FakeTransport 单测通过，**STM32H743II 实机只读与同值写入/校验通过（主 Flash 未变）** |
 | AT32F455 | USD 区域（0x1FFFF800，值+反码） | **Profile 驱动 `memory_mapped`**（unlock/erase/编程序列与 FAP 守卫均在 Profile JSON 中） | 已迁移到通用 Adapter；离线 FakeTransport 单测通过，**待 AT32F455 开发板实机验证** |
 | GD32H7 | FMC OBSTAT/DCRPADDR/SCRADDR/WP/BTADDR 生效寄存器 | **Profile 驱动 `register_sequence`**（条件解锁/写入/OBSTART/校验与 SPC 守卫均在 Profile JSON 中） | 已迁移到通用 Adapter；离线 FakeTransport 单测通过，**待 GD32H7 开发板实机验证** |
 

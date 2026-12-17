@@ -174,19 +174,53 @@ class CmsisDapProbe:
         raise ProbeError(f"DEBUG/SYSTEM 电源域未就绪: DP CTRL/STAT=0x{stat:08X}")
 
     def _swj_switch_to_swd(self, clock_hz: int) -> None:
+        last_exc: Exception | None = None
+        # Standard ADIv5 JTAG-to-SWD first; some Cortex-M7 parts (e.g. GD32H7)
+        # only ACK after the ADIv5.2 dormant-state transition sequence.
+        for use_dormant in (False, True):
+            try:
+                self._send_swj_to_swd(clock_hz, use_dormant=use_dormant)
+                return
+            except Exception as exc:  # noqa: BLE001
+                last_exc = exc
+                try:
+                    self._dev.disconnect()
+                except Exception:
+                    pass
+                time.sleep(0.05)
+        if last_exc is not None:
+            raise last_exc
+
+    def _send_swj_to_swd(self, clock_hz: int, *, use_dormant: bool) -> None:
+        def line_reset() -> None:
+            self._dev.swj_sequence(51, 0xFFFFFFFFFFFFFF)
+            time.sleep(0.01)
+
         try:
             self._dev.connect(PORT.JTAG)
         except Exception:
             pass
         try:
-            self._dev.swj_sequence(56, (1 << 56) - 1)
-            time.sleep(0.01)
-            self._dev.swj_sequence(16, 0xE79E)
-            time.sleep(0.01)
-            self._dev.swj_sequence(56, (1 << 56) - 1)
-            time.sleep(0.01)
-            self._dev.swj_sequence(8, 0x00)
-            time.sleep(0.01)
+            line_reset()
+            if use_dormant:
+                # ADIv5.2 JTAG-to-DORMANT then DORMANT-to-SWD selection.
+                self._dev.swj_sequence(39, 0x33BBBBBA)
+                time.sleep(0.01)
+                self._dev.swj_sequence(
+                    136, 0x19BC0EA2E3DDAFE986852D956209F392FF
+                )
+                time.sleep(0.01)
+                self._dev.swj_sequence(12, 0x01A0)
+                time.sleep(0.01)
+                line_reset()
+                self._dev.swj_sequence(2, 0)
+                time.sleep(0.01)
+            else:
+                self._dev.swj_sequence(16, 0xE79E)
+                time.sleep(0.01)
+                line_reset()
+                self._dev.swj_sequence(8, 0x00)
+                time.sleep(0.01)
         finally:
             try:
                 self._dev.disconnect()

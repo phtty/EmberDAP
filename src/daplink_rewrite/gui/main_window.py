@@ -139,8 +139,10 @@ class MainWindow(QMainWindow):
 
         self.act_connect = _make_action(self, "connect", "连接设备(&C)", self.action_connect)
         self.act_disconnect = _make_action(self, "disconnect", "断开连接(&D)", self.action_disconnect)
-        self.act_read_id = _make_action(self, "read_id", "读 ID(&I)", self.action_read_id)
-        self.act_uid = _make_action(self, "uid", "读取 UID(&U)", self.action_uid)
+        self.act_read_id = _make_action(self, "read_id", "读取调试器 ID(&I)", self.action_read_id)
+        self.act_read_id.setToolTip("读取调试器信息、DPIDR 与目标 CPUID")
+        self.act_uid = _make_action(self, "uid", "读取芯片 UID(&U)", self.action_uid)
+        self.act_uid.setToolTip("读取目标芯片唯一 UID")
         self.act_reset = _make_action(self, "reset", "复位(&R)", self.action_reset)
         self.act_halt = _make_action(self, "halt", "HALT(&H)", self.action_halt)
 
@@ -198,9 +200,9 @@ class MainWindow(QMainWindow):
         add_tb("open", "打开", self.open_firmware, "打开固件")
         add_tb("save", "保存", self.save_firmware, "保存固件")
         tb.addSeparator()
-        add_tb("connect", "连接", self.action_connect, "连接设备并读取 ID")
-        add_tb("read_id", "读ID", self.action_read_id, "读取 DPIDR / CPUID")
-        add_tb("uid", "UID", self.action_uid, "读取芯片 UID")
+        add_tb("connect", "连接", self.action_connect, "连接设备并读取调试器 ID / CPUID")
+        add_tb("read_id", "调试器ID", self.action_read_id, "读取调试器信息、DPIDR 与目标 CPUID")
+        add_tb("uid", "芯片UID", self.action_uid, "读取目标芯片唯一 UID")
         add_tb("reset", "复位", self.action_reset, "复位目标")
         add_tb("halt", "HALT", self.action_halt, "暂停目标 CPU")
         tb.addSeparator()
@@ -1069,7 +1071,10 @@ class MainWindow(QMainWindow):
             probe.disconnect(); probe.close()
 
     def _show_connect_result(self, res) -> None:
-        self.log(f"已连接: {res['product']} id={res['uid']} proto={res['protocol']} DPIDR=0x{res['dpidr']:08X} CPUID=0x{res['cpuid']:08X}")
+        self.log(
+            f"已连接: 调试器 {res['product']} 探针ID={res['uid']} 协议={res['protocol']} "
+            f"DPIDR=0x{res['dpidr']:08X} 目标CPUID=0x{res['cpuid']:08X}"
+        )
 
     def action_disconnect(self) -> None:
         self.log("连接为按操作建立并已自动断开；当前没有保持的探针连接。")

@@ -100,9 +100,13 @@ def make_icon(name: str, color: str | None = None, size: int = 64) -> QIcon:
         p.drawLine(21, 33, 29, 41)
         p.drawLine(29, 41, 44, 24)
     elif name == "read":
-        p.drawLine(12, 42, 12, 52); p.drawLine(12, 52, 52, 52); p.drawLine(52, 52, 52, 42)
-        p.drawLine(32, 10, 32, 40)
-        p.drawLine(22, 30, 32, 40); p.drawLine(42, 30, 32, 40)
+        # Target chip with an arrow leaving it upward: read out flash contents
+        p.drawRoundedRect(QRectF(16, 16, 32, 32), 4, 4)
+        for v in (24, 32, 40):
+            p.drawLine(v, 8, v, 16); p.drawLine(v, 48, v, 56)
+            p.drawLine(8, v, 16, v); p.drawLine(48, v, 56, v)
+        p.drawLine(32, 40, 32, 23)
+        p.drawLine(25, 30, 32, 23); p.drawLine(39, 30, 32, 23)
     elif name == "flash":
         _poly(p, [(36, 6), (18, 34), (30, 34), (25, 58), (46, 28), (34, 28)], close=True)
     elif name == "settings":

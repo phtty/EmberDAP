@@ -1,5 +1,5 @@
 {
- "adapter": "gd32h7",
+ "adapter": "register_sequence",
  "match": {
   "vendors": [
    "GigaDevice"
@@ -464,5 +464,173 @@
     }
    ]
   }
- ]
+ ],
+ "id": "gd32h7_opt",
+ "register_sequence": {
+  "words": [
+   {
+    "read": "0x5200201C",
+    "write": "0x52002020",
+    "mask": "0xFFFFFFFF"
+   },
+   {
+    "read": "0x52002050",
+    "write": "0x52002054",
+    "mask": "0xFFFFFFFF"
+   },
+   {
+    "read": "0x52002028",
+    "write": "0x5200202C",
+    "mask": "0xFFFFFFFF"
+   },
+   {
+    "read": "0x52002030",
+    "write": "0x52002034",
+    "mask": "0xFFFFFFFF"
+   },
+   {
+    "read": "0x52002038",
+    "write": "0x5200203C",
+    "mask": "0xFFFFFFFF"
+   },
+   {
+    "read": "0x52002040",
+    "write": "0x52002044",
+    "mask": "0xFFFFFFFF"
+   }
+  ],
+  "guards": [
+   {
+    "type": "field",
+    "field": "SPC",
+    "source": "both",
+    "values": [
+     "0xCC"
+    ],
+    "message": "GD32H7 已启用高级别安全保护（SPC=0xCC），无法解除或修改选项字节"
+   }
+  ],
+  "steps": {
+   "unlock": [
+    {
+     "op": "wait_until",
+     "address": "0x52002010",
+     "mask": "0x1",
+     "value": "0x0",
+     "timeout": 5,
+     "message": "GD32H7 FMC 空闲等待"
+    },
+    {
+     "op": "write",
+     "address": "0x52002004",
+     "value": "0x45670123",
+     "when": {
+      "address": "0x5200200C",
+      "mask": "0x1",
+      "value": "0x1"
+     }
+    },
+    {
+     "op": "write",
+     "address": "0x52002004",
+     "value": "0xCDEF89AB",
+     "when": {
+      "address": "0x5200200C",
+      "mask": "0x1",
+      "value": "0x1"
+     }
+    },
+    {
+     "op": "write",
+     "address": "0x52002008",
+     "value": "0x08192A3B",
+     "when": {
+      "address": "0x52002018",
+      "mask": "0x1",
+      "value": "0x1"
+     }
+    },
+    {
+     "op": "write",
+     "address": "0x52002008",
+     "value": "0x4C5D6E7F",
+     "when": {
+      "address": "0x52002018",
+      "mask": "0x1",
+      "value": "0x1"
+     }
+    },
+    {
+     "op": "check",
+     "address": "0x52002018",
+     "mask": "0x1",
+     "value": "0x0",
+     "message": "GD32H7 选项字节解锁失败（OBLK 仍置位）"
+    }
+   ],
+   "write": [
+    {
+     "op": "write_word",
+     "index": 0
+    },
+    {
+     "op": "write_word",
+     "index": 1
+    },
+    {
+     "op": "write_word",
+     "index": 2
+    },
+    {
+     "op": "write_word",
+     "index": 3
+    },
+    {
+     "op": "write_word",
+     "index": 4
+    },
+    {
+     "op": "write_word",
+     "index": 5
+    },
+    {
+     "op": "set_bits",
+     "address": "0x52002018",
+     "bits": "0x2"
+    },
+    {
+     "op": "wait_until",
+     "address": "0x52002010",
+     "mask": "0x1",
+     "value": "0x0",
+     "timeout": 30,
+     "message": "GD32H7 选项字节修改"
+    },
+    {
+     "op": "check",
+     "address": "0x52002010",
+     "mask": "0x40000000",
+     "value": "0x0",
+     "message": "GD32H7 选项字节修改错误"
+    }
+   ],
+   "lock": [
+    {
+     "op": "set_bits",
+     "address": "0x52002018",
+     "bits": "0x1"
+    },
+    {
+     "op": "set_bits",
+     "address": "0x5200200C",
+     "bits": "0x1"
+    }
+   ]
+  },
+  "reset": true,
+  "verify": true,
+  "reset_delay_ms": 50,
+  "read_source": "GD32H7 FMC OBSTAT/DCRPADDR/SCRADDR/WP/BTADDR 寄存器（Profile 驱动）",
+  "write_detail": "GD32H7 选项字节已通过 Profile 寄存器序列写入并校验。"
+ }
 }

@@ -49,6 +49,7 @@ class SupportRegistry:
         self._adapter_by_id = {a.adapter_id: a for a in self.adapters}
         self._devices: list[ChipInfo] | None = None
         self.errors: list[tuple[str, str]] = []
+        self.plugin_errors: list[str] = []
 
     @classmethod
     def from_directories(

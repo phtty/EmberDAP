@@ -8,6 +8,8 @@ from pathlib import Path
 from .adapters import (
     At32F455OptionAdapter,
     Gd32H7OptionAdapter,
+    GenericMemoryOptionAdapter,
+    GenericRegisterOptionAdapter,
     Stm32F4OptionAdapter,
     Stm32H7OptionAdapter,
 )
@@ -24,7 +26,8 @@ from .paths import (
 from .registry import SupportRegistry
 
 
-def build_container() -> Container:
+def build_container(*, load_plugins: bool = True,
+                    plugin_dir: Path | None = None) -> Container:
     """Create the default DI container with all built-in plugins."""
     container = Container()
     container.register_collection_item(SupportPackLoader, CmsisPackLoader())
@@ -32,6 +35,13 @@ def build_container() -> Container:
     container.register_collection_item(OptionByteAdapter, Stm32H7OptionAdapter())
     container.register_collection_item(OptionByteAdapter, At32F455OptionAdapter())
     container.register_collection_item(OptionByteAdapter, Gd32H7OptionAdapter())
+    container.register_collection_item(OptionByteAdapter, GenericMemoryOptionAdapter())
+    container.register_collection_item(OptionByteAdapter, GenericRegisterOptionAdapter())
+    if load_plugins:
+        from .plugins import load_adapter_plugins
+        container.metadata["plugin_errors"] = load_adapter_plugins(container, plugin_dir)
+    else:
+        container.metadata["plugin_errors"] = []
     return container
 
 
@@ -58,6 +68,7 @@ def build_registry(
         pack_paths=pack_paths,
         cache_dir=Path(cache_dir) if cache_dir is not None else pack_cache_dir(),
     )
+    registry.plugin_errors = list(container.metadata.get("plugin_errors", []))
     return registry
 
 

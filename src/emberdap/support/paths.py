@@ -36,6 +36,12 @@ def user_profiles_dir() -> Path:
     return path
 
 
+def user_plugins_dir() -> Path:
+    path = app_data_dir() / "plugins"
+    path.mkdir(parents=True, exist_ok=True)
+    return path
+
+
 def pack_cache_dir() -> Path:
     path = app_data_dir() / "cache"
     path.mkdir(parents=True, exist_ok=True)

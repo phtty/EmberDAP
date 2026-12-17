@@ -20,6 +20,7 @@ class Container:
         self._factories: dict[Any, Callable[["Container"], Any]] = {}
         self._instances: dict[Any, Any] = {}
         self._collections: dict[Any, list[Any]] = {}
+        self.metadata: dict[str, Any] = {}
 
     def register(self, key: Any, factory: Callable[["Container"], Any] | None = None,
                  *, instance: Any = None) -> None:

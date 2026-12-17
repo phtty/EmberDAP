@@ -9,6 +9,7 @@ import tempfile
 import unittest
 import zipfile
 from pathlib import Path
+from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
@@ -18,6 +19,8 @@ from emberdap.option_bytes import load_option_config
 from emberdap.support.adapters import (
     At32F455OptionAdapter,
     Gd32H7OptionAdapter,
+    GenericMemoryOptionAdapter,
+    GenericRegisterOptionAdapter,
     Stm32F4OptionAdapter,
     Stm32H7OptionAdapter,
 )
@@ -30,6 +33,7 @@ from emberdap.support.interfaces import (
     OptionByteAdapter,
     SupportPackLoader,
 )
+from emberdap.support.plugins import load_adapter_plugins
 from emberdap.support.registry import SupportRegistry
 
 
@@ -98,8 +102,39 @@ class SupportCoreTests(unittest.TestCase):
         c = build_container()
         adapters = c.resolve_all(OptionByteAdapter)
         self.assertEqual({a.adapter_id for a in adapters},
-                         {"stm32f4", "stm32h7", "at32f455", "gd32h7"})
+                         {"stm32f4", "stm32h7", "at32f455", "gd32h7",
+                          "memory_mapped", "register_sequence"})
         self.assertEqual(len(c.resolve_all(SupportPackLoader)), 1)
+
+    def test_plugin_loader_registers_adapter_and_reports_errors(self):
+        with tempfile.TemporaryDirectory() as td:
+            plugin_dir = Path(td) / "plugins"
+            plugin_dir.mkdir()
+            (plugin_dir / "good.py").write_text(
+                "from emberdap.support.interfaces import OptionByteAdapter, OptionByteResult\n"
+                "class PlugAdapter:\n"
+                "    adapter_id = 'plug'\n"
+                "    display_name = 'Plug'\n"
+                "    def supports(self, chip, profile):\n"
+                "        return profile.adapter_id == self.adapter_id\n"
+                "    def read(self, target, chip, profile):\n"
+                "        return OptionByteResult([])\n"
+                "    def write(self, target, chip, profile, words, *, flm_path=None, reset_after=True):\n"
+                "        return OptionByteResult(words)\n"
+                "    def read_source(self, chip, profile):\n"
+                "        return 'plug'\n"
+                "def register(container):\n"
+                "    container.register_collection_item(OptionByteAdapter, PlugAdapter())\n",
+                encoding="utf-8",
+            )
+            (plugin_dir / "bad.py").write_text("raise RuntimeError('boom')\n", encoding="utf-8")
+            container = build_container(load_plugins=False)
+            errors = load_adapter_plugins(container, plugin_dir)
+            self.assertEqual(len(errors), 1)
+            self.assertIn("bad.py", errors[0])
+            ids = {a.adapter_id for a in container.resolve_all(OptionByteAdapter)}
+            self.assertIn("plug", ids)
+            self.assertIn("register_sequence", ids)
 
     def test_registry_matches_profiles_and_injects_adapter(self):
         with tempfile.TemporaryDirectory() as td:
@@ -464,9 +499,11 @@ class AdapterTests(unittest.TestCase):
         h7 = self._profile("stm32h7/stm32h7_opt.json")
         self.assertEqual(h7.word_count, 9)
         at = self._profile("at32f455/at32f455_usd.json")
+        self.assertEqual(at.adapter_id, "memory_mapped")
         self.assertEqual(at.word_count, 22)
         self.assertEqual(at.option_bytes[0].offset, 0)
         gd = self._profile("gd32h7/gd32h7_opt.json")
+        self.assertEqual(gd.adapter_id, "register_sequence")
         self.assertEqual(gd.word_count, 6)
         values = [{"BOR_TH": 1}] + [{} for _ in gd.option_bytes[1:]]
         words = gd.compose(values)
@@ -526,10 +563,10 @@ class AdapterTests(unittest.TestCase):
         self.assertEqual(len(out.words), 9)
 
     def test_at32f455_adapter_roundtrip(self):
-        adapter = At32F455OptionAdapter()
+        adapter = GenericMemoryOptionAdapter()
         prof = self._profile("at32f455/at32f455_usd.json")
         chip = _demo_chip("Artery(雅特力)", "AT32F455", "AT32F45x Series", "AT32F455CCT7")
-        chip = ChipInfo(**{**chip.__dict__, "adapter_id": "at32f455"})
+        chip = ChipInfo(**{**chip.__dict__, "adapter_id": prof.adapter_id})
         self.assertTrue(adapter.supports(chip, prof))
         t = At32FakeTarget()
         t.usd[0:2] = bytes([0xA5, 0x5A])
@@ -549,10 +586,10 @@ class AdapterTests(unittest.TestCase):
         self.assertTrue(prof.option_bytes[0].requires_inverse)
 
     def test_at32f455_refuses_high_level_protection(self):
-        adapter = At32F455OptionAdapter()
+        adapter = GenericMemoryOptionAdapter()
         prof = self._profile("at32f455/at32f455_usd.json")
         chip = _demo_chip("Artery(雅特力)", "AT32F455", "AT32F45x Series", "AT32F455CCT7")
-        chip = ChipInfo(**{**chip.__dict__, "adapter_id": "at32f455"})
+        chip = ChipInfo(**{**chip.__dict__, "adapter_id": prof.adapter_id})
         t = At32FakeTarget()
         t.usd[0:2] = bytes([0xCC, 0x33])
         res = adapter.read(t, chip, prof)
@@ -570,10 +607,10 @@ class AdapterTests(unittest.TestCase):
             adapter.write(t2, chip, prof, prof.compose(vals2, res2.words), reset_after=True)
 
     def test_gd32h7_adapter_roundtrip(self):
-        adapter = Gd32H7OptionAdapter()
+        adapter = GenericRegisterOptionAdapter()
         prof = self._profile("gd32h7/gd32h7_opt.json")
         chip = _demo_chip("GigaDevice(兆易创新)", "GD32H737", "GD32H7xx Series", "GD32H737VG")
-        chip = ChipInfo(**{**chip.__dict__, "adapter_id": "gd32h7"})
+        chip = ChipInfo(**{**chip.__dict__, "adapter_id": prof.adapter_id})
         self.assertTrue(adapter.supports(chip, prof))
         t = Gd32FakeTarget()
         res = adapter.read(t, chip, prof)
@@ -593,6 +630,82 @@ class AdapterTests(unittest.TestCase):
         self.assertEqual(out.words[0] & 0xC, 0x4)
         self.assertEqual(t.regs[0x52002018] & 1, 1)
         self.assertEqual(t.regs[0x5200200C] & 1, 1)
+
+    def test_gd32h7_generic_guard_refuses_high_protection(self):
+        adapter = GenericRegisterOptionAdapter()
+        prof = self._profile("gd32h7/gd32h7_opt.json")
+        chip = _demo_chip("GigaDevice(兆易创新)", "GD32H737", "GD32H7xx Series", "GD32H737VG")
+        chip = ChipInfo(**{**chip.__dict__, "adapter_id": prof.adapter_id})
+        t = Gd32FakeTarget()
+        # Put SPC field (bits 15:8 of OBSTAT0) into high-protection code 0xCC.
+        val = (t.regs[0x5200201C] & ~0xFF00) | (0xCC << 8)
+        t.regs[0x5200201C] = val
+        res = adapter.read(t, chip, prof)
+        with self.assertRaises(RuntimeError):
+            adapter.write(t, chip, prof, res.words, reset_after=True)
+
+    def test_generic_memory_adapter_flm_mode(self):
+        with tempfile.TemporaryDirectory() as td:
+            prof_path = Path(td) / "flm_test.json"
+            prof_path.write_text(json.dumps({
+                "id": "flm_test",
+                "adapter": "memory_mapped",
+                "match": {"vendors": ["TestVendor"]},
+                "address": "0x1FFFF800",
+                "mask": " ".join(["FF"] * 16),
+                "option_bytes": [{
+                    "name": "FAP", "size": 8, "requires_inverse": True,
+                    "offset": "0x0",
+                    "fields": [{
+                        "name": "FAP", "type": "edit", "bits": [7, 0],
+                        "default": "0xA5",
+                    }],
+                }],
+                "memory_mapped": {
+                    "base": "0x1FFFF800", "size": 16,
+                    "write_mode": "flm", "verify": True,
+                    "reset": True, "reset_delay_ms": 0,
+                },
+            }), encoding="utf-8")
+            prof = load_option_config(prof_path)
+            self.assertIsNotNone(prof)
+            adapter = GenericMemoryOptionAdapter()
+            chip = _demo_chip("TestVendor", "TESTFAM", "TEST Series", "TESTCHIP1",
+                              adapter_id=prof.adapter_id)
+            self.assertTrue(adapter.supports(chip, prof))
+            target = FakeRegsTarget()
+            base = 0x1FFFF800
+            for i in range(16):
+                target.bytes_mem[base + i] = 0xFF
+            words = prof.compose([{"FAP": 0xA5}])
+
+            class DummyAlgo:
+                sectors = ["opt-sector"]
+                page_size = 4
+
+            class DummyFlashProgrammer:
+                calls = []
+                def __init__(self, tgt, algo, rambase=0, ramsize=0):
+                    self.t = tgt
+                def erase_sectors(self, sectors):
+                    DummyFlashProgrammer.calls.append(("erase", list(sectors)))
+                def program_page(self, addr, data):
+                    DummyFlashProgrammer.calls.append(("program", addr, bytes(data)))
+                    self.t.write_memory_block8(addr, data)
+
+            DummyFlashProgrammer.calls = []
+            with patch("emberdap.flm.parse_flm", return_value=DummyAlgo()), \
+                 patch("emberdap.flash_runner.FlashProgrammer", DummyFlashProgrammer):
+                out = adapter.write(target, chip, prof, words,
+                                    flm_path=Path("dummy_OPT.FLM"), reset_after=True)
+            self.assertEqual(out.words[0], 0xA5)
+            self.assertEqual(target.reset_count, 1)
+            self.assertEqual(target.bytes_mem[base], 0xA5)
+            self.assertEqual(target.bytes_mem[base + 1], 0x5A)
+            self.assertTrue(any(c[0] == "erase" for c in DummyFlashProgrammer.calls))
+            self.assertEqual(
+                sum(1 for c in DummyFlashProgrammer.calls if c[0] == "program"), 4
+            )
 
 
 if __name__ == "__main__":

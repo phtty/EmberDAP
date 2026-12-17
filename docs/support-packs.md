@@ -67,9 +67,11 @@ src/emberdap/
     ├── chip_catalog.py          # 兼容 ChipDatabase 查询接口的 PackChipDatabase
     ├── pack_manager.py          # 用户支持包目录导入/移除
     ├── paths.py                 # 用户目录 / 内置 Profile 定位
+    ├── plugins.py               # 用户 Adapter 插件加载
     ├── bootstrap.py             # 组合根（依赖注入装配）
     └── adapters/
         ├── base.py
+        ├── generic.py           # Profile 驱动的 memory_mapped / register_sequence
         ├── stm32f4.py
         ├── stm32h7.py
         ├── at32f455.py
@@ -143,13 +145,77 @@ GUI（`main_window.py`、`option_bytes_dialog.py`）只依赖 `ChipDatabase` 风
      `model`。
    - `adapter` 省略时，芯片仅提供基础烧录能力，选项字节入口会被禁用并提示原因。
 
-5. 若 Profile 指定了 `adapter`，则实现该 Adapter 类并在 `build_container()` 注册；
-   下一步将提供由 Profile 描述的通用内存映射/寄存器序列 Adapter，使常见芯片族
-   也能只靠 JSON 完成选项字节适配。
+5. 大多数选项字节协议不需要新写 Adapter，直接使用内置的两个 Profile 驱动 Adapter：
+   - `"adapter": "memory_mapped"`：选项字节位于内存映射区域（支持值+反码布局），
+     由 Profile 的 `memory_mapped` 段描述基址/大小/写入布局/寄存器操作序列，
+     可选 `write_mode: "direct"`（直接写内存，配合 unlock/erase/program 步骤）
+     或 `"flm"`（用 Pack 中的 `*_OPT.FLM`/`*_USD.FLM` 擦写）。
+   - `"adapter": "register_sequence"`：每个 option word 对应读/写寄存器，由 Profile 的
+     `register_sequence.words` 给出 `read`/`write`/`mask`，`steps.unlock/write/lock`
+     给出寄存器序列。
+
+   示例（`register_sequence` 片段）：
+   ```json
+   {
+     "adapter": "register_sequence",
+     "match": {"vendors": ["Vendor"], "families": ["MY_FAMILY"]},
+     "option_bytes": [{"name": "OPT0", "size": 32, "fields": []}],
+     "register_sequence": {
+       "words": [{"read": "0x40000010", "write": "0x40000014", "mask": "0xFFFFFFFF"}],
+       "guards": [
+         {"type": "field", "field": "RDP", "source": "both", "values": ["0xCC"],
+          "message": "拒绝写入不可恢复的 RDP Level 2"}
+       ],
+       "steps": {
+         "unlock": [
+           {"op": "write", "address": "0x40000008", "value": "0x45670123"},
+           {"op": "wait_until", "address": "0x40000010", "mask": "0x1", "value": "0x0", "timeout": 5}
+         ],
+         "write": [
+           {"op": "write_word", "index": 0},
+           {"op": "set_bits", "address": "0x40000018", "bits": "0x2"},
+           {"op": "check", "address": "0x40000010", "mask": "0x40000000", "value": "0x0",
+            "message": "选项字节修改错误"}
+         ],
+         "lock": [{"op": "set_bits", "address": "0x40000018", "bits": "0x1"}]
+       },
+       "verify": true,
+       "reset": true,
+       "reset_delay_ms": 100
+     }
+   }
+   ```
+
+   支持的声明式操作：`write`、`write_word`、`set_bits`、`clear_bits`、`wait_until`、
+   `check`、`delay_ms`、`nop`；每个步骤可带 `when` / `unless` 条件（寄存器位匹配）。
+   `memory_mapped` 额外支持 `steps` 的 `erase`、`program_before`、`after_each_write`、
+   `program_after` 和 `write_unit`/`write_offsets`/`write_mode`。
+   安全守卫支持 `field`（按字段名检查 old/new 值）和 `register_bits`（寄存器位匹配）。
+
+6. 仍需要专用硬件流程的复杂家族（例如 STM32F4/F2 的特殊 OPTCR/FLM 流程与 H7 的
+   单/双 Bank 动态处理）保留专用 Adapter；社区也可以通过插件注册自定义 Adapter。
 
 社区也可以把 Profile JSON 放到用户目录 `profiles/` 下（
 `%LOCALAPPDATA%\EmberDAP\profiles` 或 Linux `~/.config/emberdap/profiles`），
 无需重新打包程序即可被加载。
+
+### Adapter 插件加载
+
+- 用户插件目录：`%LOCALAPPDATA%\EmberDAP\plugins\*.py`（Linux `~/.config/emberdap/plugins/`）
+- Python entry point 组：`emberdap.adapters`，entry point 目标应为可调用的
+  `register(container)`
+- 插件文件需定义 `register(container)`，示例：
+  ```python
+  from emberdap.support.interfaces import OptionByteAdapter
+
+  class MyAdapter:
+      adapter_id = "my_adapter"
+      ...
+
+  def register(container):
+      container.register_collection_item(OptionByteAdapter, MyAdapter())
+  ```
+- 插件加载失败不会影响程序启动，错误会记录到运行日志并继续使用内置 Adapter。
 
 ## 选项字节适配状态
 
@@ -157,8 +223,8 @@ GUI（`main_window.py`、`option_bytes_dialog.py`）只依赖 `ChipDatabase` 风
 |---|---|---|---|
 | STM32F4 | FLASH_OPTCR 寄存器 | OPT FLM / AHB-AP OPTCR 流程（RDP 0↔1 解锁） | 已沿用原有 STM32F407xG 实机验证流程；新架构下已实机回读与旧路径一致 |
 | STM32H7 | OPTSR/BOOT/PRAR/SCAR/WPSN 寄存器 | FLASH_KEYR/OPTKEYR + *PRG + OPTSTART 流程，按单/双 Bank 跳过不存在的 Bank2 寄存器 | 依据 ST HAL/参考手册与 SVD 实现，**待 H7 开发板实机验证** |
-| AT32F455 | USD 区域（0x1FFFF800，值+反码） | FLASH_UNLOCK/USD_UNLOCK + USD 擦除/编程寄存器流程；拒绝高级别保护 | 依据 Artery 参考手册与官方固件库实现，**待 AT32F455 开发板实机验证** |
-| GD32H7 | FMC OBSTAT/DCRPADDR/SCRADDR/WP/BTADDR 生效寄存器 | FMC KEYR/OBKEY + MDF 寄存器 + OBSTART；拒绝高级别 SPC | 依据 GD32H7 官方 FMC 驱动/头文件与 SVD 实现，**待 GD32H7 开发板实机验证** |
+| AT32F455 | USD 区域（0x1FFFF800，值+反码） | **Profile 驱动 `memory_mapped`**（unlock/erase/编程序列与 FAP 守卫均在 Profile JSON 中） | 已迁移到通用 Adapter；离线 FakeTransport 单测通过，**待 AT32F455 开发板实机验证** |
+| GD32H7 | FMC OBSTAT/DCRPADDR/SCRADDR/WP/BTADDR 生效寄存器 | **Profile 驱动 `register_sequence`**（条件解锁/写入/OBSTART/校验与 SPC 守卫均在 Profile JSON 中） | 已迁移到通用 Adapter；离线 FakeTransport 单测通过，**待 GD32H7 开发板实机验证** |
 
 所有 Adapter 都有 FakeTransport 离线单测（`tests/test_support.py`）。
 实机测试选项字节前请先备份；修改 RDP/FAP/SPC 等保护位可能触发整片擦除或

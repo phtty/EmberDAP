@@ -76,6 +76,7 @@ class MainWindow(QMainWindow):
         self._pack_errors: list[tuple[str, str]] = []
         self._pack_summary = ""
         self._pack_file_count = 0
+        self._plugin_errors: list[str] = []
         from ..support.pack_manager import SupportPackManager
         self._pack_manager = SupportPackManager()
         self.db = self._create_database()
@@ -540,6 +541,8 @@ class MainWindow(QMainWindow):
         self.statusBar().showMessage("就绪")
         self.log(f"{APP_NAME} {APP_VERSION} 已启动。")
         self.log(self._db_source_message())
+        for err in self._plugin_errors[:5]:
+            self.log(f"插件加载失败: {err}")
 
     # ---------------------------------------------------------- database
     def _db_source_message(self) -> str:
@@ -576,6 +579,7 @@ class MainWindow(QMainWindow):
         self._pack_errors = []
         self._pack_summary = ""
         self._pack_file_count = 0
+        self._plugin_errors = []
         try:
             pack_files = self._pack_manager.pack_files()
             self._pack_file_count = len(pack_files)
@@ -589,6 +593,7 @@ class MainWindow(QMainWindow):
                         f"{len(pdb.registry.loaded_packs)} 个支持包 / "
                         f"{stats['models']} 个受支持型号"
                     )
+                self._plugin_errors = list(getattr(pdb.registry, "plugin_errors", []))
                 # Never fall back to legacy assets in normal operation: if
                 # packs contain no supported devices, present an empty catalog.
                 return pdb
@@ -604,7 +609,9 @@ class MainWindow(QMainWindow):
         if self._use_legacy_assets:
             return ChipDatabase(self.assets_dir)
         try:
-            return self._pack_manager.database()
+            pdb = self._pack_manager.database()
+            self._plugin_errors = list(getattr(pdb.registry, "plugin_errors", []))
+            return pdb
         except Exception:
             return self._empty_pack_database()
 
@@ -648,6 +655,8 @@ class MainWindow(QMainWindow):
         self.log(self._db_source_message())
         for path, err in self._pack_errors[:3]:
             self.log(f"支持包错误: {Path(path).name}: {err}")
+        for err in self._plugin_errors[:5]:
+            self.log(f"插件加载失败: {err}")
 
     # ------------------------------------------------------------ DB views
     def _init_db_views(self) -> None:

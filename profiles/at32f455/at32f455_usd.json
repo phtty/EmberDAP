@@ -1,5 +1,5 @@
 {
- "adapter": "at32f455",
+ "adapter": "memory_mapped",
  "match": {
   "vendors": [
    "Artery",
@@ -841,5 +841,161 @@
    ],
    "offset": "0x5e"
   }
- ]
+ ],
+ "id": "at32f455_usd",
+ "memory_mapped": {
+  "base": "0x1FFFF800",
+  "size": 96,
+  "write_mode": "direct",
+  "write_unit": 4,
+  "write_offsets": "option_offsets",
+  "guards": [
+   {
+    "type": "register_bits",
+    "address": "0x40023C1C",
+    "mask": "0x04000000",
+    "value": "0x04000000",
+    "message": "AT32F455 已启用高级别访问保护（FAP_HL=1），无法解除或修改 USD"
+   },
+   {
+    "type": "field",
+    "field": "FAP",
+    "source": "both",
+    "values": [
+     "0xCC"
+    ],
+    "message": "AT32F455 高级别访问保护 FAP=0xCC 不可解除或写入"
+   }
+  ],
+  "steps": {
+   "unlock": [
+    {
+     "op": "wait_until",
+     "address": "0x40023C0C",
+     "mask": "0x1",
+     "value": "0x0",
+     "timeout": 5,
+     "message": "AT32F455 FLASH 空闲等待"
+    },
+    {
+     "op": "write",
+     "address": "0x40023C0C",
+     "value": "0x34"
+    },
+    {
+     "op": "write",
+     "address": "0x40023C04",
+     "value": "0x45670123"
+    },
+    {
+     "op": "write",
+     "address": "0x40023C04",
+     "value": "0xCDEF89AB"
+    },
+    {
+     "op": "write",
+     "address": "0x40023C08",
+     "value": "0x45670123"
+    },
+    {
+     "op": "write",
+     "address": "0x40023C08",
+     "value": "0xCDEF89AB"
+    },
+    {
+     "op": "wait_until",
+     "address": "0x40023C10",
+     "mask": "0x200",
+     "value": "0x200",
+     "timeout": 3,
+     "message": "AT32F455 USD 解锁"
+    }
+   ],
+   "erase": [
+    {
+     "op": "set_bits",
+     "address": "0x40023C10",
+     "bits": "0x60"
+    },
+    {
+     "op": "wait_until",
+     "address": "0x40023C0C",
+     "mask": "0x1",
+     "value": "0x0",
+     "timeout": 20,
+     "message": "AT32F455 USD 擦除"
+    },
+    {
+     "op": "check",
+     "address": "0x40023C0C",
+     "mask": "0x14",
+     "value": "0x0",
+     "message": "AT32F455 USD 擦除错误"
+    },
+    {
+     "op": "clear_bits",
+     "address": "0x40023C10",
+     "bits": "0x20"
+    },
+    {
+     "op": "write",
+     "address": "0x40023C0C",
+     "value": "0x34"
+    }
+   ],
+   "program_before": [
+    {
+     "op": "set_bits",
+     "address": "0x40023C10",
+     "bits": "0x10"
+    }
+   ],
+   "after_each_write": [
+    {
+     "op": "wait_until",
+     "address": "0x40023C0C",
+     "mask": "0x1",
+     "value": "0x0",
+     "timeout": 20,
+     "message": "AT32F455 USD 编程"
+    },
+    {
+     "op": "check",
+     "address": "0x40023C0C",
+     "mask": "0x14",
+     "value": "0x0",
+     "message": "AT32F455 USD 编程错误"
+    }
+   ],
+   "program_after": [
+    {
+     "op": "clear_bits",
+     "address": "0x40023C10",
+     "bits": "0x10"
+    },
+    {
+     "op": "write",
+     "address": "0x40023C0C",
+     "value": "0x34"
+    }
+   ],
+   "lock": [
+    {
+     "op": "clear_bits",
+     "address": "0x40023C10",
+     "bits": "0x200"
+    },
+    {
+     "op": "set_bits",
+     "address": "0x40023C10",
+     "bits": "0x80"
+    }
+   ]
+  },
+  "reset": true,
+  "verify": true,
+  "reset_delay_ms": 50,
+  "read_source": "AT32F455 USD @ 0x1FFFF800（Profile 驱动）",
+  "write_detail": "AT32F455 USD 已通过 Profile 内存映射序列写入并校验。"
+ }
 }

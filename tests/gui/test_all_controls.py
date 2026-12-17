@@ -252,7 +252,7 @@ with patch.object(MainWindow, "_run_task", fake_run_task), \
                 continue
             menu_actions.append(act)
             mark(act)
-            if act is win.act_exit or act is win.act_dark:
+            if act is win.act_exit or act is win.act_dark or act is win.act_auto_reset:
                 continue
             act.trigger()
             QTest.qWait(100)

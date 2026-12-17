@@ -166,6 +166,11 @@ class MainWindow(QMainWindow):
         self.act_ob = _make_action(self, "config", "选项字节配置...", self.action_option_bytes)
         self.act_support_packs = _make_action(
             self, "open", "芯片支持包(&P)...", self._open_support_packs_dialog)
+        self.act_auto_reset = _make_action(
+            self, "settings", "烧录完成后自动复位",
+            self._set_flash_auto_reset, checkable=True)
+        self.act_auto_reset.setToolTip("控制“烧录”和“量产”完成后是否自动复位目标")
+        self.act_auto_reset.setChecked(self._flash_auto_reset_enabled())
         self.act_dark = _make_action(self, "settings", "橙黑主题（深色）", self._apply_theme, checkable=True)
         self.act_about = _make_action(self, "about", "关于(&A)", self.action_about)
         self.act_license = _make_action(self, "about", "开源许可(&L)...", self.action_license)
@@ -186,7 +191,9 @@ class MainWindow(QMainWindow):
         m_tools = mb.addMenu("工具(&U)")
         m_tools.addActions([self.act_rtt, self.act_jscope, self.act_multi])
         m_settings = mb.addMenu("设置(&S)")
-        m_settings.addActions([self.act_ob, self.act_support_packs, self.act_dark])
+        m_settings.addActions([self.act_ob, self.act_support_packs])
+        m_settings.addSeparator()
+        m_settings.addActions([self.act_auto_reset, self.act_dark])
         m_lang = mb.addMenu("语言(&L)")
         a_zh = QAction("中文", self, triggered=lambda: self.log("当前语言: 中文"))
         a_en = QAction("English (TODO)", self, triggered=lambda: self.log("语言切换: English（当前仅实现中文界面）"))
@@ -225,7 +232,8 @@ class MainWindow(QMainWindow):
         add_tb("program", "编程", self.action_program, "擦除并编程固件")
         add_tb("verify", "校验", self.action_verify, "校验固件")
         add_tb("read", "读取", self.action_read_flash, "读取 Flash")
-        add_tb("flash", "烧录", self.action_flash, "擦除 + 编程 + 校验 + 复位")
+        self.act_flash = add_tb("flash", "烧录", self.action_flash, "擦除 + 编程 + 校验 + 复位")
+        self._update_flash_action_tip()
         tb.addSeparator()
         add_tb("config", "选项字节", self.action_option_bytes, "选项字节配置 / 读保护解锁")
         tb.addSeparator()
@@ -1453,6 +1461,8 @@ class MainWindow(QMainWindow):
                 if do_reset:
                     t.reset()
                     log("已复位目标")
+                elif do_verify and do_program:
+                    log("未自动复位目标（可在 设置 → 烧录完成后自动复位 中开启）")
                 return True
             finally:
                 probe.disconnect(); probe.close()
@@ -1466,7 +1476,28 @@ class MainWindow(QMainWindow):
         self._verify_or_program(False, False, True, False)
 
     def action_flash(self) -> None:
-        self._verify_or_program(True, True, True, True)
+        self._verify_or_program(True, True, True, self._flash_auto_reset_enabled())
+
+    def _flash_auto_reset_enabled(self) -> bool:
+        value = self.settings.value("flash/auto_reset", True)
+        if isinstance(value, bool):
+            return value
+        return str(value).strip().lower() in ("1", "true", "yes", "on")
+
+    def _set_flash_auto_reset(self, checked: bool) -> None:
+        checked = bool(checked)
+        self.settings.setValue("flash/auto_reset", checked)
+        self.settings.sync()
+        self._update_flash_action_tip()
+        self.log(f"烧录完成后自动复位: {'开启' if checked else '关闭'}")
+
+    def _update_flash_action_tip(self) -> None:
+        if not hasattr(self, "act_flash"):
+            return
+        if self._flash_auto_reset_enabled():
+            self.act_flash.setToolTip("擦除 + 编程 + 校验 + 复位")
+        else:
+            self.act_flash.setToolTip("擦除 + 编程 + 校验（不复位）")
 
     # ------------------------------------------------------ optional dialogs
     def _open_option_bytes_dialog(self, preset_rdp_level0: bool = False) -> None:
@@ -1515,7 +1546,8 @@ class MainWindow(QMainWindow):
             QMessageBox.information(self, "提示", "请先打开固件。")
             return
         dlg = MultiFlashDialog(self, self.chip, self.algo, self.firmware, self._algo_delta,
-                               self._port_name(), self._clock_hz())
+                               self._port_name(), self._clock_hz(),
+                               auto_reset=self._flash_auto_reset_enabled())
         dlg.exec()
 
     def _apply_theme(self, dark: bool = False) -> None:

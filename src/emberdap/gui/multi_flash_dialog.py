@@ -19,7 +19,7 @@ class ProbeFlashWorker(QThread):
     done = Signal(str, bool, str)
 
     def __init__(self, probe_id: str, label: str, chip, algo: FlashAlgo, firmware: FirmwareImage,
-                 delta: int, port: str, clock: int):
+                 delta: int, port: str, clock: int, auto_reset: bool = True):
         super().__init__()
         self.probe_id = probe_id
         self.label = label
@@ -29,6 +29,7 @@ class ProbeFlashWorker(QThread):
         self.delta = delta
         self.port = port
         self.clock = clock
+        self.auto_reset = auto_reset
 
     def run(self) -> None:
         from ..target import CortexMTarget
@@ -50,7 +51,11 @@ class ProbeFlashWorker(QThread):
                 fp.program_pages(algo_chunks)
                 if not fp.verify_pages(algo_chunks):
                     raise RuntimeError("校验失败")
-                t.reset()
+                if self.auto_reset:
+                    t.reset()
+                    self.log.emit(f"[{self.label}] 已复位目标")
+                else:
+                    self.log.emit(f"[{self.label}] 未自动复位目标")
             finally:
                 try:
                     probe.disconnect()
@@ -67,7 +72,7 @@ class ProbeFlashWorker(QThread):
 
 class MultiFlashDialog(QDialog):
     def __init__(self, parent, chip, algo: FlashAlgo | None, firmware: FirmwareImage | None,
-                 delta: int, port: str, clock: int):
+                 delta: int, port: str, clock: int, auto_reset: bool = True):
         super().__init__(parent)
         self.setWindowTitle("量产多路烧录")
         self.resize(860, 620)
@@ -77,6 +82,7 @@ class MultiFlashDialog(QDialog):
         self.delta = delta
         self.port = port
         self.clock = clock
+        self.auto_reset = auto_reset
         self.workers: list[ProbeFlashWorker] = []
         self._build()
         self.refresh_probes()
@@ -168,7 +174,8 @@ class MultiFlashDialog(QDialog):
         for r, _uid, _label in selected:
             self.table.item(r, 2).setText("排队中")
         for r, uid, label in selected:
-            w = ProbeFlashWorker(uid, label, self.chip, self.algo, self.firmware, self.delta, self.port, self.clock)
+            w = ProbeFlashWorker(uid, label, self.chip, self.algo, self.firmware, self.delta,
+                                 self.port, self.clock, auto_reset=self.auto_reset)
             w.log.connect(self.log_view.appendPlainText)
             w.done.connect(self._on_worker_done)
             self.workers.append(w)

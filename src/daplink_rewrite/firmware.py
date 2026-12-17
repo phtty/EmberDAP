@@ -66,10 +66,13 @@ class FirmwareImage:
     def from_elf(cls, path: Path | str) -> "FirmwareImage":
         """Load PT_LOAD segments from an ARM ELF / Keil AXF executable.
 
-        Uses the physical load address (p_paddr, falling back to p_vaddr)
-        and only the file-backed bytes (p_filesz); .bss/NOBITS zero-fill is
-        not included.  If an ELF has no program headers, allocated PROGBITS
-        sections are used as a fallback.
+        When section headers are available, file-backed SHF_ALLOC sections are
+        mapped through their containing PT_LOAD segment to the physical load
+        address (p_paddr + file offset delta).  This matches the corresponding
+        Intel HEX output exactly: alignment gaps between sections are skipped,
+        while Keil's appended RW data load image is kept at its Flash LMA.
+        If sections are unavailable, raw PT_LOAD file bytes are used.
+        .bss/NOBITS zero-fill is never included.
         """
         try:
             with open(path, "rb") as fh:
@@ -77,13 +80,15 @@ class FirmwareImage:
                 machine = str(elf.header.e_machine)
                 if machine not in ("EM_ARM", "40"):
                     raise ValueError(f"不支持的 ELF 架构: {machine}（仅支持 ARM ELF/AXF）")
-                segs: list[Segment] = []
+                loads: list[tuple[int, int, int]] = []
+                raw_segs: list[Segment] = []
                 for seg in elf.iter_segments():
                     if seg["p_type"] != "PT_LOAD":
                         continue
                     filesz = int(seg["p_filesz"])
                     if filesz <= 0:
                         continue
+                    offset = int(seg["p_offset"])
                     paddr = int(seg["p_paddr"])
                     vaddr = int(seg["p_vaddr"])
                     addr = paddr if paddr != 0 or vaddr == 0 else vaddr
@@ -92,22 +97,39 @@ class FirmwareImage:
                         continue
                     if addr < 0 or addr + len(data) > 0x100000000:
                         raise ValueError(f"ELF 段地址超出 32 位范围: 0x{addr:X}")
+                    loads.append((offset, offset + filesz, paddr))
+                    raw_segs.append(Segment(addr, data))
+
+                segs: list[Segment] = []
+                try:
+                    sections = list(elf.iter_sections())
+                except Exception:  # noqa: BLE001
+                    sections = []
+                for sec in sections:
+                    flags = int(sec["sh_flags"])
+                    if not (flags & 0x2) or sec["sh_type"] == "SHT_NOBITS":
+                        continue
+                    size = int(sec["sh_size"])
+                    off = int(sec["sh_offset"])
+                    if size <= 0:
+                        continue
+                    data = bytes(sec.data()[:size])
+                    if not data:
+                        continue
+                    addr: int | None = None
+                    for lo, hi, paddr in loads:
+                        if off >= lo and off + len(data) <= hi:
+                            addr = paddr + (off - lo)
+                            break
+                    if addr is None and not loads:
+                        addr = int(sec["sh_addr"])
+                    if addr is None:
+                        continue
+                    if addr < 0 or addr + len(data) > 0x100000000:
+                        continue
                     segs.append(Segment(addr, data))
                 if not segs:
-                    for sec in elf.iter_sections():
-                        flags = int(sec["sh_flags"])
-                        if not (flags & 0x2) or sec["sh_type"] == "SHT_NOBITS":
-                            continue
-                        size = int(sec["sh_size"])
-                        addr = int(sec["sh_addr"])
-                        if size <= 0:
-                            continue
-                        data = bytes(sec.data()[:size])
-                        if not data:
-                            continue
-                        if addr < 0 or addr + len(data) > 0x100000000:
-                            continue
-                        segs.append(Segment(addr, data))
+                    segs = raw_segs
                 if not segs:
                     raise ValueError("ELF/AXF 中没有可加载的数据段")
                 return cls(segs)

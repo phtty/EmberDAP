@@ -47,6 +47,37 @@ def make_elf32(path: pathlib.Path, segments: list[tuple[int, bytes]], machine: i
     path.write_bytes(bytes(header) + bytes(phdrs) + bytes(payload))
 
 
+def make_elf32_with_sections(
+    path: pathlib.Path,
+    segment_addr: int,
+    segment_bytes: bytes,
+    sections: list[tuple[int, int, int, bytes]],  # (file_offset, sh_addr, size, data)
+) -> None:
+    """Build a minimal ELF32 with one PT_LOAD and section headers for mapping tests."""
+    ehsize, phentsize, shentsize = 52, 32, 40
+    phoff = ehsize
+    dataoff = phoff + phentsize
+    shoff = dataoff + len(segment_bytes)
+    ident = b"\x7fELF" + bytes([1, 1, 1, 0]) + b"\x00" * 8
+    header = struct.pack(
+        "<16sHHIIIIIHHHHHH", ident, 2, 40, 1, segment_addr, phoff, shoff, 0x05000000,
+        ehsize, phentsize, 1, shentsize, len(sections) + 1, 0,
+    )
+    phdr = struct.pack(
+        "<IIIIIIII", 1, dataoff, segment_addr, segment_addr, len(segment_bytes),
+        len(segment_bytes) + 0x100, 7, 4,
+    )
+    payload = bytearray(segment_bytes)
+    for rel_off, sh_addr, size, data in sections:
+        payload[rel_off:rel_off + len(data)] = data
+    shdrs = bytearray(40)  # null section
+    for rel_off, sh_addr, size, data in sections:
+        shdrs += struct.pack(
+            "<IIIIIIIIII", 0, 1, 0x6, sh_addr, dataoff + rel_off, size, 0, 0, 4, 0
+        )
+    path.write_bytes(bytes(header) + phdr + bytes(payload) + bytes(shdrs))
+
+
 class TestChipDatabase(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -152,6 +183,33 @@ class TestFirmware(unittest.TestCase):
             make_elf32(bad, [(0x08000000, b"\x00" * 8)], machine=3)
             with self.assertRaises(ValueError):
                 FirmwareImage.from_elf(bad)
+
+    def test_elf_sections_skip_padding_and_keep_appended_data(self):
+        with tempfile.TemporaryDirectory() as td:
+            # 8 bytes code + 4 bytes alignment padding + appended .data load image
+            p = pathlib.Path(td) / "padded.elf"
+            seg = b"\x11" * 8 + b"\x00" * 4 + b"\x22" * 8
+            make_elf32_with_sections(
+                p, 0x08000000, seg,
+                [(0, 0x08000000, 8, b"\x11" * 8),
+                 (12, 0x0800000C, 8, b"\x22" * 8)],
+            )
+            img = FirmwareImage.from_elf(p)
+            self.assertEqual([(s.address, s.data) for s in img.segments],
+                             [(0x08000000, b"\x11" * 8), (0x0800000C, b"\x22" * 8)])
+
+            # Keil-style: .data VMA is RAM, but its file bytes are appended in
+            # the Flash PT_LOAD at p_paddr + file offset delta.
+            k = pathlib.Path(td) / "keil.axf"
+            seg2 = b"\x33" * 8 + b"\x44" * 8
+            make_elf32_with_sections(
+                k, 0x08000000, seg2,
+                [(0, 0x08000000, 8, b"\x33" * 8),
+                 (8, 0x20000000, 8, b"\x44" * 8)],
+            )
+            img2 = FirmwareImage.from_elf(k)
+            self.assertEqual([(s.address, s.data) for s in img2.segments],
+                             [(0x08000000, b"\x33" * 8 + b"\x44" * 8)])
 
 
 class TestOptionBytes(unittest.TestCase):

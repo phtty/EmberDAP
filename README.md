@@ -5,7 +5,8 @@ EmberDAP 是面向 Windows + Linux 的通用 CMSIS-DAP 烧录与调试上位机�
 
 ## 功能概览
 
-- 多文件 HEX / BIN 标签页、十六进制 + ASCII 视图、X1/X2/X4 分组、大端模式、基址修改（支持 `0x` 前缀）、编辑/撤销/重做/保存
+- 多文件 HEX / BIN / ELF / AXF 标签页、十六进制 + ASCII 视图、X1/X2/X4 分组、大端模式、基址修改（支持 `0x` 前缀）、编辑/撤销/重做/保存
+- ELF/AXF 解析：读取 ARM ELF 的 PT_LOAD 段（物理加载地址 p_paddr / 文件字节），无需输入基地址；跨度过大的 ELF 会按当前芯片 Flash 区域筛选段；编辑后可导出为 HEX/BIN
 - CMSIS-DAP v1/v2 探针连接、SWD/JTAG、DPIDR/CPUID/UID 读取、复位/HALT
 - FLM 烧录算法解析与执行：扇区擦除、整片擦除、编程、校验、读取、烧录
 - STM32F4 选项字节读取/编程、RDP 读保护设置与解锁

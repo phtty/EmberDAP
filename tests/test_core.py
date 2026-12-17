@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import pathlib
+import struct
 import tempfile
 import unittest
 
@@ -20,6 +21,30 @@ ASSETS = ROOT / "assets"
 
 class DummyTarget:
     pass
+
+
+def make_elf32(path: pathlib.Path, segments: list[tuple[int, bytes]], machine: int = 40) -> None:
+    """Build a tiny valid ELF32 executable with PT_LOAD segments for tests."""
+    ehsize, phentsize = 52, 32
+    phnum = len(segments)
+    phoff = ehsize
+    dataoff = phoff + phentsize * phnum
+    ident = b"\x7fELF" + bytes([1, 1, 1, 0]) + b"\x00" * 8
+    entry = segments[0][0] if segments else 0
+    header = struct.pack(
+        "<16sHHIIIIIHHHHHH", ident, 2, machine, 1, entry, phoff, 0, 0x05000000,
+        ehsize, phentsize, phnum, 0, 0, 0,
+    )
+    phdrs = bytearray()
+    payload = bytearray()
+    off = dataoff
+    for addr, data in segments:
+        phdrs += struct.pack(
+            "<IIIIIIII", 1, off, addr, addr, len(data), len(data) + 0x100, 7, 4
+        )
+        payload += data
+        off += len(data)
+    path.write_bytes(bytes(header) + bytes(phdrs) + bytes(payload))
 
 
 class TestChipDatabase(unittest.TestCase):
@@ -107,6 +132,26 @@ class TestFirmware(unittest.TestCase):
         self.assertEqual([c[0] for c in chunks], [0x08000000, 0x08000400, 0x08000800])
         needed = img.sectors_needed(algo.sectors)
         self.assertEqual([s.start for s in needed], [0x08000000])
+
+    def test_elf_and_axf_loading(self):
+        with tempfile.TemporaryDirectory() as td:
+            for ext in (".elf", ".axf", ".ELF", ".AXF"):
+                p = pathlib.Path(td) / f"app{ext}"
+                make_elf32(p, [
+                    (0x08000000, bytes(range(16))),
+                    (0x08000100, b"\xAA\x55" * 4),
+                ])
+                img = FirmwareImage.load(p)
+                self.assertEqual([(s.address, len(s.data)) for s in img.segments],
+                                 [(0x08000000, 16), (0x08000100, 8)])
+                self.assertEqual(img.to_bytes(0x08000000, 0x110)[:16], bytes(range(16)))
+                self.assertEqual(img.to_bytes(0x08000000, 0x110)[0x100:0x108], b"\xAA\x55" * 4)
+                # p_memsz > p_filesz must not be loaded as zero-filled data
+                self.assertTrue(all(s.data for s in img.segments))
+            bad = pathlib.Path(td) / "x86.elf"
+            make_elf32(bad, [(0x08000000, b"\x00" * 8)], machine=3)
+            with self.assertRaises(ValueError):
+                FirmwareImage.from_elf(bad)
 
 
 class TestOptionBytes(unittest.TestCase):

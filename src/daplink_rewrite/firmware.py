@@ -1,12 +1,14 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # Copyright (C) 2026 EmberDAP contributors
-"""Firmware image handling: Intel HEX / BIN load, merge, and sector planning."""
+"""Firmware image handling: Intel HEX / BIN / ELF / AXF load, merge, and sector planning."""
 from __future__ import annotations
 
 from dataclasses import dataclass, field
 from pathlib import Path
 
 from intelhex import IntelHex
+from elftools.common.exceptions import ELFError
+from elftools.elf.elffile import ELFFile
 
 from .flm import FlashSector
 
@@ -61,12 +63,66 @@ class FirmwareImage:
         return cls([Segment(base, data)])
 
     @classmethod
+    def from_elf(cls, path: Path | str) -> "FirmwareImage":
+        """Load PT_LOAD segments from an ARM ELF / Keil AXF executable.
+
+        Uses the physical load address (p_paddr, falling back to p_vaddr)
+        and only the file-backed bytes (p_filesz); .bss/NOBITS zero-fill is
+        not included.  If an ELF has no program headers, allocated PROGBITS
+        sections are used as a fallback.
+        """
+        try:
+            with open(path, "rb") as fh:
+                elf = ELFFile(fh)
+                machine = str(elf.header.e_machine)
+                if machine not in ("EM_ARM", "40"):
+                    raise ValueError(f"不支持的 ELF 架构: {machine}（仅支持 ARM ELF/AXF）")
+                segs: list[Segment] = []
+                for seg in elf.iter_segments():
+                    if seg["p_type"] != "PT_LOAD":
+                        continue
+                    filesz = int(seg["p_filesz"])
+                    if filesz <= 0:
+                        continue
+                    paddr = int(seg["p_paddr"])
+                    vaddr = int(seg["p_vaddr"])
+                    addr = paddr if paddr != 0 or vaddr == 0 else vaddr
+                    data = bytes(seg.data()[:filesz])
+                    if not data:
+                        continue
+                    if addr < 0 or addr + len(data) > 0x100000000:
+                        raise ValueError(f"ELF 段地址超出 32 位范围: 0x{addr:X}")
+                    segs.append(Segment(addr, data))
+                if not segs:
+                    for sec in elf.iter_sections():
+                        flags = int(sec["sh_flags"])
+                        if not (flags & 0x2) or sec["sh_type"] == "SHT_NOBITS":
+                            continue
+                        size = int(sec["sh_size"])
+                        addr = int(sec["sh_addr"])
+                        if size <= 0:
+                            continue
+                        data = bytes(sec.data()[:size])
+                        if not data:
+                            continue
+                        if addr < 0 or addr + len(data) > 0x100000000:
+                            continue
+                        segs.append(Segment(addr, data))
+                if not segs:
+                    raise ValueError("ELF/AXF 中没有可加载的数据段")
+                return cls(segs)
+        except (ELFError, OSError) as exc:
+            raise ValueError(f"无效的 ELF/AXF 文件: {exc}") from exc
+
+    @classmethod
     def load(cls, path: Path | str, base: int = 0) -> "FirmwareImage":
         suffix = Path(path).suffix.lower()
         if suffix in (".hex", ".ihex"):
             return cls.from_hex(path)
         if suffix in (".bin",):
             return cls.from_bin(path, base)
+        if suffix in (".elf", ".axf"):
+            return cls.from_elf(path)
         raise ValueError(f"unsupported firmware format: {suffix}")
 
     def save_hex(self, path: Path | str) -> None:

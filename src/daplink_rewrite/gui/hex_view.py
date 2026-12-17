@@ -318,6 +318,25 @@ class HexViewWidget(QWidget):
 
     def save_file(self) -> None:
         path = self.doc.path
+        if self.doc.fmt == "elf":
+            default = str(path.with_suffix(".hex")) if path is not None else (self.doc.filename + ".hex")
+            p, _ = QFileDialog.getSaveFileName(
+                self, "导出 ELF/AXF 内容为", default,
+                "Intel HEX (*.hex);;二进制 BIN (*.bin)",
+            )
+            if not p:
+                return
+            try:
+                self.doc.build_firmware()
+                if p.lower().endswith(".bin"):
+                    self.doc.firmware.save_bin(p)
+                else:
+                    self.doc.firmware.save_hex(p)
+                self.doc.dirty = False
+                self.message.emit(f"已保存: {p}")
+            except Exception as exc:  # noqa: BLE001
+                QMessageBox.warning(self, "保存失败", f"{type(exc).__name__}: {exc}")
+            return
         if path is None:
             p, _ = QFileDialog.getSaveFileName(self, "保存文件", self.doc.filename, "BIN (*.bin);;HEX (*.hex)")
             if not p:

@@ -904,7 +904,8 @@ class MainWindow(QMainWindow):
     # ------------------------------------------------------------- firmware
     def open_firmware(self) -> None:
         paths, _ = QFileDialog.getOpenFileNames(
-            self, "打开文件", "", "固件/二进制文件 (*.bin *.hex *.ihex);;所有文件 (*)"
+            self, "打开文件", "",
+            "固件/二进制文件 (*.bin *.hex *.ihex *.elf *.axf);;所有文件 (*)"
         )
         if not paths:
             return
@@ -912,7 +913,7 @@ class MainWindow(QMainWindow):
             path = Path(p)
             suffix = path.suffix.lower()
             base: int | None = None
-            if suffix not in (".hex", ".ihex"):
+            if suffix not in (".hex", ".ihex", ".elf", ".axf"):
                 default = self.chip.algoprog[0].flashbase if self.chip and self.chip.algoprog else 0x08000000
                 text, ok = QInputDialog.getText(self, "基地址", "地址（16进制）：", text=f"{default:08X}")
                 if not ok:
@@ -940,6 +941,38 @@ class MainWindow(QMainWindow):
                     base_addr=min_base, fmt="hex",
                 )
                 doc.firmware = img
+            elif suffix in (".elf", ".axf"):
+                img = FirmwareImage.from_elf(path)
+                if not img.segments:
+                    self.log(f"ELF/AXF 文件没有可加载数据: {path}")
+                    return False
+                min_base = min(s.address for s in img.segments)
+                max_end = max(s.end for s in img.segments)
+                # Guard against ELF files with very distant load segments (e.g. RAM sections)
+                if max_end - min_base > 64 * 1024 * 1024:
+                    kept = []
+                    if self.chip is not None:
+                        ranges = [(p.flashbase, p.flashsize) for p in self.chip.algoprog if p.flashsize > 0]
+                        for s in img.segments:
+                            if any(lo < s.end and s.address < lo + size for lo, size in ranges):
+                                kept.append(s)
+                    if kept:
+                        self.log("ELF/AXF 段跨度过大，仅加载与当前芯片 Flash 区域相交的段。")
+                        img = FirmwareImage(kept)
+                    else:
+                        first = min(img.segments, key=lambda s: s.address)
+                        self.log("ELF/AXF 段跨度过大，标签页仅显示第一个加载段。")
+                        img = FirmwareImage([first])
+                    min_base = min(s.address for s in img.segments)
+                    max_end = max(s.end for s in img.segments)
+                data = bytearray(img.to_bytes(min_base, max_end - min_base))
+                doc = HexDocument(
+                    path=path, filename=path.name, data=data,
+                    base_addr=min_base, fmt="elf",
+                )
+                doc.firmware = img
+                seg_desc = ", ".join(f"0x{s.address:08X}+0x{len(s.data):X}" for s in img.segments[:8])
+                self.log(f"ELF/AXF 加载段: {seg_desc}")
             else:
                 if base is None:
                     base = self.chip.algoprog[0].flashbase if self.chip and self.chip.algoprog else 0x08000000
@@ -1005,7 +1038,9 @@ class MainWindow(QMainWindow):
         if self.firmware is None:
             QMessageBox.information(self, "提示", "请先打开主固件。")
             return
-        path, _ = QFileDialog.getOpenFileName(self, "选择要合并的固件", "", "固件文件 (*.hex *.bin);;所有文件 (*)")
+        path, _ = QFileDialog.getOpenFileName(
+            self, "选择要合并的固件", "", "固件文件 (*.hex *.bin *.elf *.axf);;所有文件 (*)"
+        )
         if not path:
             return
         try:

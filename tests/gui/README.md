@@ -10,6 +10,7 @@
   - `test_all_controls.py`：主窗口及对话框全部控件遍历与交互覆盖
   - `test_search_typing.py`：搜索框真实连续键盘输入、候选选择、外部点击关闭
   - `test_hex_tabs.py` / `test_hex_open_flow.py`：多文件标签页、HEX/BIN 读写与关闭
+  - `test_elf_axf_ui.py`：ELF/AXF 段解析、无基址弹窗打开、HEX 导出与分散段保护
   - `test_base_tabclose.py`：基址输入框 0x 前缀兼容与标签关闭按钮
   - `test_combined_ui.py`：主题切换、搜索、品牌标题、工具栏项检查
   - `test_combo_popup.py`：下拉框下方展开、限高与滚动条

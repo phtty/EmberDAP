@@ -155,7 +155,23 @@ class CmsisDapProbe:
                 raise
         else:
             self._dev.connect(port_enum)
+            self._power_up_debug()
         self._connected_port = port.lower()
+
+    def _power_up_debug(self, timeout: float = 1.0) -> None:
+        """Request debug + system power domains and wait for power-up ACKs."""
+        self._dev.write_reg(
+            REG.DP_0x4,
+            0x40000000 | 0x10000000 | 0x00000F00 | 0x32,  # CSYSPWRUPREQ|CDBGPWRUPREQ|MASKLANE|sticky clears
+        )
+        deadline = time.monotonic() + timeout
+        stat = 0
+        while time.monotonic() < deadline:
+            stat = int(self._dev.read_reg(REG.DP_0x4))
+            if (stat & 0xA0000000) == 0xA0000000:  # CSYSPWRUPACK|CDBGPWRUPACK
+                return
+            time.sleep(0.01)
+        raise ProbeError(f"DEBUG/SYSTEM 电源域未就绪: DP CTRL/STAT=0x{stat:08X}")
 
     def _swj_switch_to_swd(self, clock_hz: int) -> None:
         try:
@@ -185,6 +201,7 @@ class CmsisDapProbe:
         # Clear any sticky DP error now that the link state is valid.
         self._dev.write_reg(REG.DP_0x0, 0x0000001E)
         self._dev.read_reg(REG.DP_0x0)
+        self._power_up_debug()
 
     def disconnect(self) -> None:
         if self._connected_port:

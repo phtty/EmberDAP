@@ -129,9 +129,9 @@ Windows 下 CMSIS-DAP v2 探针需要 WinUSB 驱动（DAPLink/官方工具通常
   再按需提供 Adapter
 - 选项字节已支持 Profile 驱动通用 Adapter：`memory_mapped`（内存映射型选项字节，
   可直接写内存或调用选项 FLM）与 `register_sequence`（声明式解锁/写入/等待/
-  校验/安全守卫序列）；AT32F455 与 GD32H7 已迁移为纯 Profile 驱动，STM32F4/H7
-  保留专用 Adapter。社区 Adapter 可通过 `%LOCALAPPDATA%\EmberDAP\plugins` 插件
-  或 `emberdap.adapters` entry point 加载
+  校验/安全守卫序列，并支持安全表达式、变量、条件与循环）；AT32F455、GD32H7
+  与 STM32H7 已迁移为纯 Profile 驱动，STM32F4 保留专用 Adapter。社区 Adapter
+  可通过 `%LOCALAPPDATA%\EmberDAP\plugins` 插件或 `emberdap.adapters` entry point 加载
 - 入口：**设置 → 芯片支持包(&P)...**，支持导入/移除 `.pack`；支持包保存在
   `%LOCALAPPDATA%\EmberDAP\packs`（Linux 为 `~/.config/emberdap/packs`）
 - 侧载 Profile 位于 `profiles/`，描述选项字节字段、布局、匹配规则、UID/AP

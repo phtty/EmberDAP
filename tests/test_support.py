@@ -24,6 +24,7 @@ from emberdap.support.adapters import (
     Stm32F4OptionAdapter,
     Stm32H7OptionAdapter,
 )
+from emberdap.support.adapters.generic import SafeExprError, _SafeExprEvaluator
 from emberdap.support.bootstrap import build_container
 from emberdap.support.cmsis_pack import CmsisPackLoader
 from emberdap.support.chip_catalog import PackChipDatabase
@@ -526,10 +527,11 @@ class AdapterTests(unittest.TestCase):
         self.assertEqual(res.words[1], 0x0FFF)
 
     def test_stm32h7_adapter_dual_bank(self):
-        adapter = Stm32H7OptionAdapter()
+        adapter = GenericRegisterOptionAdapter()
         prof = self._profile("stm32h7/stm32h7_opt.json")
+        self.assertEqual(prof.adapter_id, "register_sequence")
         chip = _demo_chip("STM32(意法半导体)", "STM32H743", "STM32H7 Series", "STM32H743VITx")
-        chip = ChipInfo(**{**chip.__dict__, "adapter_id": "stm32h7",
+        chip = ChipInfo(**{**chip.__dict__, "adapter_id": prof.adapter_id,
                            "extra": {"flash_ranges": [(0x08000000, 0x08100000),
                                                        (0x08100000, 0x08200000)]}})
         self.assertTrue(adapter.supports(chip, prof))
@@ -548,10 +550,10 @@ class AdapterTests(unittest.TestCase):
         self.assertEqual((out.words[0] >> 8) & 0xFF, 0xAA)
 
     def test_stm32h7_adapter_single_bank_skips_bank2(self):
-        adapter = Stm32H7OptionAdapter()
+        adapter = GenericRegisterOptionAdapter()
         prof = self._profile("stm32h7/stm32h7_opt.json")
         chip = _demo_chip("STM32(意法半导体)", "STM32H723", "STM32H7 Series", "STM32H723ZGT6")
-        chip = ChipInfo(**{**chip.__dict__, "adapter_id": "stm32h7",
+        chip = ChipInfo(**{**chip.__dict__, "adapter_id": prof.adapter_id,
                            "extra": {"flash_ranges": [(0x08000000, 0x08100000)]}})
         t = H7FakeTarget()
         res = adapter.read(t, chip, prof)
@@ -561,6 +563,116 @@ class AdapterTests(unittest.TestCase):
         out = adapter.write(t, chip, prof, res.words, reset_after=True)
         self.assertEqual(t.bank2_writes, [])
         self.assertEqual(len(out.words), 9)
+
+    def test_stm32h7_generic_guard_refuses_rdp_level2(self):
+        adapter = GenericRegisterOptionAdapter()
+        prof = self._profile("stm32h7/stm32h7_opt.json")
+        chip = _demo_chip("STM32(意法半导体)", "STM32H743", "STM32H7 Series", "STM32H743VITx")
+        chip = ChipInfo(**{**chip.__dict__, "adapter_id": prof.adapter_id,
+                           "extra": {"flash_ranges": [(0x08000000, 0x08100000),
+                                                       (0x08100000, 0x08200000)]}})
+        t = H7FakeTarget()
+        t.regs[0x5200201C] = 0xCC << 8
+        with self.assertRaisesRegex(RuntimeError, "Level 2"):
+            adapter.write(t, chip, prof, [0] * 9, reset_after=True)
+        t2 = H7FakeTarget()
+        res = adapter.read(t2, chip, prof)
+        vals = [{} for _ in prof.option_bytes]
+        vals[0] = {"RDP": 0xCC}
+        with self.assertRaisesRegex(RuntimeError, "Level 2"):
+            adapter.write(t2, chip, prof, prof.compose(vals, res.words), reset_after=True)
+
+    def test_stm32h7_dual_bank_variable_fallback_without_flash_ranges(self):
+        adapter = GenericRegisterOptionAdapter()
+        prof = self._profile("stm32h7/stm32h7_opt.json")
+        # No flash_ranges metadata -> fall back to family name heuristic.
+        chip_h743 = _demo_chip("STM32(意法半导体)", "STM32H743", "STM32H7 Series", "STM32H743VITx")
+        chip_h743 = ChipInfo(**{**chip_h743.__dict__, "family": "STM32H743",
+                                "adapter_id": prof.adapter_id, "extra": {}})
+        chip_h723 = _demo_chip("STM32(意法半导体)", "STM32H723", "STM32H7 Series", "STM32H723ZGT6")
+        chip_h723 = ChipInfo(**{**chip_h723.__dict__, "family": "STM32H723",
+                                "adapter_id": prof.adapter_id, "extra": {}})
+        t = H7FakeTarget()
+        t.regs[0x52002138] = 0x55
+        self.assertEqual(adapter.read(t, chip_h743, prof).words[8], 0x55)
+        self.assertEqual(adapter.read(t, chip_h723, prof).words[8], 0)
+
+    def test_safe_expression_engine_features_and_restrictions(self):
+        with tempfile.TemporaryDirectory() as td:
+            prof_path = Path(td) / "expr_test.json"
+            prof_path.write_text(json.dumps({
+                "id": "expr_test",
+                "adapter": "register_sequence",
+                "match": {"vendors": ["TestVendor"]},
+                "option_bytes": [{
+                    "name": "OPT", "size": 32,
+                    "fields": [{"name": "VAL", "type": "edit", "bits": [31, 0], "default": "0"}],
+                }],
+                "register_sequence": {
+                    "variables": {
+                        "target_val": "read_reg(0x40000010) & 0xFF",
+                        "count": "len(words)",
+                    },
+                    "words": [
+                        {"read": "0x40000010", "write": "0x40000010", "mask": "0xFFFFFFFF"}
+                    ],
+                    "steps": {
+                        "unlock": [
+                            {"op": "repeat", "count": "=3", "var": "i", "body": [
+                                {"op": "set", "name": "v", "value": "=(i << 4) | 0x5"},
+                                {"op": "write", "address": "=0x40000100 + i * 4", "value": "=v"},
+                            ]},
+                            {"op": "for_each", "items": "=[0x11, 0x22]", "var": "x",
+                             "index_var": "j", "body": [
+                                {"op": "write", "address": "=0x40000200 + j * 4", "value": "=x"},
+                            ]},
+                            {"op": "if", "when_expr": "target_val == 0xAA", "then": [
+                                {"op": "write", "address": "0x40000300", "value": "0x1"},
+                            ], "else": [{"op": "fail", "message": "bad target"}]},
+                        ],
+                        "write": [
+                            {"op": "write_word", "index": 0},
+                            {"op": "if", "when_expr": "(read_reg(0x40000010) & 0xFFFF) == 0x1234",
+                             "then": [{"op": "set", "name": "ok", "value": "=1"}],
+                             "else": [{"op": "fail", "message": "write_word failed"}]},
+                        ],
+                        "lock": [],
+                    },
+                    "reset": False,
+                    "verify": True,
+                },
+            }), encoding="utf-8")
+            prof = load_option_config(prof_path)
+            adapter = GenericRegisterOptionAdapter()
+            chip = _demo_chip("TestVendor", "TESTFAM", "TEST Series", "TESTCHIP1",
+                              adapter_id=prof.adapter_id)
+            t = FakeRegsTarget()
+            t.regs[0x40000010] = 0xAA
+            words = prof.compose([{"VAL": 0x1234}])
+            out = adapter.write(t, chip, prof, words, reset_after=False)
+            self.assertEqual(out.words[0], 0x1234)
+            self.assertEqual(t.regs[0x40000100], 0x5)
+            self.assertEqual(t.regs[0x40000104], 0x15)
+            self.assertEqual(t.regs[0x40000108], 0x25)
+            self.assertEqual(t.regs[0x40000200], 0x11)
+            self.assertEqual(t.regs[0x40000204], 0x22)
+            self.assertEqual(t.regs[0x40000300], 1)
+
+        evaluator = _SafeExprEvaluator({"a": 5, "read_reg": lambda _: 1})
+        self.assertEqual(evaluator.eval("a * 2 + 1"), 11)
+        self.assertEqual(evaluator.eval("0xAA if a > 3 else 0"), 0xAA)
+        for bad in [
+            "().__class__",
+            "[x for x in [1, 2]]",
+            "open('x')",
+            "lambda: 1",
+            "a ** 100",
+            "1 << 100",
+            "range(5000)",
+            "__import__('os')",
+        ]:
+            with self.assertRaises(SafeExprError, msg=bad):
+                evaluator.eval(bad)
 
     def test_at32f455_adapter_roundtrip(self):
         adapter = GenericMemoryOptionAdapter()

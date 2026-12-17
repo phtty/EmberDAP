@@ -1,5 +1,5 @@
 {
- "adapter": "stm32h7",
+ "adapter": "register_sequence",
  "match": {
   "vendors": [
    "STM32",
@@ -586,5 +586,256 @@
     }
    ]
   }
- ]
+ ],
+ "id": "stm32h7_opt",
+ "register_sequence": {
+  "variables": {
+   "dual_bank": "chip['flash_region_count'] > 1 or (chip['flash_region_count'] == 0 and (startswith(upper(chip['family']), 'STM32H74') or startswith(upper(chip['family']), 'STM32H75')))"
+  },
+  "words": [
+   {
+    "read": "0x5200201C",
+    "write": "0x52002020",
+    "mask": "0x37FEFFFC"
+   },
+   {
+    "read": "0x52002040",
+    "write": "0x52002044",
+    "mask": "0xFFFFFFFF"
+   },
+   {
+    "skip": true
+   },
+   {
+    "read": "0x52002028",
+    "write": "0x5200202C",
+    "mask": "0x8FFF0FFF"
+   },
+   {
+    "read": "0x52002128",
+    "write": "0x5200212C",
+    "mask": "0x8FFF0FFF",
+    "when_expr": "dual_bank"
+   },
+   {
+    "read": "0x52002030",
+    "write": "0x52002034",
+    "mask": "0x8FFF0FFF"
+   },
+   {
+    "read": "0x52002130",
+    "write": "0x52002134",
+    "mask": "0x8FFF0FFF",
+    "when_expr": "dual_bank"
+   },
+   {
+    "read": "0x52002038",
+    "write": "0x5200203C",
+    "mask": "0x000000FF"
+   },
+   {
+    "read": "0x52002138",
+    "write": "0x5200213C",
+    "mask": "0x000000FF",
+    "when_expr": "dual_bank"
+   }
+  ],
+  "guards": [
+   {
+    "type": "field",
+    "field": "RDP",
+    "source": "old",
+    "values": [
+     "0xCC"
+    ],
+    "message": "STM32H7 RDP Level 2 已永久锁定，无法解除或修改选项字节"
+   },
+   {
+    "type": "field",
+    "field": "RDP",
+    "source": "new",
+    "values": [
+     "0xCC"
+    ],
+    "message": "拒绝写入 STM32H7 RDP Level 2（不可恢复），请确认芯片已备份"
+   }
+  ],
+  "steps": {
+   "unlock": [
+    {
+     "op": "write",
+     "address": "0x52002004",
+     "value": "0x45670123",
+     "when": {
+      "address": "0x5200200C",
+      "mask": "0x1",
+      "value": "0x1"
+     }
+    },
+    {
+     "op": "write",
+     "address": "0x52002004",
+     "value": "0xCDEF89AB",
+     "when": {
+      "address": "0x5200200C",
+      "mask": "0x1",
+      "value": "0x1"
+     }
+    },
+    {
+     "op": "if",
+     "when_expr": "dual_bank",
+     "then": [
+      {
+       "op": "write",
+       "address": "0x52002104",
+       "value": "0x45670123",
+       "when": {
+        "address": "0x5200210C",
+        "mask": "0x1",
+        "value": "0x1"
+       }
+      },
+      {
+       "op": "write",
+       "address": "0x52002104",
+       "value": "0xCDEF89AB",
+       "when": {
+        "address": "0x5200210C",
+        "mask": "0x1",
+        "value": "0x1"
+       }
+      }
+     ]
+    },
+    {
+     "op": "write",
+     "address": "0x52002008",
+     "value": "0x08192A3B",
+     "when": {
+      "address": "0x52002018",
+      "mask": "0x1",
+      "value": "0x1"
+     }
+    },
+    {
+     "op": "write",
+     "address": "0x52002008",
+     "value": "0x4C5D6E7F",
+     "when": {
+      "address": "0x52002018",
+      "mask": "0x1",
+      "value": "0x1"
+     }
+    },
+    {
+     "op": "check",
+     "address": "0x52002018",
+     "mask": "0x1",
+     "value": "0x0",
+     "message": "STM32H7 选项字节解锁失败（OPTLOCK 仍置位）"
+    },
+    {
+     "op": "write",
+     "address": "0x52002024",
+     "value": "0x40000000",
+     "when_expr": "(read_reg(0x5200201C) & 0x40000000) != 0"
+    }
+   ],
+   "write": [
+    {
+     "op": "write_word",
+     "index": 0
+    },
+    {
+     "op": "write_word",
+     "index": 1
+    },
+    {
+     "op": "write_word",
+     "index": 3
+    },
+    {
+     "op": "write_word",
+     "index": 4,
+     "when_expr": "dual_bank"
+    },
+    {
+     "op": "write_word",
+     "index": 5
+    },
+    {
+     "op": "write_word",
+     "index": 6,
+     "when_expr": "dual_bank"
+    },
+    {
+     "op": "write_word",
+     "index": 7
+    },
+    {
+     "op": "write_word",
+     "index": 8,
+     "when_expr": "dual_bank"
+    },
+    {
+     "op": "set_bits",
+     "address": "0x52002018",
+     "bits": "0x2"
+    },
+    {
+     "op": "wait_until",
+     "address": "0x5200201C",
+     "mask": "0x1",
+     "value": "0x0",
+     "timeout": 60,
+     "message": "STM32H7 选项字节编程"
+    },
+    {
+     "op": "if",
+     "when_expr": "(read_reg(0x5200201C) & 0x40000000) != 0",
+     "then": [
+      {
+       "op": "write",
+       "address": "0x52002024",
+       "value": "0x40000000"
+      },
+      {
+       "op": "fail",
+       "message": "STM32H7 选项字节修改错误（OPTSR_CUR.OPTCHANGEERR）"
+      }
+     ]
+    }
+   ],
+   "lock": [
+    {
+     "op": "set_bits",
+     "address": "0x52002018",
+     "bits": "0x1"
+    },
+    {
+     "op": "set_bits",
+     "address": "0x5200200C",
+     "bits": "0x1"
+    },
+    {
+     "op": "if",
+     "when_expr": "dual_bank",
+     "then": [
+      {
+       "op": "set_bits",
+       "address": "0x5200210C",
+       "bits": "0x1"
+      }
+     ]
+    }
+   ]
+  },
+  "reset": true,
+  "reset_delay_ms": 50,
+  "verify": true,
+  "ignore_verify_read_error_expr": "(((old_words[0] >> 8) & 0xFF) != ((words[0] >> 8) & 0xFF)) and (((words[0] >> 8) & 0xFF) == 0xAA)",
+  "read_source": "STM32H7 FLASH_OPTSR/PRAR/SCAR/WPSN/BOOT 寄存器（Profile 驱动，自动单/双 Bank）",
+  "write_detail": "STM32H7 选项字节已通过 Profile 寄存器序列写入并校验。"
+ }
 }

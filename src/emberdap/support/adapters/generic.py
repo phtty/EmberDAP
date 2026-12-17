@@ -17,6 +17,7 @@ executor is deliberately data-only: profiles cannot execute Python code.
 """
 from __future__ import annotations
 
+import ast
 import time
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -43,6 +44,236 @@ def _mask(value: Any, default: int = 0xFFFFFFFF) -> int:
     return _int(value, default) & 0xFFFFFFFF
 
 
+class SafeExprError(ValueError):
+    """Raised when a profile expression uses unsupported syntax/operations."""
+
+
+def _safe_read_reg(target: OptionByteTransport):
+    def read_reg(addr: Any) -> int:
+        a = _int(addr)
+        if a <= 0 or a > 0xFFFFFFFF:
+            raise SafeExprError(f"read_reg 地址无效: {addr!r}")
+        return target.read_memory(a) & 0xFFFFFFFF
+    return read_reg
+
+
+def _safe_range(start: Any, stop: Any | None = None, step: Any = 1) -> list[int]:
+    s = _int(start)
+    e = _int(stop) if stop is not None else 0
+    st = _int(step, 1) or 1
+    if stop is None:
+        s, e = 0, s
+    if st == 0:
+        raise SafeExprError("range 步长不能为 0")
+    count = len(range(s, e, st))
+    if count < 0 or count > 1024:
+        raise SafeExprError("range 长度超过 1024 限制")
+    return list(range(s, e, st))
+
+
+class _SafeExprEvaluator:
+    """Tiny whitelist AST evaluator (no attributes/imports/arbitrary calls)."""
+
+    def __init__(self, env: dict[str, Any]) -> None:
+        self.env = env
+
+    def eval(self, expr: str) -> Any:
+        if not isinstance(expr, str) or len(expr) > 1024:
+            raise SafeExprError("表达式必须为不超过 1024 字符的字符串")
+        try:
+            tree = ast.parse(expr, mode="eval")
+        except SyntaxError as exc:
+            raise SafeExprError(f"表达式语法错误: {expr!r}: {exc.msg}") from exc
+        return self._node(tree.body)
+
+    def _node(self, node: ast.AST) -> Any:
+        method = getattr(self, f"_n_{type(node).__name__}", None)
+        if method is None:
+            raise SafeExprError(f"不支持的表达式语法: {type(node).__name__}")
+        return method(node)
+
+    def _n_Constant(self, node: ast.Constant) -> Any:
+        if isinstance(node.value, (int, bool, str, type(None), float)):
+            return node.value
+        raise SafeExprError(f"不支持的常量类型: {type(node.value).__name__}")
+
+    def _n_Name(self, node: ast.Name) -> Any:
+        name = node.id
+        if name.startswith("__") or name not in self.env:
+            raise SafeExprError(f"未知变量或禁止访问的名称: {name}")
+        return self.env[name]
+
+    def _n_UnaryOp(self, node: ast.UnaryOp) -> Any:
+        val = self._node(node.operand)
+        if isinstance(node.op, ast.UAdd):
+            return +val
+        if isinstance(node.op, ast.USub):
+            return -val
+        if isinstance(node.op, ast.Invert):
+            return ~int(val)
+        if isinstance(node.op, ast.Not):
+            return not val
+        raise SafeExprError("不支持的一元运算符")
+
+    def _n_BinOp(self, node: ast.BinOp) -> Any:
+        left = self._node(node.left)
+        right = self._node(node.right)
+        op = node.op
+        if isinstance(op, ast.Add):
+            return left + right
+        if isinstance(op, ast.Sub):
+            return left - right
+        if isinstance(op, ast.Mult):
+            if not isinstance(left, (int, float)) or not isinstance(right, (int, float)):
+                raise SafeExprError("乘法只支持数值")
+            return left * right
+        if isinstance(op, ast.FloorDiv):
+            if right == 0:
+                raise SafeExprError("除数为 0")
+            return left // right
+        if isinstance(op, ast.Mod):
+            if right == 0:
+                raise SafeExprError("除数为 0")
+            return left % right
+        if isinstance(op, (ast.LShift, ast.RShift)):
+            if not isinstance(right, int) or right < 0 or right > 64:
+                raise SafeExprError("位移位数必须在 0..64 之间")
+            return (int(left) << right) if isinstance(op, ast.LShift) else (int(left) >> right)
+        if isinstance(op, ast.BitAnd):
+            return int(left) & int(right)
+        if isinstance(op, ast.BitOr):
+            return int(left) | int(right)
+        if isinstance(op, ast.BitXor):
+            return int(left) ^ int(right)
+        raise SafeExprError(f"不支持的二元运算符: {type(op).__name__}")
+
+    def _n_BoolOp(self, node: ast.BoolOp) -> bool:
+        if isinstance(node.op, ast.And):
+            for value in node.values:
+                if not self._node(value):
+                    return False
+            return True
+        if isinstance(node.op, ast.Or):
+            for value in node.values:
+                if self._node(value):
+                    return True
+            return False
+        raise SafeExprError("不支持的逻辑运算符")
+
+    def _n_Compare(self, node: ast.Compare) -> bool:
+        left = self._node(node.left)
+        for op, comp in zip(node.ops, node.comparators):
+            right = self._node(comp)
+            if isinstance(op, ast.Eq):
+                ok = left == right
+            elif isinstance(op, ast.NotEq):
+                ok = left != right
+            elif isinstance(op, ast.Lt):
+                ok = left < right
+            elif isinstance(op, ast.LtE):
+                ok = left <= right
+            elif isinstance(op, ast.Gt):
+                ok = left > right
+            elif isinstance(op, ast.GtE):
+                ok = left >= right
+            elif isinstance(op, ast.In):
+                ok = left in right
+            elif isinstance(op, ast.NotIn):
+                ok = left not in right
+            else:
+                raise SafeExprError(f"不支持的比较运算符: {type(op).__name__}")
+            if not ok:
+                return False
+            left = right
+        return True
+
+    def _n_IfExp(self, node: ast.IfExp) -> Any:
+        return self._node(node.body) if self._node(node.test) else self._node(node.orelse)
+
+    def _n_Subscript(self, node: ast.Subscript) -> Any:
+        if isinstance(node.slice, ast.Slice):
+            raise SafeExprError("不支持切片语法")
+        value = self._node(node.value)
+        index = self._node(node.slice)
+        try:
+            return value[index]
+        except Exception as exc:  # noqa: BLE001
+            raise SafeExprError(f"下标访问失败: {exc}") from exc
+
+    def _n_List(self, node: ast.List) -> list[Any]:
+        return [self._node(x) for x in node.elts]
+
+    def _n_Tuple(self, node: ast.Tuple) -> tuple[Any, ...]:
+        return tuple(self._node(x) for x in node.elts)
+
+    def _n_Dict(self, node: ast.Dict) -> dict[Any, Any]:
+        return {self._node(k): self._node(v) for k, v in zip(node.keys, node.values)}
+
+    def _n_Call(self, node: ast.Call) -> Any:
+        if not isinstance(node.func, ast.Name):
+            raise SafeExprError("只允许调用白名单函数")
+        name = node.func.id
+        if name not in self.env or not callable(self.env[name]):
+            raise SafeExprError(f"禁止调用函数: {name}")
+        if node.keywords:
+            raise SafeExprError("表达式函数调用不支持关键字参数")
+        args = [self._node(a) for a in node.args]
+        return self.env[name](*args)
+
+
+def _base_env(target: OptionByteTransport, profile: OptionConfig,
+              chip: ChipInfo | None, words: list[int] | None = None,
+              old_words: list[int] | None = None,
+              raw: bytes = b"") -> dict[str, Any]:
+    ranges = []
+    if chip is not None:
+        for item in (chip.extra or {}).get("flash_ranges") or []:
+            try:
+                ranges.append([int(item[0]), int(item[1])])
+            except Exception:
+                pass
+        chip_meta = {
+            "vendor": chip.vendor,
+            "vendor_name": chip.vendor_name,
+            "series": chip.series,
+            "family": chip.family,
+            "model": chip.model,
+            "rambase": chip.rambase,
+            "ramsize": chip.ramsize,
+            "ap": chip.ap,
+            "uid_addr": chip.uid_addr,
+            "uid_size": chip.uid_size,
+            "flash_ranges": ranges,
+            "flash_region_count": len(ranges),
+        }
+    else:
+        chip_meta = {"flash_ranges": [], "flash_region_count": 0}
+    def _get(obj: Any, key: Any, default: Any = None) -> Any:
+        try:
+            return obj[key]
+        except Exception:
+            return default
+    return {
+        "chip": chip_meta,
+        "words": list(words or []),
+        "old_words": list(old_words or []),
+        "raw": raw,
+        "int": int,
+        "abs": abs,
+        "min": min,
+        "max": max,
+        "len": len,
+        "bool": bool,
+        "get": _get,
+        "range": _safe_range,
+        "read_reg": _safe_read_reg(target),
+        "startswith": lambda s, p: str(s).startswith(str(p)),
+        "endswith": lambda s, p: str(s).endswith(str(p)),
+        "upper": lambda s: str(s).upper(),
+        "lower": lambda s: str(s).lower(),
+    }
+
+
 @dataclass
 class StepContext:
     target: OptionByteTransport
@@ -52,18 +283,62 @@ class StepContext:
     new_words: list[int]
     raw: bytes = b""
     registers: list[dict[str, Any]] = field(default_factory=list)
+    variables: dict[str, Any] = field(default_factory=dict)
+    steps_executed: int = 0
+    max_steps: int = 10000
+
+    def make_env(self) -> dict[str, Any]:
+        env = _base_env(self.target, self.profile, self.chip,
+                        self.new_words, self.old_words, self.raw)
+        for key, value in self.variables.items():
+            if key not in env:
+                env[key] = value
+        return env
+
+    def eval(self, expr: str) -> Any:
+        return _SafeExprEvaluator(self.make_env()).eval(expr)
+
+    def resolve_any(self, value: Any, default: Any = 0) -> Any:
+        if value is None:
+            return default
+        if isinstance(value, str):
+            s = value.strip()
+            if not s:
+                return default
+            if s.startswith("="):
+                return self.eval(s[1:].strip())
+            return _int(s, default)
+        return value
+
+    def resolve_int(self, value: Any, default: int = 0) -> int:
+        resolved = self.resolve_any(value, default)
+        if isinstance(resolved, bool):
+            return int(resolved)
+        if isinstance(resolved, int):
+            return resolved
+        if isinstance(resolved, float) and resolved.is_integer():
+            return int(resolved)
+        raise SafeExprError(f"表达式结果不是整数: {value!r} -> {resolved!r}")
+
+    def check_expr_conditions(self, step: dict[str, Any]) -> bool:
+        if "when_expr" in step and not bool(self.eval(str(step["when_expr"]))):
+            return False
+        if "unless_expr" in step and bool(self.eval(str(step["unless_expr"]))):
+            return False
+        return True
 
 
-def _condition_ok(target: OptionByteTransport, cond: Any) -> bool:
+def _condition_ok(ctx: StepContext, cond: Any) -> bool:
+    target = ctx.target
     if cond is None:
         return True
     if isinstance(cond, list):
-        return all(_condition_ok(target, item) for item in cond)
+        return all(_condition_ok(ctx, item) for item in cond)
     if not isinstance(cond, dict):
         raise ValueError(f"invalid condition: {cond!r}")
-    address = _int(cond.get("address"))
-    mask = _int(cond.get("mask"), 0xFFFFFFFF)
-    value = _int(cond.get("value"))
+    address = ctx.resolve_int(cond.get("address"))
+    mask = ctx.resolve_int(cond.get("mask"), 0xFFFFFFFF)
+    value = ctx.resolve_int(cond.get("value"))
     ok = (target.read_memory(address) & mask) == (value & mask)
     if cond.get("invert"):
         ok = not ok
@@ -78,50 +353,115 @@ def run_steps(steps: list[dict[str, Any]] | None, ctx: StepContext,
         if not isinstance(raw_step, dict):
             raise ValueError(f"invalid step #{idx}: {raw_step!r}")
         step = raw_step
-        if "when" in step and not _condition_ok(target, step["when"]):
+        ctx.steps_executed += 1
+        if ctx.steps_executed > ctx.max_steps:
+            raise RuntimeError("Profile 操作步骤数超过限制（可能循环过多）")
+        if not ctx.check_expr_conditions(step):
             continue
-        if "unless" in step and _condition_ok(target, step["unless"]):
+        if "when" in step and not _condition_ok(ctx, step["when"]):
+            continue
+        if "unless" in step and _condition_ok(ctx, step["unless"]):
             continue
         op = str(step.get("op") or "").lower()
-        addr = _int(step.get("address", step.get("addr")))
+        addr = ctx.resolve_int(step.get("address", step.get("addr")), 0)
         if op == "nop":
             continue
+        if op == "fail":
+            raise RuntimeError(str(step.get("message") or "Profile 检查失败"))
+        if op == "set":
+            name = str(step.get("name") or "")
+            if not name.isidentifier() or name.startswith("_") or name in _base_env(
+                    target, ctx.profile, ctx.chip):
+                raise SafeExprError(f"无效或保留的变量名: {name!r}")
+            if "value_expr" in step:
+                value = ctx.eval(str(step["value_expr"]))
+            else:
+                value = ctx.resolve_any(step.get("value", 0))
+            ctx.variables[name] = value
+            continue
+        if op == "read_reg":
+            name = str(step.get("name") or "")
+            if not name.isidentifier() or name.startswith("_") or name in _base_env(
+                    target, ctx.profile, ctx.chip):
+                raise SafeExprError(f"无效或保留的变量名: {name!r}")
+            ctx.variables[name] = target.read_memory(ctx.resolve_int(step.get("address"))) & 0xFFFFFFFF
+            continue
+        if op == "if":
+            ok = True
+            if "when_expr" in step:
+                ok = bool(ctx.eval(str(step["when_expr"])))
+            elif "when" in step:
+                ok = _condition_ok(ctx, step["when"])
+            if "unless_expr" in step and bool(ctx.eval(str(step["unless_expr"]))):
+                ok = False
+            elif "unless" in step and _condition_ok(ctx, step["unless"]):
+                ok = False
+            run_steps(step.get("then") if ok else step.get("else"), ctx, default_timeout)
+            continue
+        if op in ("repeat", "for_each"):
+            if op == "repeat":
+                count = ctx.resolve_int(step.get("count", step.get("times", 0)), 0)
+                if count < 0 or count > 1024:
+                    raise SafeExprError("repeat 次数必须在 0..1024 之间")
+                items = list(range(count))
+            else:
+                raw_items = step.get("items_expr", step.get("items", []))
+                if isinstance(raw_items, str) and raw_items.strip().startswith("="):
+                    items = ctx.eval(raw_items.strip()[1:].strip())
+                elif isinstance(raw_items, str):
+                    items = ctx.eval(raw_items)
+                else:
+                    items = raw_items
+                if not isinstance(items, (list, tuple, range)):
+                    raise SafeExprError("for_each items 必须为列表/元组/range")
+                items = list(items)
+                if len(items) > 1024:
+                    raise SafeExprError("for_each 迭代次数超过 1024 限制")
+            var = str(step.get("var") or "i")
+            idx_var = step.get("index_var")
+            for i, item in enumerate(items):
+                ctx.variables[var] = item
+                if idx_var:
+                    ctx.variables[str(idx_var)] = i
+                run_steps(step.get("body"), ctx, default_timeout)
+            continue
         if op in ("write", "write_register"):
-            target.write_memory(addr, _int(step.get("value")) & 0xFFFFFFFF)
+            target.write_memory(addr, ctx.resolve_int(step.get("value")) & 0xFFFFFFFF)
         elif op == "write_word":
             wi = int(step.get("index", 0))
             word_cfg = ctx.registers[wi] if 0 <= wi < len(ctx.registers) else {}
             if word_cfg.get("skip"):
                 continue
-            write_addr = _int(step.get("address", word_cfg.get("write")))
+            write_addr = ctx.resolve_int(step.get("address", word_cfg.get("write")), 0)
             if not write_addr:
                 continue
-            mask = _mask(step.get("mask", word_cfg.get("mask", "0xFFFFFFFF")))
+            mask = ctx.resolve_int(step.get("mask", word_cfg.get("mask", "0xFFFFFFFF")),
+                                   0xFFFFFFFF) & 0xFFFFFFFF
             val = (ctx.new_words[wi] if 0 <= wi < len(ctx.new_words) else 0) & mask
             if step.get("preserve"):
                 cur = target.read_memory(write_addr)
                 val = (cur & ~mask & 0xFFFFFFFF) | val
             target.write_memory(write_addr, val & 0xFFFFFFFF)
         elif op == "set_bits":
-            bits = _int(step.get("bits", step.get("mask")))
+            bits = ctx.resolve_int(step.get("bits", step.get("mask")))
             target.write_memory(addr, (target.read_memory(addr) | bits) & 0xFFFFFFFF)
         elif op == "clear_bits":
-            bits = _int(step.get("bits", step.get("mask")))
+            bits = ctx.resolve_int(step.get("bits", step.get("mask")))
             target.write_memory(addr, target.read_memory(addr) & ~bits & 0xFFFFFFFF)
         elif op == "wait_until":
-            mask = _int(step.get("mask"), 0xFFFFFFFF)
-            expect = _int(step.get("value")) & mask
+            mask = ctx.resolve_int(step.get("mask"), 0xFFFFFFFF) & 0xFFFFFFFF
+            expect = ctx.resolve_int(step.get("value")) & mask
             timeout = float(step.get("timeout", default_timeout))
             msg = str(step.get("message") or f"等待寄存器 0x{addr:08X} 超时")
             wait_until(lambda: (target.read_memory(addr) & mask) == expect,
                        timeout=timeout, what=msg)
         elif op in ("delay", "delay_ms"):
-            ms = float(step.get("ms", step.get("value", 0)))
+            ms = float(ctx.resolve_int(step.get("ms", step.get("value", 0)), 0))
             if ms > 0:
                 time.sleep(ms / 1000.0)
         elif op == "check":
-            mask = _int(step.get("mask"), 0xFFFFFFFF)
-            expect = _int(step.get("value")) & mask
+            mask = ctx.resolve_int(step.get("mask"), 0xFFFFFFFF) & 0xFFFFFFFF
+            expect = ctx.resolve_int(step.get("value")) & mask
             actual = target.read_memory(addr)
             if (actual & mask) != expect:
                 msg = str(step.get("message") or f"寄存器 0x{addr:08X} 检查失败")
@@ -130,6 +470,18 @@ def run_steps(steps: list[dict[str, Any]] | None, ctx: StepContext,
                 )
         else:
             raise ValueError(f"unsupported profile step op: {op!r} (step #{idx})")
+
+
+def apply_profile_variables(ctx: StepContext, cfg: dict[str, Any]) -> None:
+    """Evaluate optional ordered profile variables into the step context."""
+    variables = cfg.get("variables")
+    if not isinstance(variables, dict):
+        return
+    reserved = _base_env(ctx.target, ctx.profile, ctx.chip)
+    for name, expr in variables.items():
+        if not str(name).isidentifier() or str(name).startswith("_") or name in reserved:
+            raise SafeExprError(f"无效或保留的 Profile 变量名: {name!r}")
+        ctx.variables[str(name)] = ctx.eval(str(expr))
 
 
 def run_guards(target: OptionByteTransport, profile: OptionConfig,
@@ -272,6 +624,7 @@ class GenericMemoryOptionAdapter(BaseOptionByteAdapter):
             old_words=old_words, new_words=words,
             raw=bytes(image), registers=[],
         )
+        apply_profile_variables(ctx, cfg)
         run_steps(steps.get("unlock"), ctx)
         if mode == "flm":
             if flm_path is None:
@@ -379,12 +732,34 @@ class GenericRegisterOptionAdapter(BaseOptionByteAdapter):
     def supports(self, chip: ChipInfo, profile: OptionConfig) -> bool:
         return super().supports(chip, profile) and bool(self._word_defs(profile))
 
+    def _word_active(self, target: OptionByteTransport, profile: OptionConfig,
+                     chip: ChipInfo, cfg: dict[str, Any],
+                     old_words: list[int] | None = None,
+                     new_words: list[int] | None = None) -> bool:
+        if cfg.get("skip"):
+            return False
+        ctx = StepContext(
+            target=target, profile=profile, chip=chip,
+            old_words=list(old_words or []),
+            new_words=list(new_words or []),
+        )
+        apply_profile_variables(ctx, self._config(profile))
+        if not ctx.check_expr_conditions(cfg):
+            return False
+        if "when" in cfg and not _condition_ok(ctx, cfg["when"]):
+            return False
+        if "unless" in cfg and _condition_ok(ctx, cfg["unless"]):
+            return False
+        return True
+
     def _read_words(self, target: OptionByteTransport,
-                    profile: OptionConfig) -> list[int]:
+                    profile: OptionConfig, chip: ChipInfo,
+                    old_words: list[int] | None = None,
+                    new_words: list[int] | None = None) -> list[int]:
         defs = self._word_defs(profile)
         words: list[int] = []
         for cfg in defs:
-            if cfg.get("skip"):
+            if not self._word_active(target, profile, chip, cfg, old_words, new_words):
                 words.append(0)
                 continue
             addr = _int(cfg.get("read"))
@@ -392,6 +767,9 @@ class GenericRegisterOptionAdapter(BaseOptionByteAdapter):
                 words.append(0)
                 continue
             val = target.read_memory(addr) & 0xFFFFFFFF
+            shift = cfg.get("shift")
+            if shift is not None:
+                val >>= _int(shift)
             rmask = cfg.get("read_mask")
             if rmask is not None:
                 val &= _int(rmask) & 0xFFFFFFFF
@@ -400,7 +778,7 @@ class GenericRegisterOptionAdapter(BaseOptionByteAdapter):
 
     def read(self, target: OptionByteTransport, chip: ChipInfo,
              profile: OptionConfig) -> OptionByteResult:
-        words = self._read_words(target, profile)
+        words = self._read_words(target, profile, chip)
         raw = b"".join((w & 0xFFFFFFFF).to_bytes(4, "little") for w in words)
         cfg = self._config(profile)
         detail = str(cfg.get("read_source") or f"读取来源: Profile 寄存器序列 ({profile.path.name})")
@@ -415,12 +793,13 @@ class GenericRegisterOptionAdapter(BaseOptionByteAdapter):
             raise RuntimeError("register_sequence Profile 缺少 words 寄存器映射")
         count = len(profile.option_bytes)
         words = (list(words) + [0] * count)[:count]
-        old_words = self._read_words(target, profile)
+        old_words = self._read_words(target, profile, chip)
         run_guards(target, profile, old_words, words, cfg.get("guards"))
         ctx = StepContext(
             target=target, profile=profile, chip=chip,
             old_words=old_words, new_words=words, registers=defs,
         )
+        apply_profile_variables(ctx, cfg)
         steps = cfg.get("steps") if isinstance(cfg.get("steps"), dict) else {}
         run_steps(steps.get("unlock"), ctx)
         run_steps(steps.get("write"), ctx)
@@ -433,19 +812,30 @@ class GenericRegisterOptionAdapter(BaseOptionByteAdapter):
         expected = list(words)
         detail = str(cfg.get("write_detail") or "Profile 寄存器序列写入并校验。")
         if cfg.get("verify", True):
-            readback = self._read_words(target, profile)
-            for i, word_cfg in enumerate(defs):
-                if word_cfg.get("skip") or word_cfg.get("verify") is False:
-                    continue
-                mask = _mask(word_cfg.get("mask", "0xFFFFFFFF"))
-                vmask = _mask(word_cfg.get("verify_mask", mask))
-                exp = expected[i] & mask
-                if (readback[i] & vmask) != (exp & vmask):
-                    raise RuntimeError(
-                        f"寄存器选项字节回读不一致 word{i}: "
-                        f"读 0x{readback[i]:08X}, 期望 0x{exp:08X}"
-                    )
-            expected = readback
+            try:
+                readback = self._read_words(target, profile, chip, old_words, words)
+            except Exception as exc:
+                allow_expr = cfg.get("ignore_verify_read_error_expr")
+                if allow_expr and bool(ctx.eval(str(allow_expr))):
+                    detail += "（复位后无法回读，已跳过校验）"
+                    readback = None
+                else:
+                    raise RuntimeError(f"寄存器选项字节回读失败: {exc}") from exc
+            if readback is not None:
+                for i, word_cfg in enumerate(defs):
+                    if word_cfg.get("verify") is False:
+                        continue
+                    if not self._word_active(target, profile, chip, word_cfg, old_words, words):
+                        continue
+                    mask = _mask(word_cfg.get("mask", "0xFFFFFFFF"))
+                    vmask = _mask(word_cfg.get("verify_mask", mask))
+                    exp = expected[i] & mask
+                    if (readback[i] & vmask) != (exp & vmask):
+                        raise RuntimeError(
+                            f"寄存器选项字节回读不一致 word{i}: "
+                            f"读 0x{readback[i]:08X}, 期望 0x{exp:08X}"
+                        )
+                expected = readback
         raw = b"".join((w & 0xFFFFFFFF).to_bytes(4, "little") for w in expected)
         return OptionByteResult(words=expected, raw=raw, detail=detail)
 

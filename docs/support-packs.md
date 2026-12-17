@@ -186,14 +186,51 @@ GUI（`main_window.py`、`option_bytes_dialog.py`）只依赖 `ChipDatabase` 风
    }
    ```
 
-   支持的声明式操作：`write`、`write_word`、`set_bits`、`clear_bits`、`wait_until`、
-   `check`、`delay_ms`、`nop`；每个步骤可带 `when` / `unless` 条件（寄存器位匹配）。
+  支持的声明式操作：`write`、`write_word`、`set_bits`、`clear_bits`、`wait_until`、
+   `check`、`delay_ms`、`nop`、`if`、`repeat`、`for_each`、`read_reg`、`set`、`fail`；
+   每个步骤可带 `when` / `unless` 条件（寄存器位匹配），或 `when_expr` / `unless_expr`
+   安全表达式条件。
    `memory_mapped` 额外支持 `steps` 的 `erase`、`program_before`、`after_each_write`、
    `program_after` 和 `write_unit`/`write_offsets`/`write_mode`。
    安全守卫支持 `field`（按字段名检查 old/new 值）和 `register_bits`（寄存器位匹配）。
 
-6. 仍需要专用硬件流程的复杂家族（例如 STM32F4/F2 的特殊 OPTCR/FLM 流程与 H7 的
-   单/双 Bank 动态处理）保留专用 Adapter；社区也可以通过插件注册自定义 Adapter。
+### 安全表达式与动态控制流
+
+Profile 支持一组受限的安全表达式（Python 语法子集，由白名单 AST 解释器求值，
+不会执行任意代码）：
+
+- 支持：整数/布尔/字符串常量、变量、算术与位运算（`+ - * // % << >> & | ^ ~`）、
+  比较、`and`/`or`/`not`、三元表达式 `a if cond else b`、下标 `chip['series']`、
+  列表/元组/字典字面量
+- 白名单函数：`int`、`abs`、`min`、`max`、`len`、`bool`、`get`、`range`（≤1024）、
+  `read_reg(addr)`、`startswith`、`endswith`、`upper`、`lower`
+- 禁止：属性访问、导入、lambda、推导式、任意函数调用、切片、指数运算、
+  超长表达式/过大位移/循环次数（步骤总数上限 10000，循环上限 1024）
+
+表达式写法：
+- 字段字符串以 `=` 开头表示表达式，例如
+  `"address": "=0x52002020 + 4 * bank"`、`"value": "=words[0] & 0xFFFF"`
+- `when_expr` / `unless_expr` 直接写表达式，例如
+  `"when_expr": "chip['flash_region_count'] > 1"`
+- Profile 可在 `register_sequence.variables` 或 `memory_mapped.variables` 中定义
+  顺序求值的变量，后续步骤/字条件/守卫表达式可直接引用
+
+步骤示例：
+```json
+{"op": "repeat", "count": "=chip['flash_region_count']", "var": "bank", "body": [
+  {"op": "set", "name": "base", "value": "=0x08000000 + bank * 0x100000"},
+  {"op": "write", "address": "=0x52002020 + bank * 0x100", "value": "=words[0] & 0x37FEFFFC"}
+]},
+{"op": "if", "when_expr": "(read_reg(0x5200201C) & 0x40000000) != 0", "then": [
+  {"op": "write", "address": "0x52002024", "value": "0x40000000"},
+  {"op": "fail", "message": "选项字节修改错误"}
+]}
+```
+
+STM32H7 已迁移到 `register_sequence` + 安全表达式：通过 `dual_bank` 变量和
+`when_expr` 自动处理单/双 Bank 寄存器，RDP Level 2 通过字段守卫拒绝，回读校验
+与 RDP 变化后的特殊处理由表达式控制。STM32F4/F2 仍保留专用 Adapter 作为已验证
+路径；社区也可以通过插件注册自定义 Adapter。
 
 社区也可以把 Profile JSON 放到用户目录 `profiles/` 下（
 `%LOCALAPPDATA%\EmberDAP\profiles` 或 Linux `~/.config/emberdap/profiles`），
@@ -222,7 +259,7 @@ GUI（`main_window.py`、`option_bytes_dialog.py`）只依赖 `ChipDatabase` 风
 | 系列 | 读取 | 写入 | 状态 |
 |---|---|---|---|
 | STM32F4 | FLASH_OPTCR 寄存器 | OPT FLM / AHB-AP OPTCR 流程（RDP 0↔1 解锁） | 已沿用原有 STM32F407xG 实机验证流程；新架构下已实机回读与旧路径一致 |
-| STM32H7 | OPTSR/BOOT/PRAR/SCAR/WPSN 寄存器 | FLASH_KEYR/OPTKEYR + *PRG + OPTSTART 流程，按单/双 Bank 跳过不存在的 Bank2 寄存器 | 依据 ST HAL/参考手册与 SVD 实现，**待 H7 开发板实机验证** |
+| STM32H7 | OPTSR/BOOT/PRAR/SCAR/WPSN 寄存器 | **Profile 驱动 `register_sequence` + 表达式**（单/双 Bank 条件与 RDP 守卫均在 Profile JSON 中） | 已迁移到通用 Adapter；离线 FakeTransport 单测通过，**待 H7 开发板实机验证** |
 | AT32F455 | USD 区域（0x1FFFF800，值+反码） | **Profile 驱动 `memory_mapped`**（unlock/erase/编程序列与 FAP 守卫均在 Profile JSON 中） | 已迁移到通用 Adapter；离线 FakeTransport 单测通过，**待 AT32F455 开发板实机验证** |
 | GD32H7 | FMC OBSTAT/DCRPADDR/SCRADDR/WP/BTADDR 生效寄存器 | **Profile 驱动 `register_sequence`**（条件解锁/写入/OBSTART/校验与 SPC 守卫均在 Profile JSON 中） | 已迁移到通用 Adapter；离线 FakeTransport 单测通过，**待 GD32H7 开发板实机验证** |
 

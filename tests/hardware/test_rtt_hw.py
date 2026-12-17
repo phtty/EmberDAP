@@ -8,7 +8,7 @@ from emberdap.dap import CmsisDapProbe
 from emberdap.target import CortexMTarget
 RTT_MAGIC = b"SEGGER RTT\x00\x00\x00\x00\x00\x00"
 app = QApplication(sys.argv)
-win = MainWindow(r"D:\WorkSpace\Source\EmberDAP\assets")
+win = MainWindow(r"D:\WorkSpace\Source\EmberDAP\assets", use_legacy_assets=True)
 chip = win.chip
 print("chip:", chip.model, "ram 0x%08X+0x%X" % (chip.rambase, chip.ramsize))
 # 1) raw scan & control block info

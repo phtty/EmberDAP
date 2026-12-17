@@ -7,7 +7,7 @@ from emberdap.gui.jscope_dialog import JScopeDialog
 from emberdap.dap import CmsisDapProbe
 from emberdap.target import CortexMTarget
 app = QApplication(sys.argv)
-win = MainWindow(r"D:\WorkSpace\Source\EmberDAP\assets")
+win = MainWindow(r"D:\WorkSpace\Source\EmberDAP\assets", use_legacy_assets=True)
 # reset so firmware emits fresh RTT boot log
 with CmsisDapProbe.open_first() as probe:
     probe.connect("swd", 1_000_000)

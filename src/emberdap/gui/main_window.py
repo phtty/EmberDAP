@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import sys
 import time
+import os
 from pathlib import Path
 
 from PySide6.QtCore import Qt, QThread, Signal, QSettings, QSize, QPoint, QEvent
@@ -63,12 +64,18 @@ class TaskWorker(QThread):
 
 
 class MainWindow(QMainWindow):
-    def __init__(self, assets_dir: str | Path | None = None):
+    def __init__(self, assets_dir: str | Path | None = None,
+                 use_legacy_assets: bool | None = None):
         super().__init__()
         self.assets_dir = Path(assets_dir) if assets_dir else APP_ASSETS
+        if use_legacy_assets is None:
+            use_legacy_assets = os.environ.get(
+                "EMBERDAP_LEGACY_ASSETS", "").strip().lower() in ("1", "true", "yes", "on")
+        self._use_legacy_assets = bool(use_legacy_assets)
         self._using_packs = False
         self._pack_errors: list[tuple[str, str]] = []
         self._pack_summary = ""
+        self._pack_file_count = 0
         from ..support.pack_manager import SupportPackManager
         self._pack_manager = SupportPackManager()
         self.db = self._create_database()
@@ -397,15 +404,13 @@ class MainWindow(QMainWindow):
         ph_title = QLabel("还没有打开文件")
         ph_title.setObjectName("placeholderTitle")
         ph_title.setAlignment(Qt.AlignCenter)
-        ph_sub = QLabel("支持 BIN / HEX / ELF / AXF 文件")
+        ph_sub = QLabel("支持 BIN / HEX / AXF / ELF 格式")
         ph_sub.setObjectName("placeholderSubtitle")
         ph_sub.setAlignment(Qt.AlignCenter)
         ph_sub.setWordWrap(True)
-        ph_btn = QPushButton(make_icon("open"), "打开文件")
-        ph_btn.setProperty("icon_name", "open")
+        ph_btn = QPushButton("打开文件")
         ph_btn.setObjectName("primaryButton")
-        ph_btn.setIconSize(QSize(16, 16))
-        ph_btn.setFixedWidth(112)
+        ph_btn.setFixedWidth(96)
         ph_btn.clicked.connect(self.open_firmware)
         ph.addWidget(self.ph_icon)
         ph.addWidget(ph_title)
@@ -534,40 +539,74 @@ class MainWindow(QMainWindow):
         self.setStatusBar(QStatusBar(self))
         self.statusBar().showMessage("就绪")
         self.log(f"{APP_NAME} {APP_VERSION} 已启动。")
-        if self._using_packs:
-            self.log(f"已加载芯片支持包: {self._pack_summary}")
-        elif self._pack_errors:
-            self.log(f"芯片支持包加载失败: {self._pack_errors[0][1]}")
-        else:
-            self.log("未导入芯片支持包，使用内置参考芯片数据。")
+        self.log(self._db_source_message())
 
     # ---------------------------------------------------------- database
+    def _db_source_message(self) -> str:
+        if self._using_packs:
+            return f"已加载芯片支持包: {self._pack_summary}"
+        if self._pack_errors:
+            return f"芯片支持包加载失败: {self._pack_errors[0][1]}"
+        if self._pack_file_count:
+            return (
+                f"已加载 {self._pack_file_count} 个支持包，但没有匹配当前内置 "
+                "Profile/Adapter 的器件；可选器件为空，请检查支持包或添加对应适配器。"
+            )
+        if self._use_legacy_assets:
+            return "未导入芯片支持包，使用内置参考芯片数据。"
+        return "尚未加载芯片支持包：请在“设置 → 芯片支持包”导入 CMSIS-Pack；当前可选器件为空。"
+
+    def _empty_pack_database(self):
+        from ..support.bootstrap import build_container
+        from ..support.chip_catalog import PackChipDatabase
+        from ..support.interfaces import OptionByteAdapter, SupportPackLoader
+        from ..support.registry import SupportRegistry
+        container = build_container()
+        registry = SupportRegistry(
+            container.resolve_all(SupportPackLoader),
+            container.resolve_all(OptionByteAdapter),
+            [],
+            self._pack_manager.cache_dir,
+        )
+        return PackChipDatabase(registry)
+
     def _create_database(self):
         """Compose the chip catalog: user CMSIS-Packs if present, else legacy."""
         self._using_packs = False
         self._pack_errors = []
         self._pack_summary = ""
+        self._pack_file_count = 0
         try:
-            if any(self._pack_manager.packs_dir.glob("*.pack")):
+            pack_files = self._pack_manager.pack_files()
+            self._pack_file_count = len(pack_files)
+            if pack_files:
                 pdb = self._pack_manager.database()
                 stats = pdb.stats()
+                self._pack_errors = list(pdb.registry.errors)
                 if stats["models"] > 0:
                     self._using_packs = True
-                    self._pack_errors = list(pdb.registry.errors)
                     self._pack_summary = (
                         f"{len(pdb.registry.loaded_packs)} 个支持包 / "
                         f"{stats['models']} 个受支持型号"
                     )
-                    return pdb
-                self._pack_errors = list(pdb.registry.errors)
-                if not self._pack_errors:
-                    self._pack_errors = [
-                        ("支持包", "支持包中没有匹配当前内置 Profile/Adapter 的器件")
-                    ]
+                # Never fall back to legacy assets in normal operation: if
+                # packs contain no supported devices, present an empty catalog.
+                return pdb
         except Exception as exc:  # noqa: BLE001
             self._pack_errors = [("支持包", f"{type(exc).__name__}: {exc}")]
+            if self._use_legacy_assets:
+                return ChipDatabase(self.assets_dir)
+            try:
+                return self._empty_pack_database()
+            except Exception:
+                raise
         self._using_packs = False
-        return ChipDatabase(self.assets_dir)
+        if self._use_legacy_assets:
+            return ChipDatabase(self.assets_dir)
+        try:
+            return self._pack_manager.database()
+        except Exception:
+            return self._empty_pack_database()
 
     def _open_support_packs_dialog(self) -> None:
         from .support_packs_dialog import SupportPacksDialog
@@ -577,10 +616,28 @@ class MainWindow(QMainWindow):
         if dlg.changed:
             self._reload_database()
 
-    def _reload_database(self) -> None:
+    def _clear_chip_selection(self) -> None:
         self.chip = None
         self.algo = None
         self.algo_name = ""
+        self._current_prog = None
+        if hasattr(self, "algo_list"):
+            self.algo_list.clear()
+        for name, text in (
+            ("lbl_flash_start", "起始地址: —"),
+            ("lbl_flash_size", "设备大小: —"),
+            ("lbl_page_size", "编程粒度: —"),
+            ("lbl_sector_cnt", "扇区数量: 0"),
+        ):
+            w = getattr(self, name, None)
+            if w is not None:
+                w.setText(text)
+        if hasattr(self, "sector_table"):
+            self.sector_table.setRowCount(0)
+        self._sector_checks = []
+
+    def _reload_database(self) -> None:
+        self._clear_chip_selection()
         self.db = self._create_database()
         self.vendor_combo.blockSignals(True)
         self.vendor_combo.clear()
@@ -588,10 +645,7 @@ class MainWindow(QMainWindow):
         self.series_combo.clear()
         self.model_combo.clear()
         self._init_db_views()
-        if self._using_packs:
-            self.log(f"已切换芯片数据源: {self._pack_summary}")
-        else:
-            self.log("未导入芯片支持包，已切换回内置参考芯片数据。")
+        self.log(self._db_source_message())
         for path, err in self._pack_errors[:3]:
             self.log(f"支持包错误: {Path(path).name}: {err}")
 
@@ -599,8 +653,24 @@ class MainWindow(QMainWindow):
     def _init_db_views(self) -> None:
         vendors = self.db.vendors()
         self.vendor_combo.blockSignals(True)
+        self.vendor_combo.clear()
         self.vendor_combo.addItems(vendors)
         self.vendor_combo.blockSignals(False)
+        has_data = bool(vendors)
+        for w in (self.vendor_combo, self.series_combo, self.model_combo):
+            w.setEnabled(has_data)
+        self.search_edit.setEnabled(has_data)
+        self.search_edit.setPlaceholderText(
+            "输入型号搜索，如 F407ZG / STM32F407" if has_data else "请先导入芯片支持包")
+        if not has_data:
+            self.series_combo.blockSignals(True)
+            self.series_combo.clear()
+            self.series_combo.blockSignals(False)
+            self.model_combo.blockSignals(True)
+            self.model_combo.clear()
+            self.model_combo.blockSignals(False)
+            self._clear_chip_selection()
+            return
         # prefer STM32
         for i, v in enumerate(vendors):
             if v.startswith("STM32"):
@@ -647,9 +717,11 @@ class MainWindow(QMainWindow):
         series = self.series_combo.currentText()
         model = self.model_combo.currentText()
         if not (vendor and series and model):
+            self._clear_chip_selection()
             return
         chip = self.db.chip_for(vendor, series, model)
         if chip is None:
+            self._clear_chip_selection()
             return
         self.chip = chip
         self._load_chip_algorithms()

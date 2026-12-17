@@ -177,6 +177,40 @@ def main() -> None:
             print("main window pack mode + option dialog OK")
         else:
             print("STM32F4 pack missing; skip window test")
+
+        # Normal-mode empty state: without packs, no legacy chips/vendors/models
+        # may be shown in the selection combos.
+        old_home = os.environ.get("EMBERDAP_HOME")
+        empty_home = home / "empty-home"
+        empty_home.mkdir()
+        os.environ["EMBERDAP_HOME"] = str(empty_home)
+        from emberdap.gui.main_window import MainWindow
+        from emberdap.support.chip_catalog import PackChipDatabase
+        ewin = MainWindow(ASSETS, use_legacy_assets=False)
+        ewin.show()
+        QTest.qWait(150)
+        assert isinstance(ewin.db, PackChipDatabase)
+        assert ewin.db.stats()["models"] == 0
+        assert ewin.vendor_combo.count() == 0
+        assert ewin.series_combo.count() == 0
+        assert ewin.model_combo.count() == 0
+        assert ewin.chip is None
+        assert not ewin.search_edit.isEnabled()
+        assert "尚未加载芯片支持包" in ewin.log_view.toPlainText()
+        sub = next(l for l in ewin.doc_placeholder.findChildren(type(ewin.lbl_flash_start))
+                   if "支持" in l.text())
+        assert sub.text() == "支持 BIN / HEX / AXF / ELF 格式", sub.text()
+        from PySide6.QtWidgets import QPushButton
+        pbtn = next(b for b in ewin.findChildren(QPushButton) if b.text() == "打开文件")
+        assert pbtn.icon().isNull(), "placeholder open button must not have an icon"
+        assert pbtn.width() == 96
+        ewin.close()
+        QTest.qWait(100)
+        if old_home is None:
+            os.environ.pop("EMBERDAP_HOME", None)
+        else:
+            os.environ["EMBERDAP_HOME"] = old_home
+        print("empty pack-mode state + placeholder assertions OK")
     os.environ.pop("EMBERDAP_HOME", None)
     print("SUPPORT PACKS UI TEST OK")
 

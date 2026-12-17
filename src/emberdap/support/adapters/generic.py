@@ -565,6 +565,10 @@ def _apply_words(profile: OptionConfig, image: bytearray, words: list[int]) -> N
         if ob.requires_inverse and ob.size <= 8:
             b = val & 0xFF
             if off < len(image):
+                # Keep the erased-state exception pair (FF FF) intact when the
+                # logical option byte is 0xFF, matching factory USD layout.
+                if b == 0xFF and off + 1 < len(image) and image[off] == 0xFF and image[off + 1] == 0xFF:
+                    continue
                 image[off] = b
             if off + 1 < len(image):
                 image[off + 1] = (~b) & 0xFF
@@ -662,10 +666,14 @@ class GenericMemoryOptionAdapter(BaseOptionByteAdapter):
                 chunk_offsets = sorted(chunk_set)
             for wo in chunk_offsets:
                 chunk = image[wo:wo + unit].ljust(unit, b"\xff")
+                if cfg.get("skip_chunk_if_ff") and all(b == 0xFF for b in chunk):
+                    continue
                 val = int.from_bytes(chunk, "little")
                 addr = base + wo
                 if unit == 4:
                     target.write_memory(addr, val)
+                elif unit == 2 and callable(getattr(target, "write_memory16", None)):
+                    target.write_memory16(addr, val)
                 else:
                     word_addr = addr & ~3
                     shift = (addr & 3) * 8

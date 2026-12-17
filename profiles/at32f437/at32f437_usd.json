@@ -1,0 +1,987 @@
+{
+ "id": "at32f437_usd",
+ "adapter": "memory_mapped",
+ "match": {
+  "vendors": [
+   "Artery",
+   "ArteryTek"
+  ],
+  "families": [
+   "AT32F435",
+   "AT32F437"
+  ]
+ },
+ "uid": {
+  "addr": "0x1FFFF7E8",
+  "size": 12
+ },
+ "ap": 0,
+ "address": "0x1FFFC000",
+ "mask": "FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF",
+ "option_bytes": [
+  {
+   "requires_inverse": true,
+   "name": "FAP",
+   "desc": "闪存访问保护",
+   "size": 8,
+   "fields": [
+    {
+     "name": "FAP",
+     "type": "enum",
+     "bits": [
+      7,
+      0
+     ],
+     "default": "0xA5",
+     "options": [
+      {
+       "data": "0xA5",
+       "desc": "Level 0 (无保护)"
+      },
+      {
+       "data": "0xFF",
+       "desc": "Level 1 (读保护)"
+      }
+     ]
+    }
+   ],
+   "offset": "0x0"
+  },
+  {
+   "requires_inverse": true,
+   "name": "SSB",
+   "desc": "系统配置字节",
+   "size": 8,
+   "fields": [
+    {
+     "name": "nWDT_ATO_EN",
+     "type": "bool",
+     "bits": [
+      0
+     ],
+     "default": "1",
+     "options": [
+      {
+       "data": "1",
+       "desc": "看门狗自启动关闭"
+      },
+      {
+       "data": "0",
+       "desc": "看门狗自启动开启"
+      }
+     ]
+    },
+    {
+     "name": "nDEPSLP_RST",
+     "type": "bool",
+     "bits": [
+      1
+     ],
+     "default": "1",
+     "options": [
+      {
+       "data": "1",
+       "desc": "进入深度睡眠模式时不产生复位"
+      },
+      {
+       "data": "0",
+       "desc": "进入深度睡眠模式时产生复位"
+      }
+     ]
+    },
+    {
+     "name": "nSTDBY_RST",
+     "type": "bool",
+     "bits": [
+      2
+     ],
+     "default": "1",
+     "options": [
+      {
+       "data": "1",
+       "desc": "进入待机模式时不产生复位"
+      },
+      {
+       "data": "0",
+       "desc": "进入待机模式时产生复位"
+      }
+     ]
+    },
+    {
+     "name": "BTOPT",
+     "type": "bool",
+     "bits": [
+      3
+     ],
+     "default": "1",
+     "options": [
+      {
+       "data": "1",
+       "desc": "当配置从主闪存启动时，从片1启动"
+      },
+      {
+       "data": "0",
+       "desc": "当配置从主闪存启动时，若片2中没有启动程序将从片1启动，否则从片2启动"
+      }
+     ]
+    },
+    {
+     "name": "nDEPSLP_WDT",
+     "type": "bool",
+     "bits": [
+      5
+     ],
+     "default": "1",
+     "options": [
+      {
+       "data": "1",
+       "desc": "进入深度睡眠时不停止计数"
+      },
+      {
+       "data": "0",
+       "desc": "进入深度睡眠时停止计数"
+      }
+     ]
+    },
+    {
+     "name": "nSTDBY_WDT",
+     "type": "bool",
+     "bits": [
+      6
+     ],
+     "default": "1",
+     "options": [
+      {
+       "data": "1",
+       "desc": "进入待机模式时不停止计数"
+      },
+      {
+       "data": "0",
+       "desc": "进入待机模式时停止计数"
+      }
+     ]
+    }
+   ],
+   "offset": "0x2"
+  },
+  {
+   "requires_inverse": true,
+   "name": "DATA0",
+   "desc": "用户数据0",
+   "size": 8,
+   "fields": [
+    {
+     "name": "nWPR",
+     "type": "edit",
+     "bits": [
+      7,
+      0
+     ],
+     "default": "0xFF",
+     "options": [
+      {
+       "data": "0xFF",
+       "desc": "用户数据"
+      }
+     ]
+    }
+   ],
+   "offset": "0x4"
+  },
+  {
+   "requires_inverse": true,
+   "name": "DATA1",
+   "desc": "用户数据1",
+   "size": 8,
+   "fields": [
+    {
+     "name": "nWPR",
+     "type": "edit",
+     "bits": [
+      7,
+      0
+     ],
+     "default": "0xFF",
+     "options": [
+      {
+       "data": "0xFF",
+       "desc": "用户数据"
+      }
+     ]
+    }
+   ],
+   "offset": "0x6"
+  },
+  {
+   "requires_inverse": true,
+   "name": "EPP0",
+   "desc": "闪存擦写保护字节0（每个bit位保护4K）",
+   "size": 8,
+   "fields": [
+    {
+     "name": "EPP0",
+     "type": "edit",
+     "bits": [
+      7,
+      0
+     ],
+     "default": "0xFF",
+     "options": [
+      {
+       "data": "0xFF",
+       "desc": "闪存擦写保护字节"
+      }
+     ]
+    }
+   ],
+   "offset": "0x8"
+  },
+  {
+   "requires_inverse": true,
+   "name": "EPP1",
+   "desc": "闪存擦写保护字节1（每个bit位保护4K）",
+   "size": 8,
+   "fields": [
+    {
+     "name": "EPP1",
+     "type": "edit",
+     "bits": [
+      7,
+      0
+     ],
+     "default": "0xFF",
+     "options": [
+      {
+       "data": "0xFF",
+       "desc": "闪存擦写保护字节"
+      }
+     ]
+    }
+   ],
+   "offset": "0xa"
+  },
+  {
+   "requires_inverse": true,
+   "name": "EPP2",
+   "desc": "闪存擦写保护字节2（每个bit位保护4K）",
+   "size": 8,
+   "fields": [
+    {
+     "name": "EPP2",
+     "type": "edit",
+     "bits": [
+      7,
+      0
+     ],
+     "default": "0xFF",
+     "options": [
+      {
+       "data": "0xFF",
+       "desc": "闪存擦写保护字节"
+      }
+     ]
+    }
+   ],
+   "offset": "0xc"
+  },
+  {
+   "requires_inverse": true,
+   "name": "EPP3",
+   "desc": "闪存擦写保护字节3（每个bit位保护4K）",
+   "size": 8,
+   "fields": [
+    {
+     "name": "EPP3",
+     "type": "edit",
+     "bits": [
+      7,
+      0
+     ],
+     "default": "0xFF",
+     "options": [
+      {
+       "data": "0xFF",
+       "desc": "闪存擦写保护字节"
+      }
+     ]
+    }
+   ],
+   "offset": "0xe"
+  },
+  {
+   "requires_inverse": true,
+   "name": "EOPB0",
+   "desc": "扩充的系统选项（仅在安全库区未启动的情况下实现）",
+   "size": 8,
+   "fields": [
+    {
+     "name": "EOPB0",
+     "type": "enum",
+     "bits": [
+      2,
+      0
+     ],
+     "default": "0x2",
+     "options": [
+      {
+       "data": "0x0",
+       "desc": "片上内存(SRAM)512K字节+闪存零等待延时区域128K字节"
+      },
+      {
+       "data": "0x1",
+       "desc": "片上内存(SRAM)448K字节+闪存零等待延时区域192K字节"
+      },
+      {
+       "data": "0x2",
+       "desc": "片上内存(SRAM)384K字节+闪存零等待延时区域256K字节（出厂默认）"
+      },
+      {
+       "data": "0x3",
+       "desc": "片上内存(SRAM)320K字节+闪存零等待延时区域320K字节"
+      },
+      {
+       "data": "0x4",
+       "desc": "片上内存(SRAM)256K字节+闪存零等待延时区域384K字节"
+      },
+      {
+       "data": "0x5",
+       "desc": "片上内存(SRAM)192K字节+闪存零等待延时区域448K字节"
+      },
+      {
+       "data": "0x6",
+       "desc": "片上内存(SRAM)128K字节+闪存零等待延时区域512K字节"
+      }
+     ]
+    }
+   ],
+   "offset": "0x10"
+  },
+  {
+   "reserved": true,
+   "requires_inverse": false,
+   "name": "保留",
+   "desc": "保留",
+   "size": 16,
+   "fields": [
+    {
+     "name": "保留",
+     "type": "enum",
+     "bits": [
+      15,
+      0
+     ],
+     "default": "0xFFFF",
+     "options": [
+      {
+       "data": "0xFFFF",
+       "desc": "保留"
+      }
+     ]
+    }
+   ],
+   "offset": "0x12"
+  },
+  {
+   "requires_inverse": true,
+   "name": "EPP4",
+   "desc": "闪存擦写保护字节4（每个bit位保护128K）",
+   "size": 8,
+   "fields": [
+    {
+     "name": "EPP4",
+     "type": "edit",
+     "bits": [
+      7,
+      0
+     ],
+     "default": "0xFF",
+     "options": [
+      {
+       "data": "0xFF",
+       "desc": "闪存擦写保护字节"
+      }
+     ]
+    }
+   ],
+   "offset": "0x14"
+  },
+  {
+   "requires_inverse": true,
+   "name": "EPP5",
+   "desc": "闪存擦写保护字节5（每个bit位保护128K）",
+   "size": 8,
+   "fields": [
+    {
+     "name": "EPP5",
+     "type": "edit",
+     "bits": [
+      7,
+      0
+     ],
+     "default": "0xFF",
+     "options": [
+      {
+       "data": "0xFF",
+       "desc": "闪存擦写保护字节"
+      }
+     ]
+    }
+   ],
+   "offset": "0x16"
+  },
+  {
+   "requires_inverse": true,
+   "name": "EPP6",
+   "desc": "闪存擦写保护字节6（每个bit位保护128K）",
+   "size": 8,
+   "fields": [
+    {
+     "name": "EPP6",
+     "type": "edit",
+     "bits": [
+      7,
+      0
+     ],
+     "default": "0xFF",
+     "options": [
+      {
+       "data": "0xFF",
+       "desc": "闪存擦写保护字节"
+      }
+     ]
+    }
+   ],
+   "offset": "0x18"
+  },
+  {
+   "requires_inverse": true,
+   "name": "EPP7",
+   "desc": "闪存擦写保护字节7（每个bit位保护128K）",
+   "size": 8,
+   "fields": [
+    {
+     "name": "EPP7",
+     "type": "edit",
+     "bits": [
+      7,
+      0
+     ],
+     "default": "0xFF",
+     "options": [
+      {
+       "data": "0xFF",
+       "desc": "闪存擦写保护字节"
+      }
+     ]
+    }
+   ],
+   "offset": "0x1a"
+  },
+  {
+   "reserved": true,
+   "requires_inverse": false,
+   "name": "保留",
+   "desc": "保留",
+   "size": 32,
+   "fields": [
+    {
+     "name": "保留",
+     "type": "enum",
+     "bits": [
+      31,
+      0
+     ],
+     "default": "0xFFFFFFFF",
+     "options": [
+      {
+       "data": "0xFFFFFFFF",
+       "desc": "保留"
+      }
+     ]
+    }
+   ],
+   "offset": "0x1c"
+  },
+  {
+   "reserved": true,
+   "requires_inverse": false,
+   "name": "保留",
+   "desc": "保留",
+   "size": 32,
+   "fields": [
+    {
+     "name": "保留",
+     "type": "enum",
+     "bits": [
+      31,
+      0
+     ],
+     "default": "0xFFFFFFFF",
+     "options": [
+      {
+       "data": "0xFFFFFFFF",
+       "desc": "保留"
+      }
+     ]
+    }
+   ],
+   "offset": "0x20"
+  },
+  {
+   "reserved": true,
+   "requires_inverse": false,
+   "name": "保留",
+   "desc": "保留",
+   "size": 32,
+   "fields": [
+    {
+     "name": "保留",
+     "type": "enum",
+     "bits": [
+      31,
+      0
+     ],
+     "default": "0xFFFFFFFF",
+     "options": [
+      {
+       "data": "0xFFFFFFFF",
+       "desc": "保留"
+      }
+     ]
+    }
+   ],
+   "offset": "0x24"
+  },
+  {
+   "reserved": true,
+   "requires_inverse": false,
+   "name": "保留",
+   "desc": "保留",
+   "size": 32,
+   "fields": [
+    {
+     "name": "保留",
+     "type": "enum",
+     "bits": [
+      31,
+      0
+     ],
+     "default": "0xFFFFFFFF",
+     "options": [
+      {
+       "data": "0xFFFFFFFF",
+       "desc": "保留"
+      }
+     ]
+    }
+   ],
+   "offset": "0x28"
+  },
+  {
+   "reserved": true,
+   "requires_inverse": false,
+   "name": "保留",
+   "desc": "保留",
+   "size": 32,
+   "fields": [
+    {
+     "name": "保留",
+     "type": "enum",
+     "bits": [
+      31,
+      0
+     ],
+     "default": "0xFFFFFFFF",
+     "options": [
+      {
+       "data": "0xFFFFFFFF",
+       "desc": "保留"
+      }
+     ]
+    }
+   ],
+   "offset": "0x2c"
+  },
+  {
+   "reserved": true,
+   "requires_inverse": false,
+   "name": "保留",
+   "desc": "保留",
+   "size": 32,
+   "fields": [
+    {
+     "name": "保留",
+     "type": "enum",
+     "bits": [
+      31,
+      0
+     ],
+     "default": "0xFFFFFFFF",
+     "options": [
+      {
+       "data": "0xFFFFFFFF",
+       "desc": "保留"
+      }
+     ]
+    }
+   ],
+   "offset": "0x30"
+  },
+  {
+   "requires_inverse": true,
+   "name": "QSPIKEY0",
+   "desc": "四线SPI（QSPI）密文存取区加密键值字节",
+   "size": 8,
+   "fields": [
+    {
+     "name": "QSPIKEY",
+     "type": "edit",
+     "bits": [
+      7,
+      0
+     ],
+     "default": "0xFFFF",
+     "options": [
+      {
+       "data": "0xFF",
+       "desc": "加密字节"
+      }
+     ]
+    }
+   ],
+   "offset": "0x34"
+  },
+  {
+   "requires_inverse": true,
+   "name": "QSPIKEY1",
+   "desc": "四线SPI（QSPI）密文存取区加密键值字节",
+   "size": 8,
+   "fields": [
+    {
+     "name": "QSPIKEY",
+     "type": "edit",
+     "bits": [
+      7,
+      0
+     ],
+     "default": "0xFFFF",
+     "options": [
+      {
+       "data": "0xFF",
+       "desc": "加密字节"
+      }
+     ]
+    }
+   ],
+   "offset": "0x36"
+  },
+  {
+   "requires_inverse": true,
+   "name": "QSPIKEY2",
+   "desc": "四线SPI（QSPI）密文存取区加密键值字节",
+   "size": 8,
+   "fields": [
+    {
+     "name": "QSPIKEY",
+     "type": "edit",
+     "bits": [
+      7,
+      0
+     ],
+     "default": "0xFFFF",
+     "options": [
+      {
+       "data": "0xFF",
+       "desc": "加密字节"
+      }
+     ]
+    }
+   ],
+   "offset": "0x38"
+  },
+  {
+   "requires_inverse": true,
+   "name": "QSPIKEY3",
+   "desc": "四线SPI（QSPI）密文存取区加密键值字节",
+   "size": 8,
+   "fields": [
+    {
+     "name": "QSPIKEY",
+     "type": "edit",
+     "bits": [
+      7,
+      0
+     ],
+     "default": "0xFFFF",
+     "options": [
+      {
+       "data": "0xFF",
+       "desc": "加密字节"
+      }
+     ]
+    }
+   ],
+   "offset": "0x3a"
+  },
+  {
+   "requires_inverse": true,
+   "name": "QSPIKEY4",
+   "desc": "四线SPI（QSPI）密文存取区加密键值字节",
+   "size": 8,
+   "fields": [
+    {
+     "name": "QSPIKEY",
+     "type": "edit",
+     "bits": [
+      7,
+      0
+     ],
+     "default": "0xFFFF",
+     "options": [
+      {
+       "data": "0xFF",
+       "desc": "加密字节"
+      }
+     ]
+    }
+   ],
+   "offset": "0x3c"
+  },
+  {
+   "requires_inverse": true,
+   "name": "QSPIKEY5",
+   "desc": "四线SPI（QSPI）密文存取区加密键值字节",
+   "size": 8,
+   "fields": [
+    {
+     "name": "QSPIKEY",
+     "type": "edit",
+     "bits": [
+      7,
+      0
+     ],
+     "default": "0xFFFF",
+     "options": [
+      {
+       "data": "0xFF",
+       "desc": "加密字节"
+      }
+     ]
+    }
+   ],
+   "offset": "0x3e"
+  },
+  {
+   "requires_inverse": true,
+   "name": "QSPIKEY6",
+   "desc": "四线SPI（QSPI）密文存取区加密键值字节",
+   "size": 8,
+   "fields": [
+    {
+     "name": "QSPIKEY",
+     "type": "edit",
+     "bits": [
+      7,
+      0
+     ],
+     "default": "0xFFFF",
+     "options": [
+      {
+       "data": "0xFF",
+       "desc": "加密字节"
+      }
+     ]
+    }
+   ],
+   "offset": "0x40"
+  },
+  {
+   "requires_inverse": true,
+   "name": "QSPIKEY7",
+   "desc": "四线SPI（QSPI）密文存取区加密键值字节",
+   "size": 8,
+   "fields": [
+    {
+     "name": "QSPIKEY",
+     "type": "edit",
+     "bits": [
+      7,
+      0
+     ],
+     "default": "0xFFFF",
+     "options": [
+      {
+       "data": "0xFF",
+       "desc": "加密字节"
+      }
+     ]
+    }
+   ],
+   "offset": "0x42"
+  }
+ ],
+ "memory_mapped": {
+  "base": "0x1FFFC000",
+  "size": 80,
+  "write_mode": "direct",
+  "write_unit": 2,
+  "write_offsets": "option_offsets",
+  "skip_chunk_if_ff": true,
+  "guards": [
+   {
+    "type": "register_bits",
+    "address": "0x40023C1C",
+    "mask": "0x04000000",
+    "value": "0x04000000",
+    "message": "AT32F435/437 已启用高级别访问保护（FAP_HL=1），无法解除或修改 USD"
+   },
+   {
+    "type": "field",
+    "field": "FAP",
+    "source": "both",
+    "values": [
+     "0xCC"
+    ],
+    "message": "AT32F435/437 高级别访问保护 FAP=0xCC 不可解除或写入"
+   }
+  ],
+  "steps": {
+   "unlock": [
+    {
+     "op": "wait_until",
+     "address": "0x40023C0C",
+     "mask": "0x1",
+     "value": "0x0",
+     "timeout": 5,
+     "message": "AT32F435/437 FLASH 空闲等待"
+    },
+    {
+     "op": "write",
+     "address": "0x40023C0C",
+     "value": "0x34"
+    },
+    {
+     "op": "write",
+     "address": "0x40023C04",
+     "value": "0x45670123"
+    },
+    {
+     "op": "write",
+     "address": "0x40023C04",
+     "value": "0xCDEF89AB"
+    },
+    {
+     "op": "write",
+     "address": "0x40023C08",
+     "value": "0x45670123"
+    },
+    {
+     "op": "write",
+     "address": "0x40023C08",
+     "value": "0xCDEF89AB"
+    },
+    {
+     "op": "wait_until",
+     "address": "0x40023C10",
+     "mask": "0x200",
+     "value": "0x200",
+     "timeout": 3,
+     "message": "AT32F435/437 USD 解锁"
+    }
+   ],
+   "erase": [
+    {
+     "op": "set_bits",
+     "address": "0x40023C10",
+     "bits": "0x60"
+    },
+    {
+     "op": "delay_ms",
+     "ms": 1
+    },
+    {
+     "op": "wait_until",
+     "address": "0x40023C0C",
+     "mask": "0x1",
+     "value": "0x0",
+     "timeout": 20,
+     "message": "AT32F435/437 USD 擦除"
+    },
+    {
+     "op": "check",
+     "address": "0x40023C0C",
+     "mask": "0x14",
+     "value": "0x0",
+     "message": "AT32F435/437 USD 擦除错误"
+    },
+    {
+     "op": "clear_bits",
+     "address": "0x40023C10",
+     "bits": "0x20"
+    },
+    {
+     "op": "write",
+     "address": "0x40023C0C",
+     "value": "0x34"
+    }
+   ],
+   "program_before": [
+    {
+     "op": "set_bits",
+     "address": "0x40023C10",
+     "bits": "0x10"
+    }
+   ],
+   "after_each_write": [
+    {
+     "op": "delay_ms",
+     "ms": 1
+    },
+    {
+     "op": "wait_until",
+     "address": "0x40023C0C",
+     "mask": "0x1",
+     "value": "0x0",
+     "timeout": 20,
+     "message": "AT32F435/437 USD 编程"
+    },
+    {
+     "op": "check",
+     "address": "0x40023C0C",
+     "mask": "0x14",
+     "value": "0x0",
+     "message": "AT32F435/437 USD 编程错误"
+    }
+   ],
+   "program_after": [
+    {
+     "op": "clear_bits",
+     "address": "0x40023C10",
+     "bits": "0x10"
+    },
+    {
+     "op": "write",
+     "address": "0x40023C0C",
+     "value": "0x34"
+    }
+   ],
+   "lock": [
+    {
+     "op": "clear_bits",
+     "address": "0x40023C10",
+     "bits": "0x200"
+    },
+    {
+     "op": "set_bits",
+     "address": "0x40023C10",
+     "bits": "0x80"
+    }
+   ]
+  },
+  "reset": true,
+  "verify": true,
+  "reset_delay_ms": 200,
+  "read_source": "AT32F435/437 USD @ 0x1FFFC000（Profile 驱动）",
+  "write_detail": "AT32F435/437 USD 已通过 Profile 内存映射序列写入并校验。"
+ }
+}

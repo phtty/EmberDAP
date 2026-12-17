@@ -85,7 +85,9 @@ class CmsisPackLoader:
         pack_vendor = ""
         for dev in pack.devices:
             try:
-                part = str(dev.part_number or "").strip()
+                # A few vendor packs (e.g. Artery AT32F435/437 DFP) prefix the
+                # Dname with a stray '-'; normalize it for UI lists/search.
+                part = str(dev.part_number or "").strip().lstrip("-")
                 raw_vendor = str(dev.vendor or "").strip()
                 if not part:
                     continue

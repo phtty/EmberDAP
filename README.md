@@ -122,15 +122,15 @@ Windows 下 CMSIS-DAP v2 探针需要 WinUSB 驱动（DAPLink/官方工具通常
 新架构支持从用户目录加载标准 **CMSIS-Pack（`.pack`）**，并通过侧载 Profile
 与可注入 Adapter 适配选项字节：
 
-- 当前支持范围：**STM32F4、STM32H7、AT32F455、GD32H7**
+- 当前支持范围：**STM32F4、STM32H7、AT32F435/437、AT32F455、GD32H7**
 - 分层能力：CMSIS-Pack 提供器件/内存/FLM；Profile 负责匹配范围、UID/AP 与可选
   选项字节字段；OptionByteAdapter 负责选项字节硬件读写。新增芯片族做基础烧录时
   只需导入官方 `.pack` + 添加匹配 Profile（无需写 Adapter 代码），选项字节功能
   再按需提供 Adapter
 - 选项字节已支持 Profile 驱动通用 Adapter：`memory_mapped`（内存映射型选项字节，
   可直接写内存或调用选项 FLM）与 `register_sequence`（声明式解锁/写入/等待/
-  校验/安全守卫序列，并支持安全表达式、变量、条件与循环）；AT32F455、GD32H7
-  与 STM32H7 已迁移为纯 Profile 驱动，STM32F4 保留专用 Adapter。社区 Adapter
+  校验/安全守卫序列，并支持安全表达式、变量、条件与循环）；AT32F455、AT32F435/437、
+  GD32H7 与 STM32H7 已迁移为纯 Profile 驱动，STM32F4 保留专用 Adapter。社区 Adapter
   可通过 `%LOCALAPPDATA%\EmberDAP\plugins` 插件或 `emberdap.adapters` entry point 加载
 - CMSIS-DAP 连接先发送标准 ADIv5 JTAG-to-SWD 序列，若目标无 ACK 会自动回退到
   ADIv5.2 DORMANT-to-SWD 切换序列，兼容 GD32H7 等 Cortex-M7 器件
@@ -142,9 +142,10 @@ Windows 下 CMSIS-DAP v2 探针需要 WinUSB 驱动（DAPLink/官方工具通常
 - 新增芯片只需新增 Adapter 并在 `bootstrap.py` 注册 + 添加 Profile JSON，
   无需修改 GUI；详细说明见 [`docs/support-packs.md`](docs/support-packs.md)
 
-选项字节适配状态：STM32F4 沿用已验证流程并在新架构下完成实机回读对比；
-STM32H7、AT32F455、GD32H7 依据官方 HAL/固件库/参考手册/SVD 实现并通过
-FakeTransport 离线单测，等待对应开发板实机验证。
+选项字节适配状态：STM32H7、AT32F455、AT32F435/437、GD32H7 已通过对应开发板
+实机只读与同值写入/回读校验，STM32F4 沿用已验证流程并在新架构下完成实机回读对比。
+AT32F435/437 的 USD 仅支持 16 位半字编程，硬件自动生成反码字节，Profile 使用
+`write_unit: 2` 并跳过擦除态半字，保证原始 USD 字节不变。
 
 ## 已还原的资产（assets/）
 

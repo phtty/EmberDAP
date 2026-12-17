@@ -301,6 +301,15 @@ class CmsisDapProbe:
         self._dev.write_reg(REG.AP_0x4, addr & 0xFFFFFFFF)        # TAR
         self._dev.write_reg(REG.AP_0xC, value & 0xFFFFFFFF)       # DRW
 
+    def mem_write16(self, addr: int, value: int, apsel: int = 0) -> None:
+        """Single 16-bit MEM-AP write (used by USD half-word programming)."""
+        self._select(apsel, 0)
+        self._dev.write_reg(REG.AP_0x0, (self._csw_value & ~0x7) | 0x1)  # CSW SIZE=16bit
+        self._dev.write_reg(REG.AP_0x4, addr & 0xFFFFFFFF)
+        # AHB lane alignment: a half-word at address+2 uses DRW[31:16].
+        data = (value & 0xFFFF) << (16 if (addr & 2) else 0)
+        self._dev.write_reg(REG.AP_0xC, data)
+
     def mem_write_block32(self, addr: int, values: Sequence[int], apsel: int = 0) -> None:
         if not values:
             return

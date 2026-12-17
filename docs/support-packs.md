@@ -12,9 +12,10 @@ EmberDAP 使用 **标准 CMSIS-Pack（`.pack`）** 获取厂商/系列/型号、
 | 厂商 | 系列 | Option Profile | Adapter |
 |---|---|---|---|
 | STMicroelectronics | STM32F4 | `profiles/stm32f4/*.json` | `stm32f4` |
-| STMicroelectronics | STM32H7 | `profiles/stm32h7/stm32h7_opt.json` | `stm32h7` |
-| ArteryTek | AT32F455 | `profiles/at32f455/at32f455_usd.json` | `at32f455` |
-| GigaDevice | GD32H7 | `profiles/gd32h7/gd32h7_opt.json` | `gd32h7` |
+| STMicroelectronics | STM32H7 | `profiles/stm32h7/stm32h7_opt.json` | `register_sequence` |
+| ArteryTek | AT32F435 / AT32F437 | `profiles/at32f437/at32f437_usd.json` | `memory_mapped` |
+| ArteryTek | AT32F455 | `profiles/at32f455/at32f455_usd.json` | `memory_mapped` |
+| GigaDevice | GD32H7 | `profiles/gd32h7/gd32h7_opt.json` | `register_sequence` |
 
 其他型号即使存在于导入的 CMSIS-Pack 中，也只有当它们匹配某个已加载 Profile 时
 才会出现在可选芯片列表中；选项字节能力则进一步取决于匹配的 Adapter。
@@ -191,7 +192,10 @@ GUI（`main_window.py`、`option_bytes_dialog.py`）只依赖 `ChipDatabase` 风
    每个步骤可带 `when` / `unless` 条件（寄存器位匹配），或 `when_expr` / `unless_expr`
    安全表达式条件。
    `memory_mapped` 额外支持 `steps` 的 `erase`、`program_before`、`after_each_write`、
-   `program_after` 和 `write_unit`/`write_offsets`/`write_mode`。
+   `program_after` 和 `write_unit`/`write_offsets`/`write_mode`/`skip_chunk_if_ff`。
+   AT32F435/437 的 USD 只支持 16 位半字编程：写半字时低字节是选项值，硬件自动生成
+   反码字节，因此其 Profile 使用 `write_unit: 2`、`write_offsets: "option_offsets"` 和
+   `skip_chunk_if_ff: true`，避免改写擦除态 `FF FF` 及固定用户数据区。
    安全守卫支持 `field`（按字段名检查 old/new 值）和 `register_bits`（寄存器位匹配）。
 
 ### 安全表达式与动态控制流
@@ -261,6 +265,7 @@ STM32H7 已迁移到 `register_sequence` + 安全表达式：通过 `dual_bank` 
 | STM32F4 | FLASH_OPTCR 寄存器 | OPT FLM / AHB-AP OPTCR 流程（RDP 0↔1 解锁） | 已沿用原有 STM32F407xG 实机验证流程；新架构下已实机回读与旧路径一致 |
 | STM32H7 | OPTSR/BOOT/PRAR/SCAR/WPSN 寄存器 | **Profile 驱动 `register_sequence` + 表达式**（单/双 Bank 条件与 RDP 守卫均在 Profile JSON 中） | 已迁移到通用 Adapter；FakeTransport 单测通过，**STM32H743II 实机只读与同值写入/校验通过（主 Flash 未变）** |
 | AT32F455 | USD 区域（0x1FFFF800，值+反码） | **Profile 驱动 `memory_mapped`**（unlock/erase/编程序列与 FAP 守卫均在 Profile JSON 中） | 已迁移到通用 Adapter；FakeTransport 单测通过，**AT32F455 实机只读与同值写入/校验通过（主 Flash 未变）** |
+| AT32F435/437 | USD 区域（0x1FFFC000，16 位半字编程，值+反码） | **Profile 驱动 `memory_mapped`**（unlock/erase/半字编程序列与 FAP 守卫均在 Profile JSON 中） | 已迁移到通用 Adapter；FakeTransport 单测通过，**AT32F437 实机只读与同值写入/校验通过（USD 原始字节与主 Flash 均未变）** |
 | GD32H7 | FMC OBSTAT/DCRPADDR/SCRADDR/WP/BTADDR 生效寄存器 | **Profile 驱动 `register_sequence`**（条件解锁/写入/OBSTART/校验与 SPC 守卫均在 Profile JSON 中） | 已迁移到通用 Adapter；FakeTransport 单测通过，**GD32H757ZM 实机只读与同值写入/校验通过（主 Flash 未变）** |
 
 所有 Adapter 都有 FakeTransport 离线单测（`tests/test_support.py`）。

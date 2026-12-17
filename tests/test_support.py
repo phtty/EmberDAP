@@ -77,7 +77,7 @@ def _make_minimal_pack(tmp: Path) -> Path:
   <releases><release version="1.0.0">initial</release></releases>
   <devices>
     <family Dfamily="TestFamily" Dvendor="TestVendor:1">
-      <device Dname="TESTCHIP1">
+      <device Dname="-TESTCHIP1">
         <memory name="Flash" access="rx" start="0x08000000" size="0x10000" default="1" startup="1"/>
         <memory name="RAM" access="rwx" start="0x20000000" size="0x4000" default="1"/>
         <algorithm name="Flash/test.FLM" start="0x08000000" size="0x10000" default="1"/>
@@ -454,6 +454,64 @@ class At32FakeTarget(FakeRegsTarget):
         self.regs[addr] = value
 
 
+class At32F437FakeTarget(FakeRegsTarget):
+    """AT32F437 USD model: 16-bit program stores low byte + auto inverse."""
+
+    def __init__(self):
+        super().__init__()
+        self.regs = {0x40023C0C: 0, 0x40023C10: 0x80, 0x40023C1C: 0x3FFFFFC}
+        self.usd = bytearray(b"\xff" * 80)
+        self.usd[0:2] = bytes([0xA5, 0x5A])
+        self.usd[16:18] = bytes([0xFA, 0x05])
+        self.usd[72:76] = b"\x00" * 4
+        self.usd_base = 0x1FFFC000
+        self._unlock_seq = []
+        self._usdunlock_seq = []
+
+    def _read_block8(self, addr, size):
+        if self.usd_base <= addr < self.usd_base + len(self.usd):
+            off = addr - self.usd_base
+            return bytes(self.usd[off:off + size]).ljust(size, b"\xff")
+        return super().read_memory_block8(addr, size)
+
+    def _on_write(self, addr, value):
+        if addr == 0x40023C04:
+            self._unlock_seq.append(value)
+            if self._unlock_seq[-2:] == [0x45670123, 0xCDEF89AB]:
+                self.regs[0x40023C10] &= ~0x80
+            return
+        if addr == 0x40023C08:
+            self._usdunlock_seq.append(value)
+            if self._usdunlock_seq[-2:] == [0x45670123, 0xCDEF89AB]:
+                self.regs[0x40023C10] |= 0x200
+            return
+        if addr == 0x40023C0C:
+            self.regs[addr] = self.regs.get(addr, 0) & ~value
+            return
+        if addr == 0x40023C10:
+            if (value & 0x20) and (value & 0x40):
+                self.usd[:] = b"\xff" * 80
+                self.usd[72:76] = b"\x00" * 4
+                self.regs[0x40023C0C] |= 0x20
+            self.regs[addr] = value
+            return
+        self.regs[addr] = value
+
+    def write_memory16(self, addr, value):
+        if self.usd_base <= addr < self.usd_base + len(self.usd):
+            if self.regs.get(0x40023C10, 0) & 0x10:
+                off = addr - self.usd_base
+                b = value & 0xFF
+                self.usd[off] = b
+                if off + 1 < len(self.usd):
+                    self.usd[off + 1] = (~b) & 0xFF
+            return
+        word = addr & ~3
+        shift = (addr & 2) * 8
+        cur = self.bytes_mem.get(word, 0)
+        self.bytes_mem[word] = (cur & ~(0xFFFF << shift)) | ((value & 0xFFFF) << shift)
+
+
 class Gd32FakeTarget(FakeRegsTarget):
     EFT = (0x5200201C, 0x52002050, 0x52002028, 0x52002030, 0x52002038, 0x52002040)
     MDF = (0x52002020, 0x52002054, 0x5200202C, 0x52002034, 0x5200203C, 0x52002044)
@@ -717,6 +775,31 @@ class AdapterTests(unittest.TestCase):
         vals2[0] = {"FAP": 0xCC}
         with self.assertRaises(RuntimeError):
             adapter.write(t2, chip, prof, prof.compose(vals2, res2.words), reset_after=True)
+
+    def test_at32f437_profile_roundtrip_and_guard(self):
+        adapter = GenericMemoryOptionAdapter()
+        prof = self._profile("at32f437/at32f437_usd.json")
+        self.assertEqual(prof.adapter_id, "memory_mapped")
+        self.assertEqual(prof.address, 0x1FFFC000)
+        self.assertEqual(prof.word_count, 28)
+        chip = _demo_chip("Artery(雅特力)", "AT32F43x Series", "AT32F437", "AT32F437RGT7")
+        chip = ChipInfo(**{**chip.__dict__, "adapter_id": prof.adapter_id})
+        self.assertTrue(adapter.supports(chip, prof))
+        t = At32F437FakeTarget()
+        orig_raw = bytes(t.usd)
+        res = adapter.read(t, chip, prof)
+        self.assertEqual(res.raw, orig_raw)
+        self.assertEqual(prof.decode(res.words)[0]["FAP"], 0xA5)
+        same = prof.compose(prof.decode(res.words), base_words=res.words)
+        out = adapter.write(t, chip, prof, same, reset_after=True)
+        self.assertEqual(t.reset_count, 1)
+        self.assertEqual(bytes(t.usd), orig_raw)
+        self.assertEqual(out.words, res.words)
+        # Guard: level-2 FAP must be refused both old and new.
+        t2 = At32F437FakeTarget()
+        t2.usd[0:2] = bytes([0xCC, 0x33])
+        with self.assertRaises(RuntimeError):
+            adapter.write(t2, chip, prof, res.words, reset_after=True)
 
     def test_gd32h7_adapter_roundtrip(self):
         adapter = GenericRegisterOptionAdapter()

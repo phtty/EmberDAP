@@ -69,6 +69,10 @@ class CortexMTarget:
         self._ensure_ap()
         self.probe.mem_write32(addr, value)
 
+    def write_memory16(self, addr: int, value: int) -> None:
+        self._ensure_ap()
+        self.probe.mem_write16(addr, value & 0xFFFF)
+
     def write_memory_block32(self, addr: int, values: list[int]) -> None:
         self._ensure_ap()
         self.probe.mem_write_block32(addr, values)

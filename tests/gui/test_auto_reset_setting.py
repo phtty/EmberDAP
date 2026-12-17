@@ -52,13 +52,17 @@ def run_worker_reset_check(auto_reset: bool) -> int:
         def program_pages(self, chunks): pass
         def verify_pages(self, chunks): return True
 
+    class FakeChip:
+        rambase = 0x20000000
+        ramsize = 0x1000
+
     done = []
     with patch("emberdap.gui.multi_flash_dialog.CmsisDapProbe.open_first",
                staticmethod(lambda *a, **k: FakeProbe())), \
          patch("emberdap.target.CortexMTarget", FakeTarget), \
          patch("emberdap.flash_runner.FlashProgrammer", FakeFlashProgrammer):
         worker = ProbeFlashWorker(
-            "", "p", object(), FakeAlgo(), FakeFirmware(), 0, "swd", 1_000_000,
+            "", "p", FakeChip(), FakeAlgo(), FakeFirmware(), 0, "swd", 1_000_000,
             auto_reset=auto_reset,
         )
         worker.done.connect(lambda *a: done.append(a))

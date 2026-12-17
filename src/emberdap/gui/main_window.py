@@ -1288,10 +1288,22 @@ class MainWindow(QMainWindow):
 
         def job(log):
             from ..target import CortexMTarget
-            probe = self._open_probe()
+            try:
+                probe = self._open_probe()
+            except Exception as exc:
+                raise RuntimeError(
+                    "连接探针/目标失败，请确认开发板供电、SWD 连接和探针选择；"
+                    f"底层错误: {type(exc).__name__}: {exc}"
+                ) from exc
             try:
                 t = CortexMTarget(probe)
                 return t.read_uid(chip.uid_addr, chip.uid_size)
+            except Exception as exc:
+                raise RuntimeError(
+                    f"读取 {chip.model} UID @ 0x{chip.uid_addr:08X} 失败："
+                    "请确认界面所选芯片型号与实际目标板一致；"
+                    f"底层错误: {type(exc).__name__}: {exc}"
+                ) from exc
             finally:
                 probe.disconnect(); probe.close()
 

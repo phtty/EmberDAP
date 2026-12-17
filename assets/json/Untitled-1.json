@@ -1,0 +1,175 @@
+{
+    "LKS07 Series": {
+        "LKS32MC070xB": {
+            "AP": 0,
+            "builtin": true,
+            "rambase": "0x20000000",
+            "ramsize": "0x3000",
+            "algooptb": "LKS32MC07x_OPT.FLM",
+            "obconfig": "LKS32MC07x_OPT.json",
+            "algoprog": [
+                {
+                    "algorithm": "LKS32MC07x.FLM",
+                    "flashbase": "0x00000000",
+                    "flashsize": "0x20000"
+                }
+            ],
+            "uid": {
+                "addr": "0xFFFFFFFF",
+                "size": 0
+            }
+        },
+        "LKS32MC071xB": {
+            "AP": 0,
+            "builtin": true,
+            "rambase": "0x20000000",
+            "ramsize": "0x3000",
+            "algooptb": "LKS32MC07x_OPT.FLM",
+            "obconfig": "LKS32MC07x_OPT.json",
+            "algoprog": [
+                {
+                    "algorithm": "LKS32MC07x.FLM",
+                    "flashbase": "0x00000000",
+                    "flashsize": "0x20000"
+                }
+            ],
+            "uid": {
+                "addr": "0xFFFFFFFF",
+                "size": 0
+            }
+        },
+        "LKS32MC071x8": {
+            "AP": 0,
+            "builtin": true,
+            "rambase": "0x20000000",
+            "ramsize": "0x3000",
+            "algooptb": "LKS32MC07x_64kB_OPT.FLM",
+            "obconfig": "LKS32MC07x_64kB_OPT.json",
+            "algoprog": [
+                {
+                    "algorithm": "LKS32MC07x_64kB.FLM",
+                    "flashbase": "0x00000000",
+                    "flashsize": "0x10000"
+                }
+            ],
+            "uid": {
+                "addr": "0xFFFFFFFF",
+                "size": 0
+            }
+        },
+        "LKS32MC072x8": {
+            "AP": 0,
+            "builtin": true,
+            "rambase": "0x20000000",
+            "ramsize": "0x3000",
+            "algooptb": "LKS32MC07x_64kB_OPT.FLM",
+            "obconfig": "LKS32MC07x_64kB_OPT.json",
+            "algoprog": [
+                {
+                    "algorithm": "LKS32MC07x_64kB.FLM",
+                    "flashbase": "0x00000000",
+                    "flashsize": "0x10000"
+                }
+            ],
+            "uid": {
+                "addr": "0xFFFFFFFF",
+                "size": 0
+            }
+        },
+        "LKS32MC074x8": {
+            "AP": 0,
+            "builtin": true,
+            "rambase": "0x20000000",
+            "ramsize": "0x3000",
+            "algooptb": "LKS32MC07x_64kB_OPT.FLM",
+            "obconfig": "LKS32MC07x_64kB_OPT.json",
+            "algoprog": [
+                {
+                    "algorithm": "LKS32MC07x_64kB.FLM",
+                    "flashbase": "0x00000000",
+                    "flashsize": "0x10000"
+                }
+            ],
+            "uid": {
+                "addr": "0xFFFFFFFF",
+                "size": 0
+            }
+        },
+        "LKS32MC076xB": {
+            "AP": 0,
+            "builtin": true,
+            "rambase": "0x20000000",
+            "ramsize": "0x3000",
+            "algooptb": "LKS32MC07x_OPT.FLM",
+            "obconfig": "LKS32MC07x_OPT.json",
+            "algoprog": [
+                {
+                    "algorithm": "LKS32MC07x.FLM",
+                    "flashbase": "0x00000000",
+                    "flashsize": "0x20000"
+                }
+            ],
+            "uid": {
+                "addr": "0xFFFFFFFF",
+                "size": 0
+            }
+        },
+        "LKS32MC077x8": {
+            "AP": 0,
+            "builtin": true,
+            "rambase": "0x20000000",
+            "ramsize": "0x3000",
+            "algooptb": "LKS32MC07x_64kB_OPT.FLM",
+            "obconfig": "LKS32MC07x_64kB_OPT.json",
+            "algoprog": [
+                {
+                    "algorithm": "LKS32MC07x_64kB.FLM",
+                    "flashbase": "0x00000000",
+                    "flashsize": "0x10000"
+                }
+            ],
+            "uid": {
+                "addr": "0xFFFFFFFF",
+                "size": 0
+            }
+        },
+        "LKS32MC072xB": {
+            "AP": 0,
+            "builtin": true,
+            "rambase": "0x20000000",
+            "ramsize": "0x3000",
+            "algooptb": "LKS32MC07x_64kB_OPT.FLM",
+            "obconfig": "LKS32MC07x_64kB_OPT.json",
+            "algoprog": [
+                {
+                    "algorithm": "LKS32MC07x_64kB.FLM",
+                    "flashbase": "0x00000000",
+                    "flashsize": "0x10000"
+                }
+            ],
+            "uid": {
+                "addr": "0xFFFFFFFF",
+                "size": 0
+            }
+        },
+        "LKS32MC073xB": {
+            "AP": 0,
+            "builtin": true,
+            "rambase": "0x20000000",
+            "ramsize": "0x3000",
+            "algooptb": "LKS32MC07x_64kB_OPT.FLM",
+            "obconfig": "LKS32MC07x_64kB_OPT.json",
+            "algoprog": [
+                {
+                    "algorithm": "LKS32MC07x_64kB.FLM",
+                    "flashbase": "0x00000000",
+                    "flashsize": "0x10000"
+                }
+            ],
+            "uid": {
+                "addr": "0xFFFFFFFF",
+                "size": 0
+            }
+        }
+    }
+}

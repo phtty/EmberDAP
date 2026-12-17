@@ -1,0 +1,290 @@
+{
+    "address": "0x1FFF0000",
+    "mask": "FD FF FF C0 80 00 40 00 00 00 00 80",
+    "option_bytes": [
+        {
+            "requires_inverse": false,
+            "name": "RDP_USER",
+            "desc": "读保护和用户字节配置",
+            "size": 16,
+            "fields": [
+                {
+                    "name": "BOR_LEV",
+                    "type": "enum",
+                    "bits": [
+                        3,
+                        2
+                    ],
+                    "default": "0x3",
+                    "options": [
+                        {
+                            "data": "0x0",
+                            "desc": "BOR Level 3 (VBOR3)"
+                        },
+                        {
+                            "data": "0x1",
+                            "desc": "BOR Level 2 (VBOR2)"
+                        },
+                        {
+                            "data": "0x2",
+                            "desc": "BOR Level 2 (VBOR1)"
+                        },
+                        {
+                            "data": "0x3",
+                            "desc": "BOR关闭 (VBOR0)"
+                        }
+                    ]
+                },
+                {
+                    "name": "WWDG_SW",
+                    "type": "bool",
+                    "bits": [
+                        4
+                    ],
+                    "default": "1",
+                    "options": [
+                        {
+                            "data": "1",
+                            "desc": "WWDG软件窗口开门狗"
+                        },
+                        {
+                            "data": "0",
+                            "desc": "WWDG硬件窗口开门狗"
+                        }
+                    ]
+                },
+                {
+                    "name": "IWDG_SW",
+                    "type": "bool",
+                    "bits": [
+                        5
+                    ],
+                    "default": "1",
+                    "options": [
+                        {
+                            "data": "1",
+                            "desc": "IWDG硬件独立开门狗"
+                        },
+                        {
+                            "data": "0",
+                            "desc": "IWD软件独立开门狗"
+                        }
+                    ]
+                },
+                {
+                    "name": "nRST_STOP",
+                    "type": "bool",
+                    "bits": [
+                        6
+                    ],
+                    "default": "1",
+                    "options": [
+                        {
+                            "data": "1",
+                            "desc": "进入停机模式不产生复位"
+                        },
+                        {
+                            "data": "0",
+                            "desc": "当进入停机模式产生复位"
+                        }
+                    ]
+                },
+                {
+                    "name": "nRST_STDBY",
+                    "type": "bool",
+                    "bits": [
+                        7
+                    ],
+                    "default": "1",
+                    "options": [
+                        {
+                            "data": "1",
+                            "desc": "进入待机模式不产生复位"
+                        },
+                        {
+                            "data": "0",
+                            "desc": "当进入待机模式产生复位"
+                        }
+                    ]
+                },
+                {
+                    "name": "RDP",
+                    "type": "enum",
+                    "bits": [
+                        15,
+                        8
+                    ],
+                    "default": "0xAA",
+                    "options": [
+                        {
+                            "data": "0xAA",
+                            "desc": "Level 0 (无保护)"
+                        },
+                        {
+                            "data": "0xBB",
+                            "desc": "Level 1 (读保护)"
+                        },
+                        {
+                            "data": "0xCC",
+                            "desc": "Level 2 (完全保护)"
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "requires_inverse": false,
+            "name": "nWPR",
+            "desc": "写保护配置",
+            "size": 8,
+            "fields": [
+                {
+                    "name": "nWPR",
+                    "type": "edit",
+                    "bits": [
+                        7,
+                        0
+                    ],
+                    "default": "0xFF",
+                    "options": [
+                        {
+                            "data": "0xFF",
+                            "desc": "写保护选项字节"
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "requires_inverse": false,
+            "name": "IWDG_STOP_STDBY",
+            "desc": "硬件看门狗配置",
+            "size": 8,
+            "fields": [
+                {
+                    "name": "IWDG_STDBY",
+                    "type": "bool",
+                    "bits": [
+                        6
+                    ],
+                    "default": "0",
+                    "options": [
+                        {
+                            "data": "0",
+                            "desc": "在待机模式下禁用IWDG"
+                        },
+                        {
+                            "data": "1",
+                            "desc": "在待机模式下启用IWDG"
+                        }
+                    ]
+                },
+                {
+                    "name": "IWDG_STOP",
+                    "type": "bool",
+                    "bits": [
+                        7
+                    ],
+                    "default": "0",
+                    "options": [
+                        {
+                            "data": "0",
+                            "desc": "在停止模式下禁用IWDG"
+                        },
+                        {
+                            "data": "1",
+                            "desc": "在停止模式下启用IWDG"
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "requires_inverse": false,
+            "name": "BOOT_ADDR0",
+            "desc": "当BOOT引脚为1时启动该基地址",
+            "size": 16,
+            "fields": [
+                {
+                    "name": "BOOT_ADDR0",
+                    "type": "edit",
+                    "bits": [
+                        15,
+                        0
+                    ],
+                    "default": "0x0080",
+                    "options": [
+                        {
+                            "data": "0x0080",
+                            "desc": "BOOT_ADDR0"
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "requires_inverse": false,
+            "name": "BOOT_ADDR1",
+            "desc": "当BOOT引脚为0时启动该基地址",
+            "size": 16,
+            "fields": [
+                {
+                    "name": "BOOT_ADDR1",
+                    "type": "edit",
+                    "bits": [
+                        15,
+                        0
+                    ],
+                    "default": "0x0040",
+                    "options": [
+                        {
+                            "data": "0x0040",
+                            "desc": "BOOT_ADDR1"
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "requires_inverse": false,
+            "name": "PCROP",
+            "desc": "专有代码读取保护配置",
+            "size": 32,
+            "fields": [
+                {
+                    "name": "PCROPi",
+                    "type": "edit",
+                    "bits": [
+                        7,
+                        0
+                    ],
+                    "default": "0x00",
+                    "options": [
+                        {
+                            "data": "0x00",
+                            "desc": "专有代码读取保护配置位"
+                        }
+                    ]
+                },
+                {
+                    "name": "PCROP_RDP",
+                    "type": "bool",
+                    "bits": [
+                        31
+                    ],
+                    "default": "1",
+                    "options": [
+                        {
+                            "data": "1",
+                            "desc": "当保护级别从1切换到0时擦除PCROP区域"
+                        },
+                        {
+                            "data": "0",
+                            "desc": "当保护级别从1切换到0时不擦除PCROP区域"
+                        }
+                    ]
+                }
+            ]
+        }
+    ]
+}

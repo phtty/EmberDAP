@@ -1,0 +1,546 @@
+{
+    "address": "0x1FFF1D00",
+    "mask": "FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF 01 FF FF FF 01 FF FF FF 01 FF FF FF 01 FF FF",
+    "option_bytes": [
+        {
+            "requires_inverse": true,
+            "name": "OPTR",
+            "desc": "用户选项字节0",
+            "size": 16,
+            "fields": [
+                {
+                    "name": "RDP",
+                    "type": "enum",
+                    "bits": [
+                        7,
+                        0
+                    ],
+                    "default": "0xAA",
+                    "options": [
+                        {
+                            "data": "0xAA",
+                            "desc": "Level 0 (无保护)"
+                        },
+                        {
+                            "data": "0xBB",
+                            "desc": "Level 1 (读保护)"
+                        }
+                    ]
+                },
+                {
+                    "name": "NRST_STDBY",
+                    "type": "bool",
+                    "bits": [
+                        8
+                    ],
+                    "default": "1",
+                    "options": [
+                        {
+                            "data": "1",
+                            "desc": "进入待机模式时不产生复位"
+                        },
+                        {
+                            "data": "0",
+                            "desc": "当进入待机模式时产生复位"
+                        }
+                    ]
+                },
+                {
+                    "name": "NRST_STOP",
+                    "type": "bool",
+                    "bits": [
+                        9
+                    ],
+                    "default": "1",
+                    "options": [
+                        {
+                            "data": "1",
+                            "desc": "进入停止模式时不产生复位"
+                        },
+                        {
+                            "data": "0",
+                            "desc": "当进入停止模式时产生复位"
+                        }
+                    ]
+                },
+                {
+                    "name": "IWDG_STDBY",
+                    "type": "bool",
+                    "bits": [
+                        10
+                    ],
+                    "default": "1",
+                    "options": [
+                        {
+                            "data": "1",
+                            "desc": "待机模式下IWDG计数正常"
+                        },
+                        {
+                            "data": "0",
+                            "desc": "待机模式下IWDG计数停止"
+                        }
+                    ]
+                },
+                {
+                    "name": "IWDG_STOP",
+                    "type": "bool",
+                    "bits": [
+                        11
+                    ],
+                    "default": "1",
+                    "options": [
+                        {
+                            "data": "1",
+                            "desc": "停止模式下IWDG计数正常"
+                        },
+                        {
+                            "data": "0",
+                            "desc": "停止模式下IWDG计数停止"
+                        }
+                    ]
+                },
+                {
+                    "name": "IWDG_SW",
+                    "type": "bool",
+                    "bits": [
+                        12
+                    ],
+                    "default": "1",
+                    "options": [
+                        {
+                            "data": "1",
+                            "desc": "软件独立开门狗"
+                        },
+                        {
+                            "data": "0",
+                            "desc": "硬件独立开门狗"
+                        }
+                    ]
+                },
+                {
+                    "name": "WWDG_SW",
+                    "type": "bool",
+                    "bits": [
+                        13
+                    ],
+                    "default": "1",
+                    "options": [
+                        {
+                            "data": "1",
+                            "desc": "软件窗口开门狗"
+                        },
+                        {
+                            "data": "0",
+                            "desc": "硬件窗口开门狗"
+                        }
+                    ]
+                },
+                {
+                    "name": "NRST_MODE",
+                    "type": "bool",
+                    "bits": [
+                        14
+                    ],
+                    "default": "0",
+                    "options": [
+                        {
+                            "data": "0",
+                            "desc": "仅复位输入"
+                        },
+                        {
+                            "data": "1",
+                            "desc": "GPIO功能"
+                        }
+                    ]
+                },
+                {
+                    "name": "nBOOT1",
+                    "type": "bool",
+                    "bits": [
+                        15
+                    ],
+                    "default": "1",
+                    "options": [
+                        {
+                            "data": "1",
+                            "desc": "nBOOT1=1"
+                        },
+                        {
+                            "data": "0",
+                            "desc": "nBOOT1=0"
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "requires_inverse": true,
+            "name": "OPTR",
+            "desc": "用户选项字节1",
+            "size": 16,
+            "fields": [
+                {
+                    "name": "BOR_EN",
+                    "type": "bool",
+                    "bits": [
+                        0
+                    ],
+                    "default": "0",
+                    "options": [
+                        {
+                            "data": "1",
+                            "desc": "使能BOR"
+                        },
+                        {
+                            "data": "0",
+                            "desc": "禁能BOR"
+                        }
+                    ]
+                },
+                {
+                    "name": "BOR_LEV",
+                    "type": "enum",
+                    "bits": [
+                        3,
+                        1
+                    ],
+                    "default": "0x1",
+                    "options": [
+                        {
+                            "data": "0x0",
+                            "desc": "BOR上升阈值1.8V,下降阈值1.7V"
+                        },
+                        {
+                            "data": "0x1",
+                            "desc": "BOR上升阈值2.0V,下降阈值1.9V"
+                        },
+                        {
+                            "data": "0x2",
+                            "desc": "BOR上升阈值2.2V,下降阈值2.1V"
+                        },
+                        {
+                            "data": "0x3",
+                            "desc": "BOR上升阈值2.4V,下降阈值2.3V"
+                        },
+                        {
+                            "data": "0x4",
+                            "desc": "BOR上升阈值2.8V,下降阈值2.7V"
+                        },
+                        {
+                            "data": "0x5",
+                            "desc": "BOR上升阈值3.1V,下降阈值3.0V"
+                        },
+                        {
+                            "data": "0x6",
+                            "desc": "BOR上升阈值3.7V,下降阈值3.6V"
+                        },
+                        {
+                            "data": "0x7",
+                            "desc": "BOR上升阈值4.2V,下降阈值4.1V"
+                        }
+                    ]
+                },
+                {
+                    "name": "SRAM_PE",
+                    "type": "bool",
+                    "bits": [
+                        4
+                    ],
+                    "default": "1",
+                    "options": [
+                        {
+                            "data": "1",
+                            "desc": "使能SRAM奇偶校验"
+                        },
+                        {
+                            "data": "0",
+                            "desc": "禁能SRAM奇偶校验"
+                        }
+                    ]
+                },
+                {
+                    "name": "SWD_MODE",
+                    "type": "enum",
+                    "bits": [
+                        6,
+                        5
+                    ],
+                    "default": "0x0",
+                    "options": [
+                        {
+                            "data": "0x0",
+                            "desc": "PA4:SWDIO  PA5:SWCLK  PB6:GPIO  PB5:GPIO  (默认)"
+                        },
+                        {
+                            "data": "0x1",
+                            "desc": "PA4:GPIO  PA5:GPIO  PB6:SWDIO  PB5:SWCLK"
+                        },
+                        {
+                            "data": "0x2",
+                            "desc": "PA4:GPIO  PA5:SWCLK  PB6:SWDIO  PB5:GPIO"
+                        },
+                        {
+                            "data": "0x3",
+                            "desc": "PA4:SWDIO  PA5:GPIO  PB6:GPIO  PB5:SWCLK"
+                        }
+                    ]
+                },
+                {
+                    "name": "BFB",
+                    "type": "bool",
+                    "bits": [
+                        7
+                    ],
+                    "default": "0",
+                    "options": [
+                        {
+                            "data": "1",
+                            "desc": "从Bank1启动(Flash Bank1映射到0x08000000/0x00000000, Flash Bank0映射到0x08020000/0x00020000)"
+                        },
+                        {
+                            "data": "0",
+                            "desc": "从Bank0启动(Flash Bank0映射到0x08000000/0x00000000, Flash Bank1映射到0x08020000/0x00020000)"
+                        }
+                    ]
+                },
+                {
+                    "name": "BOOT_LOCK",
+                    "type": "bool",
+                    "bits": [
+                        8
+                    ],
+                    "default": "0",
+                    "options": [
+                        {
+                            "data": "1",
+                            "desc": "从Flash主存储区强制启动"
+                        },
+                        {
+                            "data": "0",
+                            "desc": "基于IO引脚/选项位配置启动"
+                        }
+                    ]
+                },
+                {
+                    "name": "ECC_EN",
+                    "type": "bool",
+                    "bits": [
+                        9
+                    ],
+                    "default": "1",
+                    "options": [
+                        {
+                            "data": "1",
+                            "desc": "使能ECC"
+                        },
+                        {
+                            "data": "0",
+                            "desc": "禁能ECC"
+                        }
+                    ]
+                },
+                {
+                    "name": "RESERVED",
+                    "type": "enum",
+                    "bits": [
+                        15,
+                        10
+                    ],
+                    "default": "0x00",
+                    "options": [
+                        {
+                            "data": "0x00",
+                            "desc": "保留"
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "reserved": true,
+            "requires_inverse": false,
+            "name": "保留",
+            "desc": "保留",
+            "size": 32,
+            "fields": [
+                {
+                    "name": "保留",
+                    "type": "enum",
+                    "bits": [
+                        31,
+                        0
+                    ],
+                    "default": "0xFFFFFFFF",
+                    "options": [
+                        {
+                            "data": "0xFFFFFFFF",
+                            "desc": "保留"
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "reserved": true,
+            "requires_inverse": false,
+            "name": "保留",
+            "desc": "保留",
+            "size": 32,
+            "fields": [
+                {
+                    "name": "保留",
+                    "type": "enum",
+                    "bits": [
+                        31,
+                        0
+                    ],
+                    "default": "0xFFFFFFFF",
+                    "options": [
+                        {
+                            "data": "0xFFFFFFFF",
+                            "desc": "保留"
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "requires_inverse": true,
+            "name": "WRPR",
+            "desc": "BANK0写保护选项字节配置",
+            "size": 16,
+            "fields": [
+                {
+                    "name": "WRP",
+                    "type": "edit",
+                    "bits": [
+                        15,
+                        0
+                    ],
+                    "default": "0xFFFF",
+                    "options": [
+                        {
+                            "data": "0xFFFF",
+                            "desc": "写保护选项字节"
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "requires_inverse": true,
+            "name": "WRPR",
+            "desc": "BANK1写保护选项字节配置",
+            "size": 16,
+            "fields": [
+                {
+                    "name": "WRP",
+                    "type": "edit",
+                    "bits": [
+                        15,
+                        0
+                    ],
+                    "default": "0xFFFF",
+                    "options": [
+                        {
+                            "data": "0xFFFF",
+                            "desc": "写保护选项字节"
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "requires_inverse": true,
+            "name": "PCROPR0SR",
+            "desc": "Bank0专有代码保护起始地址配置",
+            "size": 16,
+            "fields": [
+                {
+                    "name": "PCROPR0SR",
+                    "type": "edit",
+                    "bits": [
+                        8,
+                        0
+                    ],
+                    "default": "0x1FF",
+                    "options": [
+                        {
+                            "data": "0x1FF",
+                            "desc": "值"
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "requires_inverse": true,
+            "name": "PCROPR0ER",
+            "desc": "Bank0专有代码保护结束地址配置",
+            "size": 16,
+            "fields": [
+                {
+                    "name": "PCROPR0ER",
+                    "type": "edit",
+                    "bits": [
+                        8,
+                        0
+                    ],
+                    "default": "0x000",
+                    "options": [
+                        {
+                            "data": "0x000",
+                            "desc": "值"
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "requires_inverse": true,
+            "name": "PCROPR1SR",
+            "desc": "Bank1专有代码保护起始地址配置",
+            "size": 16,
+            "fields": [
+                {
+                    "name": "PCROPR1SR",
+                    "type": "edit",
+                    "bits": [
+                        8,
+                        0
+                    ],
+                    "default": "0x1FF",
+                    "options": [
+                        {
+                            "data": "0x1FF",
+                            "desc": "值"
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "requires_inverse": true,
+            "name": "PCROPR1ER",
+            "desc": "Bank1专有代码保护结束地址配置",
+            "size": 16,
+            "fields": [
+                {
+                    "name": "PCROPR1ER",
+                    "type": "edit",
+                    "bits": [
+                        8,
+                        0
+                    ],
+                    "default": "0x000",
+                    "options": [
+                        {
+                            "data": "0x000",
+                            "desc": "值"
+                        }
+                    ]
+                }
+            ]
+        }
+    ]
+}

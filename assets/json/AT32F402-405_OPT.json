@@ -1,0 +1,851 @@
+{
+    "address": "0x1FFFF800",
+    "mask": "FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF",
+    "option_bytes": [
+        {
+            "requires_inverse": true,
+            "name": "RDP",
+            "desc": "读保护级别",
+            "size": 8,
+            "fields": [
+                {
+                    "name": "RDP",
+                    "type": "enum",
+                    "bits": [
+                        7,
+                        0
+                    ],
+                    "default": "0xA5",
+                    "options": [
+                        {
+                            "data": "0xA5",
+                            "desc": "Level 0 (无保护)"
+                        },
+                        {
+                            "data": "0xBB",
+                            "desc": "Level 1 (读保护)"
+                        },
+                        {
+                            "data": "0xCC",
+                            "desc": "Level 2 (完全保护)"
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "requires_inverse": true,
+            "name": "USER",
+            "desc": "用户配置字节",
+            "size": 8,
+            "fields": [
+                {
+                    "name": "nWDT_ATO_EN",
+                    "type": "bool",
+                    "bits": [
+                        0
+                    ],
+                    "default": "1",
+                    "options": [
+                        {
+                            "data": "1",
+                            "desc": "开门狗启动关闭"
+                        },
+                        {
+                            "data": "0",
+                            "desc": "开门狗启动开启"
+                        }
+                    ]
+                },
+                {
+                    "name": "nDEPSLP_RST",
+                    "type": "bool",
+                    "bits": [
+                        1
+                    ],
+                    "default": "1",
+                    "options": [
+                        {
+                            "data": "1",
+                            "desc": "进入深度睡眠模式时不产生复位"
+                        },
+                        {
+                            "data": "0",
+                            "desc": "进入深度睡眠模式时产生复位"
+                        }
+                    ]
+                },
+                {
+                    "name": "nSTDBY_RST",
+                    "type": "bool",
+                    "bits": [
+                        2
+                    ],
+                    "default": "1",
+                    "options": [
+                        {
+                            "data": "1",
+                            "desc": "进入待机模式时不产生复位"
+                        },
+                        {
+                            "data": "0",
+                            "desc": "进入待机模式时产生复位"
+                        }
+                    ]
+                },
+                {
+                    "name": "nBOOT1",
+                    "type": "bool",
+                    "bits": [
+                        4
+                    ],
+                    "default": "1",
+                    "options": [
+                        {
+                            "data": "1",
+                            "desc": "由系统启动程序代码区启动"
+                        },
+                        {
+                            "data": "0",
+                            "desc": "由SRAM启动"
+                        }
+                    ]
+                },
+                {
+                    "name": "nDEPSLP_WDT",
+                    "type": "bool",
+                    "bits": [
+                        5
+                    ],
+                    "default": "1",
+                    "options": [
+                        {
+                            "data": "1",
+                            "desc": "进入深度睡眠模式时不停止计数"
+                        },
+                        {
+                            "data": "0",
+                            "desc": "进入深度睡眠模式时停止计数"
+                        }
+                    ]
+                },
+                {
+                    "name": "nSTDBY_WDT",
+                    "type": "bool",
+                    "bits": [
+                        6
+                    ],
+                    "default": "1",
+                    "options": [
+                        {
+                            "data": "1",
+                            "desc": "进入待机模式时不停止计数"
+                        },
+                        {
+                            "data": "0",
+                            "desc": "进入待机模式时停止计数"
+                        }
+                    ]
+                },
+                {
+                    "name": "nRAM_PRT_CHK",
+                    "type": "bool",
+                    "bits": [
+                        7
+                    ],
+                    "default": "1",
+                    "options": [
+                        {
+                            "data": "1",
+                            "desc": "关闭RAM的奇偶校验"
+                        },
+                        {
+                            "data": "0",
+                            "desc": "开启RAM的奇偶校验"
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "requires_inverse": true,
+            "name": "DATA0",
+            "desc": "用户数据0",
+            "size": 8,
+            "fields": [
+                {
+                    "name": "DATA0",
+                    "type": "edit",
+                    "bits": [
+                        7,
+                        0
+                    ],
+                    "default": "0xFF",
+                    "options": [
+                        {
+                            "data": "0xFF",
+                            "desc": "用户数据"
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "requires_inverse": true,
+            "name": "DATA1",
+            "desc": "用户数据1",
+            "size": 8,
+            "fields": [
+                {
+                    "name": "DATA1",
+                    "type": "edit",
+                    "bits": [
+                        7,
+                        0
+                    ],
+                    "default": "0xFF",
+                    "options": [
+                        {
+                            "data": "0xFF",
+                            "desc": "用户数据"
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "requires_inverse": true,
+            "name": "EPP0",
+            "desc": "Flash写保护选项字节0",
+            "size": 8,
+            "fields": [
+                {
+                    "name": "EPP0",
+                    "type": "edit",
+                    "bits": [
+                        7,
+                        0
+                    ],
+                    "default": "0xFF",
+                    "options": [
+                        {
+                            "data": "0xFF",
+                            "desc": "写保护选项字节"
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "requires_inverse": true,
+            "name": "EPP1",
+            "desc": "Flash写保护选项字节1",
+            "size": 8,
+            "fields": [
+                {
+                    "name": "EPP1",
+                    "type": "edit",
+                    "bits": [
+                        7,
+                        0
+                    ],
+                    "default": "0xFF",
+                    "options": [
+                        {
+                            "data": "0xFF",
+                            "desc": "写保护选项字节"
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "requires_inverse": true,
+            "name": "EPP2",
+            "desc": "Flash写保护选项字节2",
+            "size": 8,
+            "fields": [
+                {
+                    "name": "EPP2",
+                    "type": "edit",
+                    "bits": [
+                        7,
+                        0
+                    ],
+                    "default": "0xFF",
+                    "options": [
+                        {
+                            "data": "0xFF",
+                            "desc": "写保护选项字节"
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "requires_inverse": true,
+            "name": "EPP3",
+            "desc": "Flash写保护选项字节3",
+            "size": 8,
+            "fields": [
+                {
+                    "name": "EPP3",
+                    "type": "edit",
+                    "bits": [
+                        7,
+                        0
+                    ],
+                    "default": "0xFF",
+                    "options": [
+                        {
+                            "data": "0xFF",
+                            "desc": "写保护选项字节"
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "reserved": true,
+            "requires_inverse": false,
+            "name": "保留",
+            "desc": "保留",
+            "size": 32,
+            "fields": [
+                {
+                    "name": "保留",
+                    "type": "enum",
+                    "bits": [
+                        31,
+                        0
+                    ],
+                    "default": "0xFFFFFFFF",
+                    "options": [
+                        {
+                            "data": "0xFFFFFFFF",
+                            "desc": "保留"
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "reserved": true,
+            "requires_inverse": false,
+            "name": "保留",
+            "desc": "保留",
+            "size": 32,
+            "fields": [
+                {
+                    "name": "保留",
+                    "type": "enum",
+                    "bits": [
+                        31,
+                        0
+                    ],
+                    "default": "0xFFFFFFFF",
+                    "options": [
+                        {
+                            "data": "0xFFFFFFFF",
+                            "desc": "保留"
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "reserved": true,
+            "requires_inverse": false,
+            "name": "保留",
+            "desc": "保留",
+            "size": 32,
+            "fields": [
+                {
+                    "name": "保留",
+                    "type": "enum",
+                    "bits": [
+                        31,
+                        0
+                    ],
+                    "default": "0xFFFFFFFF",
+                    "options": [
+                        {
+                            "data": "0xFFFFFFFF",
+                            "desc": "保留"
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "reserved": true,
+            "requires_inverse": false,
+            "name": "保留",
+            "desc": "保留",
+            "size": 32,
+            "fields": [
+                {
+                    "name": "保留",
+                    "type": "enum",
+                    "bits": [
+                        31,
+                        0
+                    ],
+                    "default": "0xFFFFFFFF",
+                    "options": [
+                        {
+                            "data": "0xFFFFFFFF",
+                            "desc": "保留"
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "reserved": true,
+            "requires_inverse": false,
+            "name": "保留",
+            "desc": "保留",
+            "size": 32,
+            "fields": [
+                {
+                    "name": "保留",
+                    "type": "enum",
+                    "bits": [
+                        31,
+                        0
+                    ],
+                    "default": "0xFFFFFFFF",
+                    "options": [
+                        {
+                            "data": "0xFFFFFFFF",
+                            "desc": "保留"
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "reserved": true,
+            "requires_inverse": false,
+            "name": "保留",
+            "desc": "保留",
+            "size": 32,
+            "fields": [
+                {
+                    "name": "保留",
+                    "type": "enum",
+                    "bits": [
+                        31,
+                        0
+                    ],
+                    "default": "0xFFFFFFFF",
+                    "options": [
+                        {
+                            "data": "0xFFFFFFFF",
+                            "desc": "保留"
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "reserved": true,
+            "requires_inverse": false,
+            "name": "保留",
+            "desc": "保留",
+            "size": 32,
+            "fields": [
+                {
+                    "name": "保留",
+                    "type": "enum",
+                    "bits": [
+                        31,
+                        0
+                    ],
+                    "default": "0xFFFFFFFF",
+                    "options": [
+                        {
+                            "data": "0xFFFFFFFF",
+                            "desc": "保留"
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "reserved": true,
+            "requires_inverse": false,
+            "name": "保留",
+            "desc": "保留",
+            "size": 32,
+            "fields": [
+                {
+                    "name": "保留",
+                    "type": "enum",
+                    "bits": [
+                        31,
+                        0
+                    ],
+                    "default": "0xFFFFFFFF",
+                    "options": [
+                        {
+                            "data": "0xFFFFFFFF",
+                            "desc": "保留"
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "reserved": true,
+            "requires_inverse": false,
+            "name": "保留",
+            "desc": "保留",
+            "size": 32,
+            "fields": [
+                {
+                    "name": "保留",
+                    "type": "enum",
+                    "bits": [
+                        31,
+                        0
+                    ],
+                    "default": "0xFFFFFFFF",
+                    "options": [
+                        {
+                            "data": "0xFFFFFFFF",
+                            "desc": "保留"
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "requires_inverse": true,
+            "name": "nQSPIKEY0",
+            "desc": "外部存储器密文存取区加密键值字节0",
+            "size": 8,
+            "fields": [
+                {
+                    "name": "KEY0",
+                    "type": "edit",
+                    "bits": [
+                        7,
+                        0
+                    ],
+                    "default": "0xFF",
+                    "options": [
+                        {
+                            "data": "0xFF",
+                            "desc": "键值"
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "requires_inverse": true,
+            "name": "nQSPIKEY1",
+            "desc": "外部存储器密文存取区加密键值字节1",
+            "size": 8,
+            "fields": [
+                {
+                    "name": "KEY1",
+                    "type": "edit",
+                    "bits": [
+                        7,
+                        0
+                    ],
+                    "default": "0xFF",
+                    "options": [
+                        {
+                            "data": "0xFF",
+                            "desc": "键值"
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "requires_inverse": true,
+            "name": "nQSPIKEY2",
+            "desc": "外部存储器密文存取区加密键值字节2",
+            "size": 8,
+            "fields": [
+                {
+                    "name": "KEY2",
+                    "type": "edit",
+                    "bits": [
+                        7,
+                        0
+                    ],
+                    "default": "0xFF",
+                    "options": [
+                        {
+                            "data": "0xFF",
+                            "desc": "键值"
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "requires_inverse": true,
+            "name": "nQSPIKEY3",
+            "desc": "外部存储器密文存取区加密键值字节3",
+            "size": 8,
+            "fields": [
+                {
+                    "name": "KEY3",
+                    "type": "edit",
+                    "bits": [
+                        7,
+                        0
+                    ],
+                    "default": "0xFF",
+                    "options": [
+                        {
+                            "data": "0xFF",
+                            "desc": "键值"
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "reserved": true,
+            "requires_inverse": false,
+            "name": "保留",
+            "desc": "保留",
+            "size": 32,
+            "fields": [
+                {
+                    "name": "保留",
+                    "type": "enum",
+                    "bits": [
+                        31,
+                        0
+                    ],
+                    "default": "0xFFFFFFFF",
+                    "options": [
+                        {
+                            "data": "0xFFFFFFFF",
+                            "desc": "保留"
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "reserved": true,
+            "requires_inverse": false,
+            "name": "保留",
+            "desc": "保留",
+            "size": 32,
+            "fields": [
+                {
+                    "name": "保留",
+                    "type": "enum",
+                    "bits": [
+                        31,
+                        0
+                    ],
+                    "default": "0xFFFFFFFF",
+                    "options": [
+                        {
+                            "data": "0xFFFFFFFF",
+                            "desc": "保留"
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "reserved": true,
+            "requires_inverse": false,
+            "name": "保留",
+            "desc": "保留",
+            "size": 32,
+            "fields": [
+                {
+                    "name": "保留",
+                    "type": "enum",
+                    "bits": [
+                        31,
+                        0
+                    ],
+                    "default": "0xFFFFFFFF",
+                    "options": [
+                        {
+                            "data": "0xFFFFFFFF",
+                            "desc": "保留"
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "reserved": true,
+            "requires_inverse": false,
+            "name": "保留",
+            "desc": "保留",
+            "size": 32,
+            "fields": [
+                {
+                    "name": "保留",
+                    "type": "enum",
+                    "bits": [
+                        31,
+                        0
+                    ],
+                    "default": "0xFFFFFFFF",
+                    "options": [
+                        {
+                            "data": "0xFFFFFFFF",
+                            "desc": "保留"
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "requires_inverse": true,
+            "name": "DATA2",
+            "desc": "用户数据2",
+            "size": 8,
+            "fields": [
+                {
+                    "name": "DATA2",
+                    "type": "edit",
+                    "bits": [
+                        7,
+                        0
+                    ],
+                    "default": "0xFF",
+                    "options": [
+                        {
+                            "data": "0xFF",
+                            "desc": "用户数据"
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "requires_inverse": true,
+            "name": "DATA3",
+            "desc": "用户数据3",
+            "size": 8,
+            "fields": [
+                {
+                    "name": "DATA3",
+                    "type": "edit",
+                    "bits": [
+                        7,
+                        0
+                    ],
+                    "default": "0xFF",
+                    "options": [
+                        {
+                            "data": "0xFF",
+                            "desc": "用户数据"
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "requires_inverse": true,
+            "name": "DATA4",
+            "desc": "用户数据4",
+            "size": 8,
+            "fields": [
+                {
+                    "name": "DATA4",
+                    "type": "edit",
+                    "bits": [
+                        7,
+                        0
+                    ],
+                    "default": "0xFF",
+                    "options": [
+                        {
+                            "data": "0xFF",
+                            "desc": "用户数据"
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "requires_inverse": true,
+            "name": "DATA5",
+            "desc": "用户数据5",
+            "size": 8,
+            "fields": [
+                {
+                    "name": "DATA5",
+                    "type": "edit",
+                    "bits": [
+                        7,
+                        0
+                    ],
+                    "default": "0xFF",
+                    "options": [
+                        {
+                            "data": "0xFF",
+                            "desc": "用户数据"
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "requires_inverse": true,
+            "name": "DATA6",
+            "desc": "用户数据6",
+            "size": 8,
+            "fields": [
+                {
+                    "name": "DATA6",
+                    "type": "edit",
+                    "bits": [
+                        7,
+                        0
+                    ],
+                    "default": "0xFF",
+                    "options": [
+                        {
+                            "data": "0xFF",
+                            "desc": "用户数据"
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "requires_inverse": true,
+            "name": "DATA7",
+            "desc": "用户数据7",
+            "size": 8,
+            "fields": [
+                {
+                    "name": "DATA7",
+                    "type": "edit",
+                    "bits": [
+                        7,
+                        0
+                    ],
+                    "default": "0xFF",
+                    "options": [
+                        {
+                            "data": "0xFF",
+                            "desc": "用户数据"
+                        }
+                    ]
+                }
+            ]
+        }
+    ]
+}

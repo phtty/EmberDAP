@@ -1,0 +1,308 @@
+{
+    "address": "0x000111C0",
+    "mask": "FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF",
+    "option_bytes": [
+        {
+            "requires_inverse": false,
+            "name": "NVR8(0x000111C0)",
+            "desc": "系统配置0",
+            "size": 32,
+            "fields": [
+                {
+                    "name": "NVR0_WRITE_EN",
+                    "type": "bool",
+                    "bits": [
+                        0
+                    ],
+                    "default": "1",
+                    "options": [
+                        {
+                            "data": "1",
+                            "desc": "打开NVR0擦写权限"
+                        },
+                        {
+                            "data": "0",
+                            "desc": "关闭NVR0擦写权限"
+                        }
+                    ]
+                },
+                {
+                    "name": "NVR1_WRITE_EN",
+                    "type": "bool",
+                    "bits": [
+                        1
+                    ],
+                    "default": "1",
+                    "options": [
+                        {
+                            "data": "1",
+                            "desc": "打开NVR1擦写权限"
+                        },
+                        {
+                            "data": "0",
+                            "desc": "关闭NVR1擦写权限"
+                        }
+                    ]
+                },
+                {
+                    "name": "NVR2_WRITE_EN",
+                    "type": "bool",
+                    "bits": [
+                        2
+                    ],
+                    "default": "1",
+                    "options": [
+                        {
+                            "data": "1",
+                            "desc": "打开NVR2擦写权限"
+                        },
+                        {
+                            "data": "0",
+                            "desc": "关闭NVR2擦写权限"
+                        }
+                    ]
+                },
+                {
+                    "name": "NVR3_WRITE_EN",
+                    "type": "bool",
+                    "bits": [
+                        3
+                    ],
+                    "default": "1",
+                    "options": [
+                        {
+                            "data": "1",
+                            "desc": "打开NVR3擦写权限"
+                        },
+                        {
+                            "data": "0",
+                            "desc": "关闭NVR3擦写权限"
+                        }
+                    ]
+                },
+                {
+                    "name": "NVR4_WRITE_EN",
+                    "type": "bool",
+                    "bits": [
+                        4
+                    ],
+                    "default": "1",
+                    "options": [
+                        {
+                            "data": "1",
+                            "desc": "打开NVR4擦写权限"
+                        },
+                        {
+                            "data": "0",
+                            "desc": "关闭NVR4擦写权限"
+                        }
+                    ]
+                },
+                {
+                    "name": "NVR5_WRITE_EN",
+                    "type": "bool",
+                    "bits": [
+                        5
+                    ],
+                    "default": "1",
+                    "options": [
+                        {
+                            "data": "1",
+                            "desc": "打开NVR5擦写权限"
+                        },
+                        {
+                            "data": "0",
+                            "desc": "关闭NVR5擦写权限"
+                        }
+                    ]
+                },
+                {
+                    "name": "NVR6_WRITE_EN",
+                    "type": "bool",
+                    "bits": [
+                        6
+                    ],
+                    "default": "1",
+                    "options": [
+                        {
+                            "data": "1",
+                            "desc": "打开NVR6擦写权限"
+                        },
+                        {
+                            "data": "0",
+                            "desc": "关闭NVR6擦写权限"
+                        }
+                    ]
+                },
+                {
+                    "name": "NVR7_WRITE_EN",
+                    "type": "bool",
+                    "bits": [
+                        7
+                    ],
+                    "default": "1",
+                    "options": [
+                        {
+                            "data": "1",
+                            "desc": "打开NVR7擦写权限"
+                        },
+                        {
+                            "data": "0",
+                            "desc": "关闭NVR7擦写权限"
+                        }
+                    ]
+                },
+                {
+                    "name": "CODE_PROTOECT_DIS",
+                    "type": "bool",
+                    "bits": [
+                        1
+                    ],
+                    "default": "1",
+                    "options": [
+                        {
+                            "data": "1",
+                            "desc": "禁能读保护"
+                        },
+                        {
+                            "data": "0",
+                            "desc": "使能读保护"
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "requires_inverse": false,
+            "name": "NVR8(0x000111C4)",
+            "desc": "系统配置1(MAIN擦写权限,每1bit代表1K字节)",
+            "size": 32,
+            "fields": [
+                {
+                    "name": "MAIN_WRITE_EN",
+                    "type": "edit",
+                    "bits": [
+                        31,
+                        0
+                    ],
+                    "default": "0xFFFFFFFF",
+                    "options": [
+                        {
+                            "data": "0xFFFFFFFF",
+                            "desc": "MAIN擦写权限,每1bit代表1K字节"
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "requires_inverse": false,
+            "name": "NVR8(0x000111C8)",
+            "desc": "系统配置2(MAIN后32K擦写权限,每1bit代表1K字节)",
+            "size": 32,
+            "fields": [
+                {
+                    "name": "MAIN_WRITE_EN",
+                    "type": "edit",
+                    "bits": [
+                        31,
+                        0
+                    ],
+                    "default": "0xFFFFFFFF",
+                    "options": [
+                        {
+                            "data": "0xFFFFFFFF",
+                            "desc": "MAIN后32K擦写权限,每1bit代表1K字节"
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "requires_inverse": false,
+            "name": "NVR8(0x000111D4)",
+            "desc": "系统配置5",
+            "size": 32,
+            "fields": [
+                {
+                    "name": "CODE_CHECK_EN",
+                    "type": "bool",
+                    "bits": [
+                        31
+                    ],
+                    "default": "1",
+                    "options": [
+                        {
+                            "data": "1",
+                            "desc": "使能CODE_CRC校验"
+                        },
+                        {
+                            "data": "0",
+                            "desc": "禁能CODE_CRC校验"
+                        }
+                    ]
+                },
+                {
+                    "name": "CODE_LEN",
+                    "type": "edit",
+                    "bits": [
+                        15,
+                        0
+                    ],
+                    "default": "0xFFFF",
+                    "options": [
+                        {
+                            "data": "0xFFFF",
+                            "desc": "需要进行CRC校验的CODE长度，以word为单位，超过该长度的区域为DATA区"
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "requires_inverse": false,
+            "name": "NVR8(0x000111E0)",
+            "desc": "功能配置0",
+            "size": 32,
+            "fields": [
+                {
+                    "name": "SWD_EN",
+                    "type": "bool",
+                    "bits": [
+                        14
+                    ],
+                    "default": "1",
+                    "options": [
+                        {
+                            "data": "1",
+                            "desc": "使能SWD接口(该位和SYS_CON1[8]同时为0时关闭)"
+                        },
+                        {
+                            "data": "0",
+                            "desc": "禁能SWD接口(该位和SYS_CON1[8]同时为0时关闭)"
+                        }
+                    ]
+                },
+                {
+                    "name": "CODE_LEN",
+                    "type": "enum",
+                    "bits": [
+                        10,
+                        9
+                    ],
+                    "default": "0x3",
+                    "options": [
+                        {
+                            "data": "0x3",
+                            "desc": "SWD接口的TCK复位状态时上拉"
+                        },
+                        {
+                            "data": "0x2",
+                            "desc": "SWD接口的TCK复位状态时下拉"
+                        }
+                    ]
+                }
+            ]
+        }
+    ]
+}

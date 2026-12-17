@@ -1,0 +1,414 @@
+{
+    "address": "0x00000400",
+    "mask": "FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF",
+    "option_bytes": [
+        {
+            "requires_inverse": false,
+            "name": "Backdoor KEY1",
+            "desc": "后门解密密钥1",
+            "size": 32,
+            "fields": [
+                {
+                    "name": "KEY",
+                    "type": "edit",
+                    "bits": [
+                        31,
+                        0
+                    ],
+                    "default": "0xFFFFFFFF",
+                    "options": [
+                        {
+                            "data": "0xFFFFFFFF",
+                            "desc": "KEY"
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "requires_inverse": false,
+            "name": "Backdoor KEY2",
+            "desc": "后门解密密钥2",
+            "size": 32,
+            "fields": [
+                {
+                    "name": "KEY",
+                    "type": "edit",
+                    "bits": [
+                        31,
+                        0
+                    ],
+                    "default": "0xFFFFFFFF",
+                    "options": [
+                        {
+                            "data": "0xFFFFFFFF",
+                            "desc": "KEY"
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "requires_inverse": false,
+            "name": "FPROT(0-3)",
+            "desc": "PFlash保护配置字节",
+            "size": 32,
+            "fields": [
+                {
+                    "name": "FPROT0",
+                    "type": "edit",
+                    "bits": [
+                        7,
+                        0
+                    ],
+                    "default": "0xFF",
+                    "options": [
+                        {
+                            "data": "0xFF",
+                            "desc": "配置字节"
+                        }
+                    ]
+                },
+                {
+                    "name": "FPROT1",
+                    "type": "edit",
+                    "bits": [
+                        15,
+                        8
+                    ],
+                    "default": "0xFF",
+                    "options": [
+                        {
+                            "data": "0xFF",
+                            "desc": "配置字节"
+                        }
+                    ]
+                },
+                {
+                    "name": "FPROT2",
+                    "type": "edit",
+                    "bits": [
+                        23,
+                        16
+                    ],
+                    "default": "0xFF",
+                    "options": [
+                        {
+                            "data": "0xFF",
+                            "desc": "配置字节"
+                        }
+                    ]
+                },
+                {
+                    "name": "FPROT3",
+                    "type": "edit",
+                    "bits": [
+                        31,
+                        24
+                    ],
+                    "default": "0xFF",
+                    "options": [
+                        {
+                            "data": "0xFF",
+                            "desc": "配置字节"
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "requires_inverse": false,
+            "name": "FSEC",
+            "desc": "Flash加密配置字节",
+            "size": 8,
+            "fields": [
+                {
+                    "name": "SEC",
+                    "type": "enum",
+                    "bits": [
+                        1,
+                        0
+                    ],
+                    "default": "0x2",
+                    "options": [
+                        {
+                            "data": "0x0",
+                            "desc": "使能加密"
+                        },
+                        {
+                            "data": "0x1",
+                            "desc": "使能加密"
+                        },
+                        {
+                            "data": "0x2",
+                            "desc": "禁能加密"
+                        },
+                        {
+                            "data": "0x3",
+                            "desc": "使能加密"
+                        }
+                    ]
+                },
+                {
+                    "name": "FSLACC",
+                    "type": "enum",
+                    "bits": [
+                        3,
+                        2
+                    ],
+                    "default": "0x3",
+                    "options": [
+                        {
+                            "data": "0x0",
+                            "desc": "开启工厂失效分析访问"
+                        },
+                        {
+                            "data": "0x1",
+                            "desc": "开启工厂失效分析访问"
+                        },
+                        {
+                            "data": "0x2",
+                            "desc": "关闭工厂失效分析访问"
+                        },
+                        {
+                            "data": "0x3",
+                            "desc": "开启工厂失效分析访问"
+                        }
+                    ]
+                },
+                {
+                    "name": "MEEN",
+                    "type": "enum",
+                    "bits": [
+                        5,
+                        4
+                    ],
+                    "default": "0x3",
+                    "options": [
+                        {
+                            "data": "0x0",
+                            "desc": "允许大规模擦除"
+                        },
+                        {
+                            "data": "0x1",
+                            "desc": "允许大规模擦除"
+                        },
+                        {
+                            "data": "0x2",
+                            "desc": "禁用大规模擦除（注意：无法通过SWD调试接口发起大规模擦除命令解密MCU）"
+                        },
+                        {
+                            "data": "0x3",
+                            "desc": "允许大规模擦除"
+                        }
+                    ]
+                },
+                {
+                    "name": "KEYEN",
+                    "type": "enum",
+                    "bits": [
+                        7,
+                        6
+                    ],
+                    "default": "0x3",
+                    "options": [
+                        {
+                            "data": "0x0",
+                            "desc": "禁用后门访问密钥"
+                        },
+                        {
+                            "data": "0x1",
+                            "desc": "禁用后门访问密钥"
+                        },
+                        {
+                            "data": "0x2",
+                            "desc": "允许后门访问密钥"
+                        },
+                        {
+                            "data": "0x3",
+                            "desc": "禁用后门访问密钥"
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "requires_inverse": false,
+            "name": "FOPT",
+            "desc": "Flash非易失选项配置字节",
+            "size": 8,
+            "fields": [
+                {
+                    "name": "LPBOOT",
+                    "type": "bool",
+                    "bits": [
+                        0
+                    ],
+                    "default": "1",
+                    "options": [
+                        {
+                            "data": "1",
+                            "desc": "FIRC分频器值为0，内核和平台时钟为FIRC一分频，即48MHz"
+                        },
+                        {
+                            "data": "0",
+                            "desc": "FIRC分频器值为1，内核和平台时钟为FIRC二分频，即24MHz"
+                        }
+                    ]
+                },
+                {
+                    "name": "RESERVED",
+                    "type": "bool",
+                    "bits": [
+                        1
+                    ],
+                    "default": "1",
+                    "options": [
+                        {
+                            "data": "1",
+                            "desc": "保留位"
+                        }
+                    ]
+                },
+                {
+                    "name": "NMI_PIN_CFG",
+                    "type": "bool",
+                    "bits": [
+                        2
+                    ],
+                    "default": "1",
+                    "options": [
+                        {
+                            "data": "1",
+                            "desc": "NMI不可屏蔽中断引脚功能配置：NMI引脚功能复位后默认使能"
+                        },
+                        {
+                            "data": "0",
+                            "desc": "NMI不可屏蔽中断引脚功能配置：NMI引脚功能复位后默认关闭"
+                        }
+                    ]
+                },
+                {
+                    "name": "RESET_PIN_CFG",
+                    "type": "bool",
+                    "bits": [
+                        3
+                    ],
+                    "default": "1",
+                    "options": [
+                        {
+                            "data": "1",
+                            "desc": "RESET复位引脚功能配置：RESET引脚配置为复位功能，且内部上拉使能，被动滤波器打开"
+                        },
+                        {
+                            "data": "0",
+                            "desc": "RESET复位引脚功能配置：RESET引脚复位功能关闭，POR复位后只有很短的时间可以恢复"
+                        }
+                    ]
+                },
+                {
+                    "name": "RESERVED",
+                    "type": "bool",
+                    "bits": [
+                        4
+                    ],
+                    "default": "1",
+                    "options": [
+                        {
+                            "data": "1",
+                            "desc": "保留位"
+                        }
+                    ]
+                },
+                {
+                    "name": "RESERVED",
+                    "type": "bool",
+                    "bits": [
+                        5
+                    ],
+                    "default": "1",
+                    "options": [
+                        {
+                            "data": "1",
+                            "desc": "保留位"
+                        }
+                    ]
+                },
+                {
+                    "name": "RESERVED",
+                    "type": "bool",
+                    "bits": [
+                        6
+                    ],
+                    "default": "1",
+                    "options": [
+                        {
+                            "data": "1",
+                            "desc": "保留位"
+                        }
+                    ]
+                },
+                {
+                    "name": "RESERVED",
+                    "type": "bool",
+                    "bits": [
+                        7
+                    ],
+                    "default": "0",
+                    "options": [
+                        {
+                            "data": "0",
+                            "desc": "保留位"
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "requires_inverse": false,
+            "name": "FEPROT",
+            "desc": "EEPROM保护配置字节",
+            "size": 8,
+            "fields": [
+                {
+                    "name": "EPROT",
+                    "type": "edit",
+                    "bits": [
+                        7,
+                        0
+                    ],
+                    "default": "0xFF",
+                    "options": [
+                        {
+                            "data": "0xFF",
+                            "desc": "配置字节"
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "requires_inverse": false,
+            "name": "FDPROT",
+            "desc": "DFlash保护配置字节",
+            "size": 8,
+            "fields": [
+                {
+                    "name": "DPROT",
+                    "type": "edit",
+                    "bits": [
+                        7,
+                        0
+                    ],
+                    "default": "0xFF",
+                    "options": [
+                        {
+                            "data": "0xFF",
+                            "desc": "配置字节"
+                        }
+                    ]
+                }
+            ]
+        }
+    ]
+}

@@ -1,0 +1,245 @@
+{
+    "address": "0x1FFFF800",
+    "mask": "FF FF FF FF FF FF FF FF FF FF FF FF",
+    "option_bytes": [
+        {
+            "requires_inverse": true,
+            "name": "RDP",
+            "desc": "读保护级别",
+            "size": 8,
+            "fields": [
+                {
+                    "name": "RDP",
+                    "type": "enum",
+                    "bits": [
+                        7,
+                        0
+                    ],
+                    "default": "0xA5",
+                    "options": [
+                        {
+                            "data": "0xA5",
+                            "desc": "Level 0 (无保护)"
+                        },
+                        {
+                            "data": "0xBB",
+                            "desc": "Level 1 (读保护)"
+                        },
+                        {
+                            "data": "0xCC",
+                            "desc": "Level 2 (完全保护)"
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "requires_inverse": true,
+            "name": "USER",
+            "desc": "用户配置字节",
+            "size": 8,
+            "fields": [
+                {
+                    "name": "WDG_SW",
+                    "type": "bool",
+                    "bits": [
+                        0
+                    ],
+                    "default": "1",
+                    "options": [
+                        {
+                            "data": "1",
+                            "desc": "IWDG软件开门狗"
+                        },
+                        {
+                            "data": "0",
+                            "desc": "IWDG硬件开门狗"
+                        }
+                    ]
+                },
+                {
+                    "name": "nRST_STOP",
+                    "type": "bool",
+                    "bits": [
+                        1
+                    ],
+                    "default": "1",
+                    "options": [
+                        {
+                            "data": "1",
+                            "desc": "进入停机模式不产生复位"
+                        },
+                        {
+                            "data": "0",
+                            "desc": "当进入停机模式产生复位"
+                        }
+                    ]
+                },
+                {
+                    "name": "nRST_STDBY",
+                    "type": "bool",
+                    "bits": [
+                        2
+                    ],
+                    "default": "1",
+                    "options": [
+                        {
+                            "data": "1",
+                            "desc": "进入待机模式不产生复位"
+                        },
+                        {
+                            "data": "0",
+                            "desc": "当进入待机模式产生复位"
+                        }
+                    ]
+                },
+                {
+                    "name": "nBOOT1",
+                    "type": "bool",
+                    "bits": [
+                        4
+                    ],
+                    "default": "1",
+                    "options": [
+                        {
+                            "data": "1",
+                            "desc": "高"
+                        },
+                        {
+                            "data": "0",
+                            "desc": "低"
+                        }
+                    ]
+                },
+                {
+                    "name": "VDDA_MONITOR",
+                    "type": "bool",
+                    "bits": [
+                        5
+                    ],
+                    "default": "1",
+                    "options": [
+                        {
+                            "data": "1",
+                            "desc": "VDDA电源电压监控使能"
+                        },
+                        {
+                            "data": "0",
+                            "desc": "VDDA电源电压监控禁能"
+                        }
+                    ]
+                },
+                {
+                    "name": "RAM_PARITY_CHECK",
+                    "type": "bool",
+                    "bits": [
+                        6
+                    ],
+                    "default": "1",
+                    "options": [
+                        {
+                            "data": "1",
+                            "desc": "禁能RAM奇偶校验"
+                        },
+                        {
+                            "data": "0",
+                            "desc": "使能RAM奇偶校验"
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "requires_inverse": true,
+            "name": "DATA0",
+            "desc": "用户数据0",
+            "size": 8,
+            "fields": [
+                {
+                    "name": "DATA0",
+                    "type": "edit",
+                    "bits": [
+                        7,
+                        0
+                    ],
+                    "default": "0xFF",
+                    "options": [
+                        {
+                            "data": "0xFF",
+                            "desc": "用户数据"
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "requires_inverse": true,
+            "name": "DATA1",
+            "desc": "用户数据1",
+            "size": 8,
+            "fields": [
+                {
+                    "name": "DATA0",
+                    "type": "edit",
+                    "bits": [
+                        7,
+                        0
+                    ],
+                    "default": "0xFF",
+                    "options": [
+                        {
+                            "data": "0xFF",
+                            "desc": "用户数据"
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "requires_inverse": true,
+            "name": "WPR0",
+            "desc": "Flash写保护选项字节0",
+            "size": 8,
+            "fields": [
+                {
+                    "name": "WPR0",
+                    "type": "edit",
+                    "bits": [
+                        7,
+                        0
+                    ],
+                    "default": "0xFF",
+                    "options": [
+                        {
+                            "data": "0xFF",
+                            "desc": "写保护选项字节"
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "requires_inverse": true,
+            "name": "WPR1",
+            "desc": "Flash写保护选项字节1",
+            "size": 8,
+            "fields": [
+                {
+                    "name": "WPR1",
+                    "type": "edit",
+                    "bits": [
+                        7,
+                        0
+                    ],
+                    "default": "0xFF",
+                    "options": [
+                        {
+                            "data": "0xFF",
+                            "desc": "写保护选项字节"
+                        }
+                    ]
+                }
+            ]
+        }
+    ]
+}

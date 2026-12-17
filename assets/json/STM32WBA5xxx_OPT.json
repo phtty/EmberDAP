@@ -1,0 +1,566 @@
+{
+    "address": "0x40022000",
+    "mask": "FF FF FF FF FF FF FF FF FF FF FF FF 81 7F 00 7F 7F 00 7F 00 00 00 7F 80 FF FF FF FF FF FF FF FF",
+    "option_bytes": [
+        {
+            "requires_inverse": false,
+            "name": "FLASH_OPTR",
+            "desc": "读保护和用户字节配置寄存器",
+            "size": 32,
+            "fields": [
+                {
+                    "name": "RDP",
+                    "type": "enum",
+                    "bits": [
+                        7,
+                        0
+                    ],
+                    "default": "0xAA",
+                    "options": [
+                        {
+                            "data": "0xAA",
+                            "desc": "Level 0 (无保护)"
+                        },
+                        {
+                            "data": "0x55",
+                            "desc": "Level 0.5 (无保护，仅允许非安全调试访问)(仅当TrustZone激活时可用(TZEN=1))"
+                        },
+                        {
+                            "data": "0xBB",
+                            "desc": "Level 1 (读保护)"
+                        },
+                        {
+                            "data": "0xCC",
+                            "desc": "Level 2 (完全保护)"
+                        }
+                    ]
+                },
+                {
+                    "name": "BOR_LEV",
+                    "type": "enum",
+                    "bits": [
+                        10,
+                        8
+                    ],
+                    "default": "0x0",
+                    "options": [
+                        {
+                            "data": "0x0",
+                            "desc": "BOR等级1（复位电压约1.7V）"
+                        },
+                        {
+                            "data": "0x1",
+                            "desc": "BOR等级2（复位电压约2.0V）"
+                        },
+                        {
+                            "data": "0x2",
+                            "desc": "BOR等级3（复位电压约2.2V）"
+                        },
+                        {
+                            "data": "0x3",
+                            "desc": "BOR等级4（复位电压约2.5V）"
+                        },
+                        {
+                            "data": "0x4",
+                            "desc": "BOR等级5（复位电压约2.8V）"
+                        }
+                    ]
+                },
+                {
+                    "name": "nRST_STOP",
+                    "type": "bool",
+                    "bits": [
+                        12
+                    ],
+                    "default": "1",
+                    "options": [
+                        {
+                            "data": "1",
+                            "desc": "进入停机模式不产生复位"
+                        },
+                        {
+                            "data": "0",
+                            "desc": "当进入停机模式产生复位"
+                        }
+                    ]
+                },
+                {
+                    "name": "nRST_STDBY",
+                    "type": "bool",
+                    "bits": [
+                        13
+                    ],
+                    "default": "1",
+                    "options": [
+                        {
+                            "data": "1",
+                            "desc": "进入待机模式不产生复位"
+                        },
+                        {
+                            "data": "0",
+                            "desc": "当进入待机模式产生复位"
+                        }
+                    ]
+                },
+                {
+                    "name": "SRAM1_RST",
+                    "type": "bool",
+                    "bits": [
+                        15
+                    ],
+                    "default": "1",
+                    "options": [
+                        {
+                            "data": "1",
+                            "desc": "发生系统复位时不擦除SRAM1"
+                        },
+                        {
+                            "data": "0",
+                            "desc": "发生系统复位时擦除SRAM1"
+                        }
+                    ]
+                },
+                {
+                    "name": "IWDG_SW",
+                    "type": "bool",
+                    "bits": [
+                        16
+                    ],
+                    "default": "1",
+                    "options": [
+                        {
+                            "data": "1",
+                            "desc": "IWDG硬件独立开门狗"
+                        },
+                        {
+                            "data": "0",
+                            "desc": "IWD软件独立开门狗"
+                        }
+                    ]
+                },
+                {
+                    "name": "IWDG_STOP",
+                    "type": "bool",
+                    "bits": [
+                        17
+                    ],
+                    "default": "1",
+                    "options": [
+                        {
+                            "data": "1",
+                            "desc": "在停止模式下启用IWDG"
+                        },
+                        {
+                            "data": "0",
+                            "desc": "在停止模式下禁用IWDG"
+                        }
+                    ]
+                },
+                {
+                    "name": "IWDG_STDBY",
+                    "type": "bool",
+                    "bits": [
+                        18
+                    ],
+                    "default": "1",
+                    "options": [
+                        {
+                            "data": "1",
+                            "desc": "在待机模式下启用IWDG"
+                        },
+                        {
+                            "data": "0",
+                            "desc": "在待机模式下禁用IWDG"
+                        }
+                    ]
+                },
+                {
+                    "name": "WWDG_SW",
+                    "type": "bool",
+                    "bits": [
+                        19
+                    ],
+                    "default": "1",
+                    "options": [
+                        {
+                            "data": "1",
+                            "desc": "WWDG软件窗口开门狗"
+                        },
+                        {
+                            "data": "0",
+                            "desc": "WWDG硬件窗口开门狗"
+                        }
+                    ]
+                },
+                {
+                    "name": "SRAM2_PE",
+                    "type": "bool",
+                    "bits": [
+                        24
+                    ],
+                    "default": "1",
+                    "options": [
+                        {
+                            "data": "1",
+                            "desc": "禁能SRAM2奇偶校验"
+                        },
+                        {
+                            "data": "0",
+                            "desc": "使能SRAM2奇偶校验"
+                        }
+                    ]
+                },
+                {
+                    "name": "SRAM2_RST",
+                    "type": "bool",
+                    "bits": [
+                        25
+                    ],
+                    "default": "1",
+                    "options": [
+                        {
+                            "data": "1",
+                            "desc": "发生系统复位时不擦除SRAM2"
+                        },
+                        {
+                            "data": "0",
+                            "desc": "发生系统复位时擦除SRAM2"
+                        }
+                    ]
+                },
+                {
+                    "name": "nSWBOOT0",
+                    "type": "bool",
+                    "bits": [
+                        26
+                    ],
+                    "default": "1",
+                    "options": [
+                        {
+                            "data": "1",
+                            "desc": "BOOT0取自PH3/BOOT0引脚"
+                        },
+                        {
+                            "data": "0",
+                            "desc": "BOOT0取自nBOOT0位"
+                        }
+                    ]
+                },
+                {
+                    "name": "nBOOT0",
+                    "type": "bool",
+                    "bits": [
+                        27
+                    ],
+                    "default": "1",
+                    "options": [
+                        {
+                            "data": "1",
+                            "desc": "高"
+                        },
+                        {
+                            "data": "0",
+                            "desc": "低"
+                        }
+                    ]
+                },
+                {
+                    "name": "TZEN",
+                    "type": "bool",
+                    "bits": [
+                        31
+                    ],
+                    "default": "0",
+                    "options": [
+                        {
+                            "data": "0",
+                            "desc": "禁用全局TrustZone安全"
+                        },
+                        {
+                            "data": "1",
+                            "desc": "启用全局TrustZone安全"
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "requires_inverse": false,
+            "name": "FLASH_NSBOOTADD0R",
+            "desc": "闪存非安全BOOT地址寄存器0",
+            "size": 32,
+            "fields": [
+                {
+                    "name": "FLASH_NSBOOTADD0R",
+                    "type": "edit",
+                    "bits": [
+                        31,
+                        7
+                    ],
+                    "default": "0x0100000",
+                    "options": [
+                        {
+                            "data": "0x0100000",
+                            "desc": "地址"
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "requires_inverse": false,
+            "name": "FLASH_NSBOOTADD1R",
+            "desc": "闪存非安全BOOT地址寄存器1",
+            "size": 32,
+            "fields": [
+                {
+                    "name": "FLASH_NSBOOTADD1R",
+                    "type": "edit",
+                    "bits": [
+                        31,
+                        7
+                    ],
+                    "default": "0x017F100",
+                    "options": [
+                        {
+                            "data": "0x017F100",
+                            "desc": "地址"
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "requires_inverse": false,
+            "name": "FLASH_SECBOOTADD0R",
+            "desc": "闪存安全BOOT地址寄存器0",
+            "size": 32,
+            "fields": [
+                {
+                    "name": "BOOT_LOCK",
+                    "type": "bool",
+                    "bits": [
+                        0
+                    ],
+                    "default": "0",
+                    "options": [
+                        {
+                            "data": "0",
+                            "desc": "解锁（此锁仅在TZEN=1时才有效，该位只能通过读保护从等级1降级为0时清除）"
+                        },
+                        {
+                            "data": "1",
+                            "desc": "锁定（此锁仅在TZEN=1时才有效，总是强制使用SECBOOTADDR0[24:0]作为引导地址）"
+                        }
+                    ]
+                },
+                {
+                    "name": "SECBOOTADD0R",
+                    "type": "edit",
+                    "bits": [
+                        31,
+                        7
+                    ],
+                    "default": "0x0000000",
+                    "options": [
+                        {
+                            "data": "0x0000000",
+                            "desc": "地址"
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "requires_inverse": false,
+            "name": "FLASH_SECWMR1",
+            "desc": "闪存安全水位寄存器1",
+            "size": 32,
+            "fields": [
+                {
+                    "name": "SECWM_PSTAT",
+                    "type": "edit",
+                    "bits": [
+                        6,
+                        0
+                    ],
+                    "default": "0x00",
+                    "options": [
+                        {
+                            "data": "0x00",
+                            "desc": "地址"
+                        }
+                    ]
+                },
+                {
+                    "name": "SECWM_PEND",
+                    "type": "edit",
+                    "bits": [
+                        22,
+                        16
+                    ],
+                    "default": "0x00",
+                    "options": [
+                        {
+                            "data": "0x00",
+                            "desc": "地址"
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "requires_inverse": false,
+            "name": "FLASH_SECWMR2",
+            "desc": "闪存安全水位寄存器2",
+            "size": 32,
+            "fields": [
+                {
+                    "name": "HDP_PEND",
+                    "type": "edit",
+                    "bits": [
+                        22,
+                        16
+                    ],
+                    "default": "0x00",
+                    "options": [
+                        {
+                            "data": "0x00",
+                            "desc": "地址"
+                        }
+                    ]
+                },
+                {
+                    "name": "HDPEN",
+                    "type": "bool",
+                    "bits": [
+                        31
+                    ],
+                    "default": "0",
+                    "options": [
+                        {
+                            "data": "0",
+                            "desc": "禁能安全HDP区域"
+                        },
+                        {
+                            "data": "1",
+                            "desc": "使能安全HDP区域"
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "requires_inverse": false,
+            "name": "FLASH_WRPAR",
+            "desc": "闪存WPR区域A地址寄存器",
+            "size": 32,
+            "fields": [
+                {
+                    "name": "UNLOCK",
+                    "type": "bool",
+                    "bits": [
+                        31
+                    ],
+                    "default": "1",
+                    "options": [
+                        {
+                            "data": "1",
+                            "desc": "解锁WPRA起始和结束页"
+                        },
+                        {
+                            "data": "0",
+                            "desc": "锁定WPRA起始和结束页"
+                        }
+                    ]
+                },
+                {
+                    "name": "WRPA_PEND",
+                    "type": "edit",
+                    "bits": [
+                        22,
+                        16
+                    ],
+                    "default": "0x00",
+                    "options": [
+                        {
+                            "data": "0x00",
+                            "desc": "值"
+                        }
+                    ]
+                },
+                {
+                    "name": "WRPA_PSTAT",
+                    "type": "edit",
+                    "bits": [
+                        6,
+                        0
+                    ],
+                    "default": "0x7F",
+                    "options": [
+                        {
+                            "data": "0x7F",
+                            "desc": "值"
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "requires_inverse": false,
+            "name": "FLASH_WRPBR",
+            "desc": "闪存WPR区域B地址寄存器",
+            "size": 32,
+            "fields": [
+                {
+                    "name": "UNLOCK",
+                    "type": "bool",
+                    "bits": [
+                        31
+                    ],
+                    "default": "1",
+                    "options": [
+                        {
+                            "data": "1",
+                            "desc": "解锁WPRB起始和结束页"
+                        },
+                        {
+                            "data": "0",
+                            "desc": "锁定WPRB起始和结束页"
+                        }
+                    ]
+                },
+                {
+                    "name": "WRPB_PEND",
+                    "type": "edit",
+                    "bits": [
+                        22,
+                        16
+                    ],
+                    "default": "0x00",
+                    "options": [
+                        {
+                            "data": "0x00",
+                            "desc": "值"
+                        }
+                    ]
+                },
+                {
+                    "name": "WRPB_PSTAT",
+                    "type": "edit",
+                    "bits": [
+                        6,
+                        0
+                    ],
+                    "default": "0x7F",
+                    "options": [
+                        {
+                            "data": "0x7F",
+                            "desc": "值"
+                        }
+                    ]
+                }
+            ]
+        }
+    ]
+}

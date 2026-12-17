@@ -1,0 +1,160 @@
+{
+    "address": "0x1FFF0000",
+    "mask": "FF 0F FF FF 20 60 FF FF",
+    "option_bytes": [
+        {
+            "requires_inverse": true,
+            "name": "OPTR1",
+            "desc": "选项字节1",
+            "size": 16,
+            "fields": [
+                {
+                    "name": "RDP",
+                    "type": "enum",
+                    "bits": [
+                        7,
+                        0
+                    ],
+                    "default": "0xAA",
+                    "options": [
+                        {
+                            "data": "0xAA",
+                            "desc": "Level 0 (无保护)"
+                        },
+                        {
+                            "data": "0xBB",
+                            "desc": "Level 1 (读保护)"
+                        },
+                        {
+                            "data": "0x55",
+                            "desc": "Level 2 (完全保护)"
+                        }
+                    ]
+                },
+                {
+                    "name": "PVD_EN",
+                    "type": "bool",
+                    "bits": [
+                        8
+                    ],
+                    "default": "0",
+                    "options": [
+                        {
+                            "data": "1",
+                            "desc": "使能BOR"
+                        },
+                        {
+                            "data": "0",
+                            "desc": "禁能BOR"
+                        }
+                    ]
+                },
+                {
+                    "name": "PVD_LEVEL",
+                    "type": "enum",
+                    "bits": [
+                        11,
+                        9
+                    ],
+                    "default": "0",
+                    "options": [
+                        {
+                            "data": "0",
+                            "desc": "level0上升/下降（2.1/2.0V）"
+                        },
+                        {
+                            "data": "1",
+                            "desc": "level1上升/下降（2.5/2.4V）"
+                        },
+                        {
+                            "data": "2",
+                            "desc": "level2上升/下降（2.6/2.5V）"
+                        },
+                        {
+                            "data": "3",
+                            "desc": "level2上升/下降（2.7/2.6V）"
+                        },
+                        {
+                            "data": "4",
+                            "desc": "level4上升/下降（2.8/2.7V）"
+                        },
+                        {
+                            "data": "5",
+                            "desc": "level4上升/下降（2.9/2.8V）"
+                        },
+                        {
+                            "data": "6",
+                            "desc": "level4上升/下降（3.0/2.9V）"
+                        },
+                        {
+                            "data": "7",
+                            "desc": "level4上升/下降（3.1/3.0V）"
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "requires_inverse": true,
+            "name": "OPTR2",
+            "desc": "选项字节2",
+            "size": 16,
+            "fields": [
+                {
+                    "name": "IWDG_STOP",
+                    "type": "bool",
+                    "bits": [
+                        5
+                    ],
+                    "default": "1",
+                    "options": [
+                        {
+                            "data": "1",
+                            "desc": "独立开门狗在Stop或Deepstop模式下计数器正常运行"
+                        },
+                        {
+                            "data": "0",
+                            "desc": "独立开门狗在Stop或Deepstop模式下计数器停止计数"
+                        }
+                    ]
+                },
+                {
+                    "name": "BOOT0_SW",
+                    "type": "bool",
+                    "bits": [
+                        13
+                    ],
+                    "default": "1",
+                    "options": [
+                        {
+                            "data": "1",
+                            "desc": "高"
+                        },
+                        {
+                            "data": "0",
+                            "desc": "低"
+                        }
+                    ]
+                },
+                {
+                    "name": "BOOT_SEL",
+                    "type": "bool",
+                    "bits": [
+                        14
+                    ],
+                    "default": "0",
+                    "options": [
+                        {
+                            "data": "1",
+                            "desc": "高"
+                        },
+                        {
+                            "data": "0",
+                            "desc": "低"
+                        }
+                    ]
+                }
+            ]
+        }
+    ]
+}

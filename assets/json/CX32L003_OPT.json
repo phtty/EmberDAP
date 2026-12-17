@@ -1,0 +1,136 @@
+{
+    "desc": "注意：当前芯片暂时不支持解除SWD接口保护！如果使能了SWD接口保护，请使用官方提供的工具解除！",
+    "address": "0x08000000",
+    "mask": "FF FF FF FF FF FF FF FF FF FF FF FF",
+    "option_bytes": [
+        {
+            "requires_inverse": false,
+            "name": "USERCFG0",
+            "desc": "用户配置寄存器0",
+            "size": 32,
+            "fields": [
+                {
+                    "name": "ISP_CON",
+                    "type": "bool",
+                    "bits": [
+                        0
+                    ],
+                    "default": "1",
+                    "options": [
+                        {
+                            "data": "1",
+                            "desc": "禁能ISP功能"
+                        },
+                        {
+                            "data": "0",
+                            "desc": "使能ISP功能"
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "requires_inverse": false,
+            "name": "USERCFG1",
+            "desc": "用户配置寄存器1",
+            "size": 32,
+            "fields": [
+                {
+                    "name": "SWDP",
+                    "type": "bool",
+                    "bits": [
+                        0
+                    ],
+                    "default": "1",
+                    "options": [
+                        {
+                            "data": "1",
+                            "desc": "禁能SWD接口保护"
+                        },
+                        {
+                            "data": "0",
+                            "desc": "使能SWD接口保护"
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "requires_inverse": false,
+            "name": "USERCFG3",
+            "desc": "用户配置寄存器3",
+            "size": 32,
+            "fields": [
+                {
+                    "name": "IWDGCNT",
+                    "type": "edit",
+                    "bits": [
+                        19,
+                        0
+                    ],
+                    "default": "0xFFFFF",
+                    "options": [
+                        {
+                            "data": "0xFFFFF",
+                            "desc": "IWDG计数值寄存器"
+                        }
+                    ]
+                },
+                {
+                    "name": "IWDGMODE",
+                    "type": "bool",
+                    "bits": [
+                        28
+                    ],
+                    "default": "1",
+                    "options": [
+                        {
+                            "data": "1",
+                            "desc": "IWDG模式配置为中断方式"
+                        },
+                        {
+                            "data": "0",
+                            "desc": "IWDG模式配置为复位方式"
+                        }
+                    ]
+                },
+                {
+                    "name": "IWDGINTMASK",
+                    "type": "bool",
+                    "bits": [
+                        29
+                    ],
+                    "default": "1",
+                    "options": [
+                        {
+                            "data": "1",
+                            "desc": "IWDG屏蔽中断"
+                        },
+                        {
+                            "data": "0",
+                            "desc": "IWDG不屏蔽中断"
+                        }
+                    ]
+                },
+                {
+                    "name": "IWDGON",
+                    "type": "bool",
+                    "bits": [
+                        31
+                    ],
+                    "default": "1",
+                    "options": [
+                        {
+                            "data": "1",
+                            "desc": "硬件自动启动IWDG"
+                        },
+                        {
+                            "data": "0",
+                            "desc": "硬件不自动启动IWDG"
+                        }
+                    ]
+                }
+            ]
+        }
+    ]
+}

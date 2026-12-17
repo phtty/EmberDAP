@@ -1,0 +1,142 @@
+# EmberDAP — 跨平台 CMSIS-DAP 烧录与调试工具（Python + PySide6）
+
+EmberDAP 是面向 Windows + Linux 的通用 CMSIS-DAP 烧录与调试上位机，
+支持多文件标签页十六进制查看、Flash 烧录/校验/擦除、选项字节与读保护配置、RTT/JScope 等功能。
+
+## 功能概览
+
+- 多文件 HEX / BIN 标签页、十六进制 + ASCII 视图、X1/X2/X4 分组、大端模式、基址修改（支持 `0x` 前缀）、编辑/撤销/重做/保存
+- CMSIS-DAP v1/v2 探针连接、SWD/JTAG、DPIDR/CPUID/UID 读取、复位/HALT
+- FLM 烧录算法解析与执行：扇区擦除、整片擦除、编程、校验、读取、烧录
+- STM32F4 选项字节读取/编程、RDP 读保护设置与解锁
+- 芯片型号搜索（支持 `x` 通配符，如 `F407ZG` 匹配 `STM32F407xG`）与候选列表
+- RTT 控制台、JScope 波形、量产多路烧录窗口
+- 蓝色浅色主题 / 橙黑深色主题，界面字体与控件自适应高 DPI 和小分辨率屏幕
+- 内嵌“帮助 → 开源许可”页面
+
+## 工程结构
+
+```text
+rewrite/
+├── LICENSE                     # GPL-3.0-only 全文
+├── THIRD_PARTY_NOTICES.md      # 第三方组件许可说明
+├── licenses/                   # 各第三方许可证文本
+├── pyproject.toml
+├── assets/                     # 芯片数据库、FLM 算法、选项字节 JSON
+├── src/daplink_rewrite/
+│   ├── __main__.py             # CLI 入口
+│   ├── branding.py             # 软件名称与版本
+│   ├── chips.py                # 芯片数据库与通配符搜索
+│   ├── dap.py                  # CMSIS-DAP 探针访问（基于 pyOCD DAPAccess）
+│   ├── target.py               # Cortex-M 调试/内存/UID/复位
+│   ├── flm.py                  # FLM ELF 解析与扇区展开
+│   ├── flash_runner.py         # FLM 烧录算法加载与 Flash 操作
+│   ├── firmware.py             # HEX/BIN 解析、合并、保存
+│   ├── option_bytes.py         # 选项字节 JSON 编解码
+│   ├── option_hw.py            # STM32F4 选项字节硬件读写与 AP 解锁
+│   ├── updater.py              # 更新检查逻辑（界面未启用）
+│   └── gui/
+│       ├── main_window.py      # 主窗口
+│       ├── hex_view.py         # 十六进制标签页
+│       ├── theme.py            # 浅色/橙黑主题 QSS 与图标资源
+│       ├── icons.py            # 矢量风格图标
+│       ├── license_dialog.py   # 开源许可对话框
+│       └── *_dialog.py         # 选项字节、RTT、JScope、量产对话框
+├── tests/
+│   ├── test_core.py            # unittest 核心单元测试
+│   ├── fixtures/               # 小型测试固件
+│   ├── gui/                    # 离线 GUI 回归/覆盖测试
+│   └── hardware/               # 真实目标板硬件验证脚本（慎用）
+├── scripts/
+│   ├── build.py                # PyInstaller 打包脚本
+│   └── entry_gui.py            # 打包入口
+├── packaging/99-emberdap.rules # Linux udev 规则
+└── dist/EmberDAP/              # 打包输出（不纳入 git）
+```
+
+## 运行
+
+```powershell
+$env:PYTHONPATH = "$PWD\src"
+.\.venv\Scripts\python.exe -m daplink_rewrite --assets .\assets gui
+```
+
+CLI 示例：
+
+```powershell
+.\.venv\Scripts\python.exe -m daplink_rewrite --assets .\assets stats
+.\.venv\Scripts\python.exe -m daplink_rewrite --assets .\assets info STM32F407xG
+```
+
+## 测试
+
+核心单元测试：
+
+```powershell
+.\.venv\Scripts\python.exe -m unittest discover -s tests -p "test_core.py"
+```
+
+GUI 离线回归测试（自带 `tests/fixtures`，无需连接目标板；截图输出到 `build/ui-evidence/`）：
+
+```powershell
+.\.venv\Scripts\python.exe tests\gui\test_all_controls.py
+.\.venv\Scripts\python.exe tests\gui\test_search_typing.py
+.\.venv\Scripts\python.exe tests\gui\test_hex_tabs.py
+.\.venv\Scripts\python.exe tests\gui\test_base_tabclose.py
+.\.venv\Scripts\python.exe tests\gui\test_combined_ui.py
+.\.venv\Scripts\python.exe tests\gui\test_license.py
+```
+
+其余 GUI 测试脚本位于 `tests/gui/`，均可直接运行。
+
+## 打包
+
+```powershell
+.\.venv\Scripts\python.exe scripts\build.py
+```
+
+输出目录 `dist\EmberDAP\`（Windows 为 `EmberDAP.exe`），并会自动复制 `LICENSE`、
+`THIRD_PARTY_NOTICES.md` 与 `licenses/` 到可执行文件旁。
+当前打包方式为 onedir，分发时需整体打包该目录（不能只复制 exe）。
+
+## Linux 支持
+
+依赖系统库：`libusb-1.0`（pyusb 需要）及 PySide6 的 XCB/Wayland 运行库。
+安装 udev 规则以允许普通用户访问 CMSIS-DAP 探针：
+
+```bash
+sudo cp packaging/99-emberdap.rules /etc/udev/rules.d/
+sudo udevadm control --reload-rules && sudo udevadm trigger
+# 或把当前用户加入 plugdev 组（注销重新登录生效）
+sudo usermod -aG plugdev $USER
+```
+
+Windows 下 CMSIS-DAP v2 探针需要 WinUSB 驱动（DAPLink/官方工具通常已安装）。
+
+## 已还原的资产（assets/）
+
+- `chips_db.json` — 芯片数据库：93 个厂商、658 个系列、7031 个型号
+- `flm/` — 2323 个 Keil FLM 烧录算法 ELF
+- `json/` — 189 个选项字节配置 JSON
+- `cn_names.json` — 厂商英文名 → 中文名映射
+- `resources_manifest.json` — 资源清单
+
+数据库引用的 2280 个算法名中 2277 个可精确匹配到 FLM 文件
+（3 个缺失：`HVC5xxxx_OPT.FLM`、`S32K116_OPT.FLM`、`S32K118_OPT.FLM`）。
+
+## 许可证
+
+EmberDAP 源代码采用 **GNU General Public License v3.0 only（GPL-3.0-only）** 发布。
+完整许可证条款见根目录 `LICENSE` 文件。
+
+Copyright (C) 2026 EmberDAP contributors
+
+本程序是自由软件：你可以依据 GNU 通用公共许可证第 3 版的条款重新分发和/或修改它；
+本程序按“原样”提供，不附带任何担保。
+
+第三方组件（PySide6 / Qt、pyOCD、libusb、pyusb、hidapi、intelhex、pyelftools、Python 等）
+的许可证与源码链接见 `THIRD_PARTY_NOTICES.md`，完整许可证文本见 `licenses/` 目录。
+界面内“帮助 → 开源许可”也可以查看。
+
+注意：`assets/` 中从参考软件还原的芯片数据库、FLM 算法和选项字节 JSON 等资源，
+其版权与再分发授权不一定适用本项目的 GPL-3.0 许可证；公开再分发前请确认授权或替换数据源。

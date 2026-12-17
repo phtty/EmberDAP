@@ -1,0 +1,26 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "emberdap"
+version = "0.1.0"
+description = "EmberDAP — cross-platform CMSIS-DAP flashing and debugging utility (Windows/Linux)"
+license = "GPL-3.0-only"
+license-files = ["LICENSE", "licenses/*.txt"]
+requires-python = ">=3.11"
+dependencies = [
+  "PySide6>=6.7",
+  "pyusb>=1.2.1",
+  "hidapi>=0.14.0",
+  "libusb-package>=1.0.30",
+  "pyocd>=0.36",
+  "intelhex>=2.3.0",
+  "pyelftools>=0.31",
+]
+
+[project.scripts]
+emberdap = "daplink_rewrite.__main__:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]

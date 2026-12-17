@@ -1,0 +1,158 @@
+{
+    "address": "0x1FFF5000",
+    "mask": "FF 70 FF FF FF FF FF FF FF FF FF FF FF 0F FF FF",
+    "option_bytes": [
+        {
+            "requires_inverse": true,
+            "name": "OPTR",
+            "desc": "读保护和用户字节配置",
+            "size": 16,
+            "fields": [
+                {
+                    "name": "RDP",
+                    "type": "enum",
+                    "bits": [
+                        7,
+                        0
+                    ],
+                    "default": "0xAA",
+                    "options": [
+                        {
+                            "data": "0xAA",
+                            "desc": "Level 0 (无保护)"
+                        },
+                        {
+                            "data": "0xBB",
+                            "desc": "Level 1 (读保护)"
+                        }
+                    ]
+                },
+                {
+                    "name": "IWDG_SW",
+                    "type": "bool",
+                    "bits": [
+                        12
+                    ],
+                    "default": "1",
+                    "options": [
+                        {
+                            "data": "1",
+                            "desc": "软件开门狗"
+                        },
+                        {
+                            "data": "0",
+                            "desc": "硬件开门狗"
+                        }
+                    ]
+                },
+                {
+                    "name": "nRST_STOP",
+                    "type": "bool",
+                    "bits": [
+                        13
+                    ],
+                    "default": "1",
+                    "options": [
+                        {
+                            "data": "1",
+                            "desc": "进入停止模式不产生复位"
+                        },
+                        {
+                            "data": "0",
+                            "desc": "进入停止模式产生复位"
+                        }
+                    ]
+                },
+                {
+                    "name": "nRST_STDBY",
+                    "type": "bool",
+                    "bits": [
+                        14
+                    ],
+                    "default": "1",
+                    "options": [
+                        {
+                            "data": "1",
+                            "desc": "进入待机模式不产生复位"
+                        },
+                        {
+                            "data": "0",
+                            "desc": "进入待机模式产生复位"
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "reserved": true,
+            "requires_inverse": false,
+            "name": "保留",
+            "desc": "保留",
+            "size": 32,
+            "fields": [
+                {
+                    "name": "保留",
+                    "type": "enum",
+                    "bits": [
+                        31,
+                        0
+                    ],
+                    "default": "0xFFFFFFFF",
+                    "options": [
+                        {
+                            "data": "0xFFFFFFFF",
+                            "desc": "保留"
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "reserved": true,
+            "requires_inverse": false,
+            "name": "保留",
+            "desc": "保留",
+            "size": 32,
+            "fields": [
+                {
+                    "name": "保留",
+                    "type": "enum",
+                    "bits": [
+                        31,
+                        0
+                    ],
+                    "default": "0xFFFFFFFF",
+                    "options": [
+                        {
+                            "data": "0xFFFFFFFF",
+                            "desc": "保留"
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "requires_inverse": true,
+            "name": "WRP",
+            "desc": "Flash写保护选项字节配置",
+            "size": 16,
+            "fields": [
+                {
+                    "name": "WRPR",
+                    "type": "edit",
+                    "bits": [
+                        11,
+                        0
+                    ],
+                    "default": "0xFFF",
+                    "options": [
+                        {
+                            "data": "0xFFF",
+                            "desc": "写保护选项字节"
+                        }
+                    ]
+                }
+            ]
+        }
+    ]
+}

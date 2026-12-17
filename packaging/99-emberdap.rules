@@ -1,0 +1,19 @@
+# udev rules for DAPLink/CMSIS-DAP probes on Linux
+# Install: sudo cp 99-emberdap.rules /etc/udev/rules.d/ && sudo udevadm control --reload-rules && sudo udevadm trigger
+
+# CMSIS-DAP v1 (HID) and v2 (WinUSB/bulk) devices: allow regular users access
+SUBSYSTEM=="usb", ATTR{idVendor}=="0d28", MODE="0666"
+SUBSYSTEM=="usb", ATTR{idVendor}=="0d28", ATTR{idProduct}=="0204", MODE="0666"
+SUBSYSTEM=="usb", ATTR{idVendor}=="0d28", ATTR{idProduct}=="0030", MODE="0666"
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="0d28", MODE="0666"
+
+# Horco CMSIS-DAP (test probe)
+SUBSYSTEM=="usb", ATTR{idVendor}=="faed", ATTR{idProduct}=="4873", MODE="0666"
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="faed", ATTRS{idProduct}=="4873", MODE="0666"
+
+# Common CMSIS-DAP / DAPLink probe vendors
+SUBSYSTEM=="usb", ATTR{idVendor}=="c251", MODE="0666"
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="c251", MODE="0666"
+SUBSYSTEM=="usb", ATTR{idVendor}=="1366", MODE="0666"
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="1366", MODE="0666"
+SUBSYSTEM=="usb", ATTR{idVendor}=="0d28", ATTRS{idProduct}=="0204", MODE="0666"

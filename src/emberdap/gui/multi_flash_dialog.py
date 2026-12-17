@@ -39,7 +39,10 @@ class ProbeFlashWorker(QThread):
             try:
                 probe.connect(self.port, self.clock)
                 t = CortexMTarget(probe)
-                fp = FlashProgrammer(t, self.algo, rambase=self.chip.rambase, ramsize=self.chip.ramsize)
+                fp = FlashProgrammer(
+                    t, self.algo, rambase=self.chip.rambase, ramsize=self.chip.ramsize,
+                    log=lambda msg: self.log.emit(f"[{self.label}] {msg}"),
+                )
                 display = [FlashSector(s.start + self.delta, s.size) for s in self.algo.sectors]
                 needed_disp = self.firmware.sectors_needed(display)
                 needed = [FlashSector(s.start - self.delta, s.size) for s in needed_disp]

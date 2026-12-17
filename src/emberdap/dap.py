@@ -65,6 +65,9 @@ class CmsisDapProbe:
         self._open = False
         self._connected_port: str | None = None
         self._csw_value = 0x23000052
+        self._port_name = "swd"
+        self._clock_hz = 1_000_000
+        self._unique_id = _safe_unique_id(dev)
 
     # ---- discovery / lifecycle -------------------------------------------
     @classmethod
@@ -135,6 +138,8 @@ class CmsisDapProbe:
                 try:
                     self._swj_switch_to_swd(int(clock_hz))
                     self._connected_port = "swd"
+                    self._port_name = "swd"
+                    self._clock_hz = int(clock_hz)
                     return
                 except Exception as exc:  # noqa: BLE001
                     last_exc = exc
@@ -157,6 +162,45 @@ class CmsisDapProbe:
             self._dev.connect(port_enum)
             self._power_up_debug()
         self._connected_port = port.lower()
+        self._port_name = port.lower()
+        self._clock_hz = int(clock_hz)
+
+    def reconnect(self, attempts: int = 3) -> None:
+        """Re-open the same probe and restore the previous SWD/JTAG link."""
+        uid = self._unique_id
+        port = self._port_name
+        clock = self._clock_hz
+        last_exc: Exception | None = None
+        try:
+            self.close()
+        except Exception:
+            pass
+        for attempt in range(max(1, attempts)):
+            try:
+                devs = self.list_devices()
+                if not devs:
+                    raise ProbeError("no CMSIS-DAP probe found during reconnect")
+                dev = None
+                if uid:
+                    dev = next((d for d in devs if _safe_unique_id(d) == uid), None)
+                if dev is None:
+                    dev = devs[0]
+                self._dev = dev
+                self._open = False
+                self.open()
+                self.connect(port, clock)
+                self._unique_id = _safe_unique_id(self._dev) or uid
+                return
+            except Exception as exc:  # noqa: BLE001
+                last_exc = exc
+                try:
+                    self.close()
+                except Exception:
+                    pass
+                time.sleep(0.2 * (attempt + 1))
+        raise ProbeError(
+            f"CMSIS-DAP 重新连接失败: {type(last_exc).__name__}: {last_exc}"
+        ) from last_exc
 
     def _power_up_debug(self, timeout: float = 1.0) -> None:
         """Request debug + system power domains and wait for power-up ACKs."""

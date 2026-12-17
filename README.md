@@ -153,6 +153,15 @@ AT32F437ZMT7（4 MB）已完成主 Flash 全流程验证：整片读取/备份�
 SHA-256 与备份一致、选项字节与 UID 未变）。长时连续编程在 4 MHz SWD 下曾出现
 CMSIS-DAP TransferError，1 MHz 分批重连恢复稳定；建议全片烧录使用 ≤1 MHz。
 
+GD32H757ZM（3840 KB）已在 Horco CMSIS-DAP 10 MHz 下完成全流程验证：整片读取/
+备份、扇区擦除编程校验恢复、`EraseChip` 全片擦除、960 页全量回写恢复，全片
+SHA-256、选项字节和 UID 均与测试前一致。测试中发现 Cortex-M7 固件可能启用
+D-Cache/I-Cache 导致 FLM 读取 RAM 缓冲时出现缓存一致性问题，现已由
+`FlashProgrammer.prepare()` 在运行算法前清除 SCB->CCR 缓存位修复。
+
+`FlashProgrammer` 已增加自动重连与分块重试：探针断开时自动重连同一 UID 设备，
+擦除/编程/校验失败时从失败扇区回滚重放当前扇区页，并把重试信息输出到运行日志。
+
 ## 已还原的资产（assets/）
 
 - `chips_db.json` — 芯片数据库：93 个厂商、658 个系列、7031 个型号

@@ -288,3 +288,32 @@ STM32H7 已迁移到 `register_sequence` + 安全表达式：通过 `dual_bank` 
 `TransferError`；使用 1 MHz 并分批（每批 32 页）重新连接/擦除当前批次扇区后
 可稳定恢复。长时全片编程建议使用 ≤1 MHz 或后续在烧录层增加自动重连重试。
 可复用的手动脚本位于 `tests/hardware/test_pack_flash_hw.py`。
+
+GD32H757ZM（3840 KB，`GD32H73x_75x_3840KB.FLM`，4 KB 页 / 960 × 4 KB 扇区，
+RAM 0x24000000/0xD0000）在 Horco CMSIS-DAP 10 MHz 下也已完成全链路验证：
+
+- 全片读取 0x3C0000 字节并保存备份（SHA-256 一致）
+- 扇区擦除 → 编程 4 KB → 回读校验 → 再次擦除 → 原始扇区恢复 → 全片哈希一致
+- `EraseChip` 全片擦除 2.69 s，整片读取 non-FF = 0
+- 960 页（3840 KB）全量回写 110.6 s → 复位 → 全片读取哈希与备份一致
+- 选项字节 80 字节与 UID 保持完全一致
+
+此次测试发现并修复了一个 Cortex-M7 缓存一致性问题：GD32H757 上电后固件会在
+短时间窗口内开启 D-Cache/I-Cache；FlashProgrammer 在复位并 halt 后若未关闭缓存，
+算法通过 CPU 读取 RAM 缓冲时会命中旧缓存行，导致写入 Flash 的数据出现 32 字节
+缓存行粒度的重复错位。现在 `FlashProgrammer.prepare()` 会在运行 FLM 前清除
+`SCB->CCR` 的 DC/IC/BP 位，问题已彻底解决。
+
+## FlashProgrammer 自动重连与分块重试
+
+- `CmsisDapProbe.reconnect()`：保存探针 UID、接口和速率，关闭并重新打开同一探针
+  后重连；`CortexMTarget.reconnect()` 同步清空 MEM-AP 缓存状态。
+- `FlashProgrammer(..., retries=3, reconnect=None, log=None)`：
+  - `erase_chip` / `erase_sector` / `erase_sectors`：通信失败自动重连并从当前
+    未完成扇区继续重试
+  - `program_pages`：通信失败自动重连，擦除失败页所在扇区并从该扇区首页回滚重放，
+    避免把半写页/被擦除扇区后的数据留成脏状态
+  - `verify_page`：读取校验失败自动重连重试
+  - 重试过程通过 `log` 回调输出到 GUI 运行日志/硬件测试日志
+- 单元测试覆盖 EraseChip 重连、EraseSectors 断点续擦、ProgramPage 半写页扇区
+  回滚重放、VerifyPage 重连重读，以及运行 FLM 前关闭 D-Cache/I-Cache。

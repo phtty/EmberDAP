@@ -1383,7 +1383,8 @@ class MainWindow(QMainWindow):
             probe = self._open_probe()
             try:
                 t = CortexMTarget(probe)
-                fp = FlashProgrammer(t, algo, rambase=chip.rambase, ramsize=chip.ramsize)
+                fp = FlashProgrammer(t, algo, rambase=chip.rambase, ramsize=chip.ramsize,
+                                     log=log)
                 if chip_erase:
                     log("擦除全片...")
                     fp.erase_chip()
@@ -1441,7 +1442,8 @@ class MainWindow(QMainWindow):
             probe = self._open_probe()
             try:
                 t = CortexMTarget(probe)
-                fp = FlashProgrammer(t, algo, rambase=chip.rambase, ramsize=chip.ramsize)
+                fp = FlashProgrammer(t, algo, rambase=chip.rambase, ramsize=chip.ramsize,
+                                     log=log)
                 display_sectors = [FlashSector(s.start + delta, s.size) for s in algo.sectors]
                 needed_disp = fw.sectors_needed(display_sectors)
                 needed = [FlashSector(s.start - delta, s.size) for s in needed_disp]

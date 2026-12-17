@@ -76,7 +76,8 @@ def main(argv: list[str] | None = None) -> int:
     probe, t = open_probe()
     try:
         if args.mode == "full" and args.clock > 1_000_000:
-            _log("warning: full-chip programming may hit CMSIS-DAP transfer errors >1 MHz; 1 MHz is safer")
+            _log("note: full-chip programming >1 MHz requires a stable probe (e.g. Horco); "
+                 "onboard DAPLink may hit transfer errors, use 1 MHz for it")
         try:
             uid = t.read_uid(chip.uid_addr, chip.uid_size)
             uid_hex = uid.hex()
@@ -103,7 +104,8 @@ def main(argv: list[str] | None = None) -> int:
                 "options_raw": opts_before.raw.hex(),
             }, ensure_ascii=False, indent=2), encoding="utf-8")
             _log(f"backup saved: {backup_path}")
-            fp = FlashProgrammer(t, algo, rambase=chip.rambase, ramsize=chip.ramsize)
+            fp = FlashProgrammer(t, algo, rambase=chip.rambase, ramsize=chip.ramsize,
+                                 log=_log)
 
             def check_full(label: str) -> None:
                 t0 = time.time()
@@ -185,7 +187,10 @@ def main(argv: list[str] | None = None) -> int:
                                 pass
                             time.sleep(0.5)
                             probe, t = open_probe()
-                            fp = FlashProgrammer(t, algo, rambase=chip.rambase, ramsize=chip.ramsize)
+                            fp = FlashProgrammer(
+                                t, algo, rambase=chip.rambase, ramsize=chip.ramsize,
+                                log=_log,
+                            )
                             sec_size = algo.sectors[0].size if algo.sectors else 0x1000
                             starts = sorted({base + ((addr - base) // sec_size) * sec_size
                                              for addr, _ in batch})

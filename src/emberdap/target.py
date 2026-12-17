@@ -73,6 +73,14 @@ class CortexMTarget:
         self._ensure_ap()
         self.probe.mem_write16(addr, value & 0xFFFF)
 
+    def reconnect(self) -> None:
+        """Reconnect the underlying probe and invalidate cached AP state."""
+        reconnect = getattr(self.probe, "reconnect", None)
+        if not callable(reconnect):
+            raise TargetError("current probe transport does not support reconnect")
+        reconnect()
+        self._mem_ap_ready = False
+
     def write_memory_block32(self, addr: int, values: list[int]) -> None:
         self._ensure_ap()
         self.probe.mem_write_block32(addr, values)

@@ -98,7 +98,7 @@ GUI 离线回归测试（自带 `tests/fixtures`，无需连接目标板；截�
 
 输出目录 `dist\EmberDAP\`（Windows 为 `EmberDAP.exe`），并会自动复制 `LICENSE`、
 `THIRD_PARTY_NOTICES.md` 与 `licenses/` 到可执行文件旁。
-当前打包方式为 onedir，分发时需整体打包该目录（不能只复制 exe）。
+当前打包方式为 onedir，打包脚本会自动裁剪未使用的 Qt 模块/翻译与 pyOCD SVD 数据（约 212 MB -> 131 MB），分发时需整体打包该目录（不能只复制 exe）。
 
 ## Linux 支持
 

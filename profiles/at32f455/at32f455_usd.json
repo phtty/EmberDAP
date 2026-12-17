@@ -918,6 +918,10 @@
      "bits": "0x60"
     },
     {
+     "op": "delay_ms",
+     "ms": 1
+    },
+    {
      "op": "wait_until",
      "address": "0x40023C0C",
      "mask": "0x1",
@@ -951,6 +955,10 @@
     }
    ],
    "after_each_write": [
+    {
+     "op": "delay_ms",
+     "ms": 1
+    },
     {
      "op": "wait_until",
      "address": "0x40023C0C",
@@ -994,7 +1002,7 @@
   },
   "reset": true,
   "verify": true,
-  "reset_delay_ms": 50,
+  "reset_delay_ms": 200,
   "read_source": "AT32F455 USD @ 0x1FFFF800（Profile 驱动）",
   "write_detail": "AT32F455 USD 已通过 Profile 内存映射序列写入并校验。"
  }

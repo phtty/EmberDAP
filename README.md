@@ -18,13 +18,13 @@ EmberDAP 是面向 Windows + Linux 的通用 CMSIS-DAP 烧录与调试上位机�
 ## 工程结构
 
 ```text
-rewrite/
+EmberDAP/
 ├── LICENSE                     # GPL-3.0-only 全文
 ├── THIRD_PARTY_NOTICES.md      # 第三方组件许可说明
 ├── licenses/                   # 各第三方许可证文本
 ├── pyproject.toml
-├── assets/                     # 芯片数据库、FLM 算法、选项字节 JSON
-├── src/daplink_rewrite/
+├── assets/                     # 芯片数据库、FLM 算法、选项字节 JSON（对照/回退）
+├── src/emberdap/
 │   ├── __main__.py             # CLI 入口
 │   ├── branding.py             # 软件名称与版本
 │   ├── chips.py                # 芯片数据库与通配符搜索
@@ -51,6 +51,9 @@ rewrite/
 ├── scripts/
 │   ├── build.py                # PyInstaller 打包脚本
 │   └── entry_gui.py            # 打包入口
+├── profiles/                   # 侧载选项字节 Profile
+├── packs/                      # 官方 CMSIS-Pack 支持包（不纳入 git）
+├── logo.png                    # 软件 logo 素材
 ├── packaging/99-emberdap.rules # Linux udev 规则
 └── dist/EmberDAP/              # 打包输出（不纳入 git）
 ```
@@ -59,14 +62,14 @@ rewrite/
 
 ```powershell
 $env:PYTHONPATH = "$PWD\src"
-.\.venv\Scripts\python.exe -m daplink_rewrite --assets .\assets gui
+.\.venv\Scripts\python.exe -m emberdap --assets .\assets gui
 ```
 
 CLI 示例：
 
 ```powershell
-.\.venv\Scripts\python.exe -m daplink_rewrite --assets .\assets stats
-.\.venv\Scripts\python.exe -m daplink_rewrite --assets .\assets info STM32F407xG
+.\.venv\Scripts\python.exe -m emberdap --assets .\assets stats
+.\.venv\Scripts\python.exe -m emberdap --assets .\assets info STM32F407xG
 ```
 
 ## 测试

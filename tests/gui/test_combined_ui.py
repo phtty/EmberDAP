@@ -9,9 +9,9 @@ import sys, pathlib
 from PySide6.QtWidgets import QApplication
 from PySide6.QtCore import Qt, QPoint
 from PySide6.QtTest import QTest
-from daplink_rewrite.gui.main_window import MainWindow
-from daplink_rewrite.gui.theme import get_qss
-from daplink_rewrite.branding import APP_NAME, APP_TITLE
+from emberdap.gui.main_window import MainWindow
+from emberdap.gui.theme import get_qss
+from emberdap.branding import APP_NAME, APP_TITLE
 app = QApplication(sys.argv)
 app.setStyle("Fusion")
 win = MainWindow(str(ASSETS))

@@ -8,12 +8,12 @@ import struct
 import tempfile
 import unittest
 
-from daplink_rewrite.chips import ChipDatabase
-from daplink_rewrite.firmware import FirmwareImage, Segment
-from daplink_rewrite.flash_runner import FlashProgrammer
-from daplink_rewrite.flm import parse_flm
-from daplink_rewrite.option_bytes import load_option_config
-from daplink_rewrite.option_hw import is_stm32f4_opt_flm, STM32F4_OPTCR_MASK
+from emberdap.chips import ChipDatabase
+from emberdap.firmware import FirmwareImage, Segment
+from emberdap.flash_runner import FlashProgrammer
+from emberdap.flm import parse_flm
+from emberdap.option_bytes import load_option_config
+from emberdap.option_hw import is_stm32f4_opt_flm, STM32F4_OPTCR_MASK
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 ASSETS = ROOT / "assets"

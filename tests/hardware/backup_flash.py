@@ -1,12 +1,12 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # Copyright (C) 2026 EmberDAP contributors
 import hashlib, pathlib, time
-from daplink_rewrite.dap import CmsisDapProbe
-from daplink_rewrite.target import CortexMTarget
-from daplink_rewrite.chips import ChipDatabase
-from daplink_rewrite.flm import parse_flm
+from emberdap.dap import CmsisDapProbe
+from emberdap.target import CortexMTarget
+from emberdap.chips import ChipDatabase
+from emberdap.flm import parse_flm
 root = pathlib.Path(r"D:\WorkSpace\Source\EmberDAP")
-db = ChipDatabase(root/"rewrite"/"assets")
+db = ChipDatabase(root/"assets")
 chip = db.find("STM32F407xG")[0]
 algo = parse_flm(db.flm_path(chip.algoprog[0].algorithm))
 print("chip:", chip.model, "flash: 0x%08X size 0x%X page 0x%X" % (algo.start, algo.size, algo.page_size))
@@ -22,7 +22,7 @@ with CmsisDapProbe.open_first() as probe:
     print("read1 %.2fs sha256=%s" % (dt1, h1))
     print("read2 %.2fs sha256=%s" % (dt2, h2))
     assert h1 == h2, "backup reads mismatch!"
-    out = root/"work"/"daplink-utility"/"evidence"/("flash-backup-STM32F407xG-"+uid.hex()+".bin")
+    out = root.parent/"EmberDAP-legacy"/"work"/"daplink-utility"/"evidence"/("flash-backup-STM32F407xG-"+uid.hex()+".bin")
     out.write_bytes(d1)
     print("backup saved:", out, len(d1), "bytes")
     # read-only option bytes raw

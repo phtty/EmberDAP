@@ -7,11 +7,11 @@ _sys.path.insert(0, str(_Path(__file__).resolve().parent))
 from _common import ASSETS, FIXTURES, OUT, ROOT
 import sys, pathlib
 from PySide6.QtWidgets import QApplication
-from daplink_rewrite.gui.main_window import MainWindow
-from daplink_rewrite.gui.option_bytes_dialog import OptionBytesDialog
-from daplink_rewrite.gui.multi_flash_dialog import MultiFlashDialog
-from daplink_rewrite.gui.jscope_dialog import JScopeDialog
-from daplink_rewrite.firmware import FirmwareImage, Segment
+from emberdap.gui.main_window import MainWindow
+from emberdap.gui.option_bytes_dialog import OptionBytesDialog
+from emberdap.gui.multi_flash_dialog import MultiFlashDialog
+from emberdap.gui.jscope_dialog import JScopeDialog
+from emberdap.firmware import FirmwareImage, Segment
 app = QApplication(sys.argv)
 assets = ASSETS
 win = MainWindow(assets)

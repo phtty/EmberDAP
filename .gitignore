@@ -22,3 +22,6 @@ last_out*.txt
 .vscode/
 .DS_Store
 Thumbs.db
+
+# Downloaded vendor CMSIS-Packs
+packs/

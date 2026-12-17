@@ -2,7 +2,7 @@
 # Copyright (C) 2026 EmberDAP contributors
 """Build a trimmed standalone EmberDAP executable directory with PyInstaller.
 
-Usage (from the rewrite project directory, inside its venv):
+Usage (from the project root directory, inside its venv):
     pip install pyinstaller
     python scripts/build.py
 Output: dist/EmberDAP/ (Windows: EmberDAP.exe; Linux: EmberDAP)

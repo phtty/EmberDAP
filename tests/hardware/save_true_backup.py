@@ -1,12 +1,12 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # Copyright (C) 2026 EmberDAP contributors
 import hashlib, pathlib, shutil
-from daplink_rewrite.flm import parse_flm
-from daplink_rewrite.dap import CmsisDapProbe
-from daplink_rewrite.target import CortexMTarget
+from emberdap.flm import parse_flm
+from emberdap.dap import CmsisDapProbe
+from emberdap.target import CortexMTarget
 root = pathlib.Path(r"D:\WorkSpace\Source\EmberDAP")
-evid = root/"work"/"daplink-utility"/"evidence"
-algo = parse_flm(root/"rewrite"/"assets"/"flm"/"STM32F4xx_1024.FLM")
+evid = root.parent/"EmberDAP-legacy"/"work"/"daplink-utility"/"evidence"
+algo = parse_flm(root/"assets"/"flm"/"STM32F4xx_1024.FLM")
 img = algo.image
 print("literals:")
 for off in range(0x12c, 0x14c, 4):

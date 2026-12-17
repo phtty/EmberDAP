@@ -28,14 +28,14 @@ from PySide6.QtWidgets import (
     QTableWidget, QTabWidget, QToolButton, QToolBar, QWidget, QDialog,
 )
 
-from daplink_rewrite.chips import ChipDatabase
-from daplink_rewrite.firmware import FirmwareImage
-from daplink_rewrite.flm import parse_flm
-from daplink_rewrite.gui.main_window import MainWindow
-from daplink_rewrite.gui.option_bytes_dialog import OptionBytesDialog
-from daplink_rewrite.gui.rtt_dialog import RttDialog
-from daplink_rewrite.gui.jscope_dialog import JScopeDialog
-from daplink_rewrite.gui.multi_flash_dialog import MultiFlashDialog
+from emberdap.chips import ChipDatabase
+from emberdap.firmware import FirmwareImage
+from emberdap.flm import parse_flm
+from emberdap.gui.main_window import MainWindow
+from emberdap.gui.option_bytes_dialog import OptionBytesDialog
+from emberdap.gui.rtt_dialog import RttDialog
+from emberdap.gui.jscope_dialog import JScopeDialog
+from emberdap.gui.multi_flash_dialog import MultiFlashDialog
 
 ROOT = _Path(__file__).resolve().parents[2]
 ASSETS = ROOT / "assets"
@@ -93,7 +93,7 @@ def fake_list_devices():
 
 # --------------------------------------------------------------- main window
 with patch.object(MainWindow, "_run_task", fake_run_task), \
-     patch("daplink_rewrite.gui.main_window.CmsisDapProbe.list_devices", staticmethod(fake_list_devices)):
+     patch("emberdap.gui.main_window.CmsisDapProbe.list_devices", staticmethod(fake_list_devices)):
     win = MainWindow(ASSETS)
     for name in ("_open_option_bytes_dialog", "_open_rtt_dialog", "_open_jscope_dialog",
                  "_open_multi_flash_dialog", "_open_license_dialog",
@@ -280,7 +280,7 @@ with patch.object(MainWindow, "_run_task", fake_run_task), \
     # Option bytes dialog
     def _no_probe(*a, **k):
         raise RuntimeError("offline test: probe disabled")
-    with patch("daplink_rewrite.gui.option_bytes_dialog.CmsisDapProbe.open_first", staticmethod(_no_probe)):
+    with patch("emberdap.gui.option_bytes_dialog.CmsisDapProbe.open_first", staticmethod(_no_probe)):
         dlg = OptionBytesDialog(win, cfg_path, chip, "", 1_000_000, "swd", opt_flm_path=opt_flm, db=db)
         dlg_controls = []
         for cls in (QPushButton, QComboBox, QLineEdit, QTableWidget, QPlainTextEdit):

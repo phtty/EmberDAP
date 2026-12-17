@@ -34,7 +34,7 @@ EmberDAP 使用 **标准 CMSIS-Pack（`.pack`）** 获取厂商/系列/型号、
 ## 模块结构
 
 ```text
-src/daplink_rewrite/
+src/emberdap/
 ├── domain 相关：
 │   ├── chips.py                 # ChipInfo / AlgoProgram
 │   └── option_bytes.py          # OptionConfig / OptionByte / OptionField

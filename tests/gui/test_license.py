@@ -6,8 +6,8 @@ from _common import ASSETS, FIXTURES, OUT, ROOT
 import sys, pathlib, tomllib
 from PySide6.QtWidgets import QApplication
 from PySide6.QtTest import QTest
-from daplink_rewrite.gui.main_window import MainWindow
-from daplink_rewrite.gui.license_dialog import LicenseDialog
+from emberdap.gui.main_window import MainWindow
+from emberdap.gui.license_dialog import LicenseDialog
 root = ROOT
 meta = tomllib.loads((root/"pyproject.toml").read_text(encoding="utf-8"))
 print("pyproject license:", meta["project"].get("license"), meta["project"].get("license-files"))

@@ -12,7 +12,7 @@ from PySide6.QtGui import QColor, QPainter, QPen, QPixmap, QPolygonF
 
 def ensure_theme_assets() -> dict[str, str]:
     """Generate tiny PNG assets (dropdown arrow, check mark) for QSS url()."""
-    d = Path(gettempdir()) / "daplink-rewrite-ui"
+    d = Path(gettempdir()) / "emberdap-ui"
     d.mkdir(parents=True, exist_ok=True)
     chevron = d / "chevron-down.png"
     chevron_dark = d / "chevron-down-orange.png"

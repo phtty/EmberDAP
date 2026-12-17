@@ -7,7 +7,7 @@ _sys.path.insert(0, str(_Path(__file__).resolve().parent))
 from _common import ASSETS, FIXTURES, OUT, ROOT
 import sys
 from PySide6.QtWidgets import QApplication
-from daplink_rewrite.gui.main_window import MainWindow
+from emberdap.gui.main_window import MainWindow
 app = QApplication(sys.argv)
 win = MainWindow(str(ASSETS))
 print("default:", win.chip.model, win.algo_name, win.sector_table.rowCount())

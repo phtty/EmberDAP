@@ -4,7 +4,7 @@
 不属于自动回归测试，请务必先确认已备份、目标板型号和脚本内的路径。
 
 原开发过程中使用的目标板为 STM32F407xG（1 MB Flash）+ Horco CMSIS-DAP v2，
-脚本中的备份文件/证据路径指向开发机的 `work/daplink-utility/evidence/`；
+脚本中的备份文件/证据路径指向开发机的 `../EmberDAP-legacy/work/daplink-utility/evidence/`；
 在其他机器运行时需要先修改这些路径。
 
 包含的脚本：
@@ -17,4 +17,4 @@
 - `test_real_sector.py`：真实扇区擦写校验测试
 
 历史探索/一次性诊断脚本已归档到开发工作区
-`work/daplink-utility/archive-scripts-20261217.zip`（不纳入本仓库）。
+`../EmberDAP-legacy/work/daplink-utility/archive-scripts-20261217.zip`（不纳入本仓库）。

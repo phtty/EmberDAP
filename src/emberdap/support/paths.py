@@ -48,7 +48,7 @@ def builtin_profiles_dirs() -> list[Path]:
     env = os.environ.get("EMBERDAP_PROFILES")
     if env:
         dirs.append(Path(env))
-    # Source tree: src/daplink_rewrite/support/paths.py -> project root
+    # Source tree: src/emberdap/support/paths.py -> project root
     dirs.append(Path(__file__).resolve().parents[3] / "profiles")
     # PyInstaller onedir: data files are next to _internal or inside it.
     meipass = getattr(sys, "_MEIPASS", None)

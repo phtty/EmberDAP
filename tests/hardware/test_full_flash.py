@@ -1,14 +1,14 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # Copyright (C) 2026 EmberDAP contributors
 import pathlib, time, hashlib
-from daplink_rewrite.dap import CmsisDapProbe
-from daplink_rewrite.target import CortexMTarget
-from daplink_rewrite.chips import ChipDatabase
-from daplink_rewrite.flm import parse_flm
-from daplink_rewrite.flash_runner import FlashProgrammer
+from emberdap.dap import CmsisDapProbe
+from emberdap.target import CortexMTarget
+from emberdap.chips import ChipDatabase
+from emberdap.flm import parse_flm
+from emberdap.flash_runner import FlashProgrammer
 root = pathlib.Path(r"D:\WorkSpace\Source\EmberDAP")
-evid = root/"work"/"daplink-utility"/"evidence"
-db = ChipDatabase(root/"rewrite"/"assets"); chip = db.find("STM32F407xG")[0]
+evid = root.parent/"EmberDAP-legacy"/"work"/"daplink-utility"/"evidence"
+db = ChipDatabase(root/"assets"); chip = db.find("STM32F407xG")[0]
 algo = parse_flm(db.flm_path(chip.algoprog[0].algorithm))
 backup = (evid/"flash-backup-true-STM32F407xG-310018000347353139343839.bin").read_bytes()
 page = algo.page_size

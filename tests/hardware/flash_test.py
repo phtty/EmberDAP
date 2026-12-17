@@ -13,14 +13,14 @@ import pathlib
 import sys
 import time
 
-from daplink_rewrite.chips import ChipDatabase
-from daplink_rewrite.dap import CmsisDapProbe
-from daplink_rewrite.flm import parse_flm
-from daplink_rewrite.flash_runner import FlashProgrammer
-from daplink_rewrite.target import CortexMTarget
+from emberdap.chips import ChipDatabase
+from emberdap.dap import CmsisDapProbe
+from emberdap.flm import parse_flm
+from emberdap.flash_runner import FlashProgrammer
+from emberdap.target import CortexMTarget
 
 ROOT = pathlib.Path(r"D:\WorkSpace\Source\EmberDAP")
-EVID = ROOT / "work" / "daplink-utility" / "evidence"
+EVID = ROOT.parent / "EmberDAP-legacy" / "work" / "daplink-utility" / "evidence"
 BACKUP = EVID / "flash-backup-STM32F407xG-310018000347353139343839.bin"
 
 
@@ -28,7 +28,7 @@ def main() -> int:
     stage = sys.argv[1] if len(sys.argv) > 1 else "sector"
     backup = BACKUP.read_bytes()
     assert len(backup) == 0x100000
-    db = ChipDatabase(ROOT / "rewrite" / "assets")
+    db = ChipDatabase(ROOT / "assets")
     chip = db.find("STM32F407xG")[0]
     algo = parse_flm(db.flm_path(chip.algoprog[0].algorithm))
     page = algo.page_size

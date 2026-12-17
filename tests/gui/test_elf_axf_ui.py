@@ -14,8 +14,8 @@ import tempfile
 from PySide6.QtWidgets import QApplication, QFileDialog, QInputDialog, QMessageBox
 from PySide6.QtTest import QTest
 
-from daplink_rewrite.gui.main_window import MainWindow
-from daplink_rewrite.gui.hex_view import HexViewWidget
+from emberdap.gui.main_window import MainWindow
+from emberdap.gui.hex_view import HexViewWidget
 
 
 def make_elf32(path: pathlib.Path, segments: list[tuple[int, bytes]]) -> None:
@@ -139,7 +139,7 @@ QTest.qWait(100)
 assert out_hex.is_file() and out_hex.stat().st_size > 0
 assert not w.doc.dirty
 assert hashlib.sha256(elf_path.read_bytes()).hexdigest() == elf_hash
-from daplink_rewrite.firmware import FirmwareImage
+from emberdap.firmware import FirmwareImage
 exported = FirmwareImage.from_hex(out_hex)
 assert exported.segments[0].address == 0x08000000
 assert exported.segments[0].data[0] == 0x5A

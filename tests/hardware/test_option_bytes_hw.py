@@ -15,23 +15,23 @@ import hashlib
 import pathlib
 import time
 
-from daplink_rewrite.chips import ChipDatabase
-from daplink_rewrite.dap import CmsisDapProbe
-from daplink_rewrite.target import CortexMTarget
-from daplink_rewrite.option_bytes import load_option_config
-from daplink_rewrite.option_hw import (
+from emberdap.chips import ChipDatabase
+from emberdap.dap import CmsisDapProbe
+from emberdap.target import CortexMTarget
+from emberdap.option_bytes import load_option_config
+from emberdap.option_hw import (
     is_stm32f4_opt_flm, read_option_words, write_option_words,
     STM32F4_OPTCR_ADDR,
 )
 
 ROOT = pathlib.Path(r"D:\WorkSpace\Source\EmberDAP")
-EVID = ROOT / "work" / "daplink-utility" / "evidence"
+EVID = ROOT.parent / "EmberDAP-legacy" / "work" / "daplink-utility" / "evidence"
 BACKUP = EVID / "flash-backup-true-STM32F407xG-310018000347353139343839.bin"
 
 
 def main() -> int:
     backup = BACKUP.read_bytes()
-    db = ChipDatabase(ROOT / "rewrite" / "assets")
+    db = ChipDatabase(ROOT / "assets")
     chip = db.find("STM32F407xG")[0]
     cfg = load_option_config(db.obconfig_path(chip.obconfig))
     opt_flm = db.flm_path(chip.algooptb)

@@ -9,8 +9,8 @@ import sys, pathlib
 from PySide6.QtWidgets import QApplication, QTabBar, QMessageBox
 from PySide6.QtCore import Qt, QPoint
 from PySide6.QtTest import QTest
-from daplink_rewrite.gui.main_window import MainWindow
-from daplink_rewrite.gui.hex_view import HexViewWidget
+from emberdap.gui.main_window import MainWindow
+from emberdap.gui.hex_view import HexViewWidget
 app = QApplication(sys.argv)
 app.setStyle("Fusion")
 QMessageBox.warning = staticmethod(lambda *a, **k: QMessageBox.Ok)

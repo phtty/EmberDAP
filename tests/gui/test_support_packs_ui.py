@@ -18,9 +18,9 @@ sys.path.insert(0, str(ROOT / "src"))
 from PySide6.QtWidgets import QApplication, QDialog, QFileDialog, QMessageBox  # noqa: E402
 from PySide6.QtTest import QTest  # noqa: E402
 
-from daplink_rewrite.gui.support_packs_dialog import SupportPacksDialog  # noqa: E402
-from daplink_rewrite.support.pack_manager import SupportPackManager  # noqa: E402
-from daplink_rewrite.support.paths import user_packs_dir  # noqa: E402
+from emberdap.gui.support_packs_dialog import SupportPacksDialog  # noqa: E402
+from emberdap.support.pack_manager import SupportPackManager  # noqa: E402
+from emberdap.support.paths import user_packs_dir  # noqa: E402
 
 ARTERY_PACK = Path(
     r"D:\WorkSpace\Project\Lane_Screen\限速屏\19、\Keil5_AT32MCU_AddOn_V2.4.4"
@@ -79,11 +79,11 @@ def main() -> None:
         # MainWindow pack catalog mode with STM32F4 pack copied into temp home.
         if ST_F4_PACK.exists():
             shutil.copy2(ST_F4_PACK, packs_dir / ST_F4_PACK.name)
-            from daplink_rewrite.gui.main_window import MainWindow
+            from emberdap.gui.main_window import MainWindow
             win = MainWindow(ASSETS)
             win.show()
             QTest.qWait(200)
-            from daplink_rewrite.support.chip_catalog import PackChipDatabase
+            from emberdap.support.chip_catalog import PackChipDatabase
             assert isinstance(win.db, PackChipDatabase), type(win.db)
             assert win._using_packs
             assert win.chip is not None
@@ -95,7 +95,7 @@ def main() -> None:
             assert adapter.adapter_id == "stm32f4"
             cfg_path = win.db.obconfig_path(win.chip.obconfig)
             assert cfg_path is not None and cfg_path.is_file()
-            from daplink_rewrite.gui.option_bytes_dialog import OptionBytesDialog
+            from emberdap.gui.option_bytes_dialog import OptionBytesDialog
             od = OptionBytesDialog(
                 win, cfg_path, win.chip, "", 10_000_000, "SWD",
                 opt_flm_path=win.db.flm_path(win.chip.algooptb),
@@ -109,7 +109,7 @@ def main() -> None:
             # Verify the dialog routes read/write through the injected adapter
             # without touching hardware.
             from types import SimpleNamespace
-            from daplink_rewrite.option_bytes import load_option_config
+            from emberdap.option_bytes import load_option_config
 
             calls = {"read": 0, "write": 0}
 
@@ -121,13 +121,13 @@ def main() -> None:
                     return True
 
                 def read(self, target, chip, profile):
-                    from daplink_rewrite.support.interfaces import OptionByteResult
+                    from emberdap.support.interfaces import OptionByteResult
                     calls["read"] += 1
                     words = profile.compose([{} for _ in profile.option_bytes])
                     return OptionByteResult(words=words, raw=b"", detail="fake-read-detail")
 
                 def write(self, target, chip, profile, words, *, flm_path=None, reset_after=True):
-                    from daplink_rewrite.support.interfaces import OptionByteResult
+                    from emberdap.support.interfaces import OptionByteResult
                     calls["write"] += 1
                     return OptionByteResult(words=words, raw=b"", detail="fake-write-detail")
 
@@ -159,8 +159,8 @@ def main() -> None:
                 win, prof_path, fake_chip, "", 10_000_000, "SWD",
                 db=None, adapter=RecordingAdapter(),
             )
-            with patch("daplink_rewrite.gui.option_bytes_dialog.CmsisDapProbe", FakeProbe), \
-                 patch("daplink_rewrite.gui.option_bytes_dialog.CortexMTarget", lambda p: SimpleNamespace()), \
+            with patch("emberdap.gui.option_bytes_dialog.CmsisDapProbe", FakeProbe), \
+                 patch("emberdap.gui.option_bytes_dialog.CortexMTarget", lambda p: SimpleNamespace()), \
                  patch.object(QMessageBox, "warning", staticmethod(lambda *a, **k: QMessageBox.Yes)), \
                  patch.object(QMessageBox, "information", staticmethod(lambda *a, **k: None)):
                 od2.read_from_target()

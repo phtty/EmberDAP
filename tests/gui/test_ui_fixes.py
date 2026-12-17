@@ -9,7 +9,7 @@ import sys
 from PySide6.QtWidgets import QApplication, QCheckBox
 from PySide6.QtTest import QTest
 from PySide6.QtCore import Qt
-from daplink_rewrite.gui.main_window import MainWindow
+from emberdap.gui.main_window import MainWindow
 app = QApplication(sys.argv)
 win = MainWindow(str(ASSETS))
 win.show(); app.processEvents()

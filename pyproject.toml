@@ -20,7 +20,7 @@ dependencies = [
 ]
 
 [project.scripts]
-emberdap = "daplink_rewrite.__main__:main"
+emberdap = "emberdap.__main__:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]

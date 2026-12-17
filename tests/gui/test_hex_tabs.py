@@ -8,8 +8,8 @@ from _common import ASSETS, FIXTURES, OUT, ROOT
 import sys, pathlib, hashlib
 from PySide6.QtWidgets import QApplication
 from PySide6.QtCore import QTimer
-from daplink_rewrite.gui.main_window import MainWindow
-from daplink_rewrite.gui.hex_view import HexViewWidget
+from emberdap.gui.main_window import MainWindow
+from emberdap.gui.hex_view import HexViewWidget
 
 app = QApplication(sys.argv)
 win = MainWindow(str(ASSETS))
@@ -47,7 +47,7 @@ assert w0.view.toPlainText().splitlines()[1].startswith("08010000")
 w0.base_edit.setText("08000000"); w0.change_base()
 # capture screenshot on tab 0
 win.show(); app.processEvents()
-out = ev/"ui-rewrite-hex-tabs.png"
+out = ev/"ui-emberdap-hex-tabs.png"
 win.grab().save(str(out))
 print("screenshot:", out, out.stat().st_size)
 win.close(); app.quit()

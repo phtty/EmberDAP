@@ -16,7 +16,7 @@ def _assets_dir() -> Path | None:
 
 
 def main() -> int:
-    from daplink_rewrite.gui import run_gui
+    from emberdap.gui import run_gui
     return run_gui(assets_dir=_assets_dir())
 
 

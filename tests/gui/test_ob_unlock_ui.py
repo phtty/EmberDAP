@@ -7,9 +7,9 @@ _sys.path.insert(0, str(_Path(__file__).resolve().parent))
 from _common import ASSETS, FIXTURES, OUT, ROOT
 import sys
 from PySide6.QtWidgets import QApplication
-from daplink_rewrite.chips import ChipDatabase
-from daplink_rewrite.gui.main_window import MainWindow
-from daplink_rewrite.gui.option_bytes_dialog import OptionBytesDialog
+from emberdap.chips import ChipDatabase
+from emberdap.gui.main_window import MainWindow
+from emberdap.gui.option_bytes_dialog import OptionBytesDialog
 app = QApplication(sys.argv)
 win = MainWindow(str(ASSETS))
 cfg = win.db.obconfig_path(win.chip.obconfig)

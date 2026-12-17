@@ -7,9 +7,9 @@ _sys.path.insert(0, str(_Path(__file__).resolve().parent))
 from _common import ASSETS, FIXTURES, OUT, ROOT
 import sys, pathlib, tempfile
 from PySide6.QtWidgets import QApplication, QFileDialog, QInputDialog
-from daplink_rewrite.gui.main_window import MainWindow
-from daplink_rewrite.gui.hex_view import HexViewWidget
-from daplink_rewrite.firmware import FirmwareImage, Segment
+from emberdap.gui.main_window import MainWindow
+from emberdap.gui.hex_view import HexViewWidget
+from emberdap.firmware import FirmwareImage, Segment
 app = QApplication(sys.argv)
 win = MainWindow(str(ASSETS))
 ev = OUT

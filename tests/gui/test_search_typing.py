@@ -9,7 +9,7 @@ import sys, pathlib
 from PySide6.QtWidgets import QApplication
 from PySide6.QtCore import Qt, QPoint
 from PySide6.QtTest import QTest
-from daplink_rewrite.gui.main_window import MainWindow
+from emberdap.gui.main_window import MainWindow
 app = QApplication(sys.argv)
 app.setStyle("Fusion")
 win = MainWindow(str(ASSETS))

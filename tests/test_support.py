@@ -13,24 +13,24 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 
-from daplink_rewrite.chips import ChipInfo, AlgoProgram
-from daplink_rewrite.option_bytes import load_option_config
-from daplink_rewrite.support.adapters import (
+from emberdap.chips import ChipInfo, AlgoProgram
+from emberdap.option_bytes import load_option_config
+from emberdap.support.adapters import (
     At32F455OptionAdapter,
     Gd32H7OptionAdapter,
     Stm32F4OptionAdapter,
     Stm32H7OptionAdapter,
 )
-from daplink_rewrite.support.bootstrap import build_container
-from daplink_rewrite.support.cmsis_pack import CmsisPackLoader
-from daplink_rewrite.support.chip_catalog import PackChipDatabase
-from daplink_rewrite.support.container import Container
-from daplink_rewrite.support.interfaces import (
+from emberdap.support.bootstrap import build_container
+from emberdap.support.cmsis_pack import CmsisPackLoader
+from emberdap.support.chip_catalog import PackChipDatabase
+from emberdap.support.container import Container
+from emberdap.support.interfaces import (
     LoadedPack,
     OptionByteAdapter,
     SupportPackLoader,
 )
-from daplink_rewrite.support.registry import SupportRegistry
+from emberdap.support.registry import SupportRegistry
 
 
 def _demo_chip(vendor="TestVendor", family="TESTFAM", series="TEST Series",
@@ -98,11 +98,11 @@ class SupportCoreTests(unittest.TestCase):
                     return profile.adapter_id == self.adapter_id
 
                 def read(self, target, chip, profile):
-                    from daplink_rewrite.support.interfaces import OptionByteResult
+                    from emberdap.support.interfaces import OptionByteResult
                     return OptionByteResult([0])
 
                 def write(self, target, chip, profile, words, *, flm_path=None, reset_after=True):
-                    from daplink_rewrite.support.interfaces import OptionByteResult
+                    from emberdap.support.interfaces import OptionByteResult
                     return OptionByteResult(words)
 
                 def read_source(self, chip, profile):

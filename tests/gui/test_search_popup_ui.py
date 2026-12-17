@@ -9,8 +9,8 @@ import sys, pathlib
 from PySide6.QtWidgets import QApplication
 from PySide6.QtCore import Qt, QPoint
 from PySide6.QtTest import QTest
-from daplink_rewrite.gui.main_window import MainWindow
-from daplink_rewrite.chips import ChipDatabase
+from emberdap.gui.main_window import MainWindow
+from emberdap.chips import ChipDatabase
 app = QApplication(sys.argv)
 app.setStyle("Fusion")
 db = ChipDatabase(str(ASSETS))

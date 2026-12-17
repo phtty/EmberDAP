@@ -147,6 +147,11 @@ Windows 下 CMSIS-DAP v2 探针需要 WinUSB 驱动（DAPLink/官方工具通常
 AT32F435/437 的 USD 仅支持 16 位半字编程，硬件自动生成反码字节，Profile 使用
 `write_unit: 2` 并跳过擦除态半字，保证原始 USD 字节不变。
 
+AT32F437ZMT7（4 MB）已完成主 Flash 全流程验证：整片读取/备份、扇区擦除/
+编程/校验/恢复、`EraseChip` 全片擦除验证，以及 4 MB 全量备份回写恢复（全片
+SHA-256 与备份一致、选项字节与 UID 未变）。长时连续编程在 4 MHz SWD 下曾出现
+CMSIS-DAP TransferError，1 MHz 分批重连恢复稳定；建议全片烧录使用 ≤1 MHz。
+
 ## 已还原的资产（assets/）
 
 - `chips_db.json` — 芯片数据库：93 个厂商、658 个系列、7031 个型号

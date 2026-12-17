@@ -271,3 +271,20 @@ STM32H7 已迁移到 `register_sequence` + 安全表达式：通过 `dual_bank` 
 所有 Adapter 都有 FakeTransport 离线单测（`tests/test_support.py`）。
 实机测试选项字节前请先备份；修改 RDP/FAP/SPC 等保护位可能触发整片擦除或
 不可恢复的锁死（Adapter 已拒绝其中明确不可恢复的 Level 2/高级别保护）。
+
+## 主 Flash 实机验证
+
+除以选项字节测试外，AT32F437ZMT7（4 MB，`AT32F437_4032.FLM`，扇区 1 KB 页 /
+4 KB 扇区）已完成主 Flash 全链路测试：
+
+- 全片读取 0x3F0000 字节并保存备份（SHA-256 与写入前一致）
+- 扇区擦除 → 校验全 FF → 4 页图案编程 → 回读校验 → 再次擦除 → 原始扇区恢复
+  → 全片读取哈希与备份一致
+- 整片擦除 `EraseChip` → 校验整个 0x3F0000 区域全为 FF（non-FF = 0）
+- 4 MB 全量备份回写（4032 页）→ 复位 → 全片读取 SHA-256 与备份完全一致
+- 选项字节 80 字节与 UID 在测试前后保持一致
+
+注意：在 4 MHz SWD 下进行 4 MB 长时连续编程时，曾出现 CMSIS-DAP 底层
+`TransferError`；使用 1 MHz 并分批（每批 32 页）重新连接/擦除当前批次扇区后
+可稳定恢复。长时全片编程建议使用 ≤1 MHz 或后续在烧录层增加自动重连重试。
+可复用的手动脚本位于 `tests/hardware/test_pack_flash_hw.py`。

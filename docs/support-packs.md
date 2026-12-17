@@ -16,8 +16,28 @@ EmberDAP 使用 **标准 CMSIS-Pack（`.pack`）** 获取厂商/系列/型号、
 | ArteryTek | AT32F455 | `profiles/at32f455/at32f455_usd.json` | `at32f455` |
 | GigaDevice | GD32H7 | `profiles/gd32h7/gd32h7_opt.json` | `gd32h7` |
 
-其他型号即使存在于导入的 CMSIS-Pack 中，也只有当它们匹配某个 Profile 且
-对应 Adapter 支持时才会出现在可选芯片列表中。
+其他型号即使存在于导入的 CMSIS-Pack 中，也只有当它们匹配某个已加载 Profile 时
+才会出现在可选芯片列表中；选项字节能力则进一步取决于匹配的 Adapter。
+
+## 分层能力模型（解耦设计）
+
+现在把“能不能选中/烧录”和“能不能操作选项字节”拆成两层能力：
+
+| 层 | 来源 | 提供能力 |
+|---|---|---|
+| CMSIS-Pack（必须） | 厂商 `.pack` | 厂商/系列/型号、Flash/RAM、主 FLM、内存映射、`*_OPT/ *_USD` 算法 |
+| Option Profile（准入必须，内容可选） | `profiles/**/*.json` 或用户 profiles 目录 | 匹配范围、UID 地址/长度、AP 索引、可选选项字节字段描述、可选 Adapter ID |
+| OptionByteAdapter（可选） | 代码/插件注册 | 选项字节实际读取、解锁、擦除、编程与回读校验 |
+
+关键变化：
+
+- 器件准入只要求 **Pack + 匹配 Profile**，不再强制要求注册 OptionByteAdapter。
+- Profile 的 `adapter` 和 `option_bytes` 都是可选的；没有 `option_bytes` / `adapter`
+  时芯片仍可用于基础烧录/擦除/校验/读取，但选项字节功能提示“尚未配置”。
+- 能力通过 `ChipCapabilities(flash, option_bytes, uid, profile, adapter)` 查询，
+  GUI 不再自行推断。
+- `SupportRegistry` 提供 `register_adapter()` / `register_profile()` 运行时扩展入口，
+  依赖注入容器继续负责内置 Loader/Adapter 的装配。
 
 ## 使用流程
 
@@ -28,8 +48,9 @@ EmberDAP 使用 **标准 CMSIS-Pack（`.pack`）** 获取厂商/系列/型号、
    - Linux：`~/.config/emberdap/packs`
    - macOS：`~/Library/Application Support/EmberDAP/packs`
 4. 解析得到的 FLM 缓存在同目录 `cache/` 下；程序目录和源码仓库不保存厂商 Pack。
-5. 未导入任何支持包时，程序回退到原有 `assets/` 参考数据（用于回归对照）；
-   `assets/` 暂未删除，后续确认 Pack 流程和选项字节适配稳定后再移除。
+5. 未导入支持包或没有匹配 Profile 时，界面不显示任何芯片/厂商/型号，避免误导；
+   `assets/` 参考数据仅用于回归测试/对照（需显式设置 `EMBERDAP_LEGACY_ASSETS=1`），
+   后续确认 Pack 流程和选项字节适配稳定后再移除。
 
 ## 模块结构
 
@@ -72,9 +93,25 @@ GUI（`main_window.py`、`option_bytes_dialog.py`）只依赖 `ChipDatabase` 风
    ```python
    container.register_collection_item(OptionByteAdapter, MyChipAdapter())
    ```
-3. 在 `profiles/<family>/` 添加 Profile JSON，至少包含：
+3. 在 `profiles/<family>/` 添加 Profile JSON。仅基础烧录/UID/AP
+   （无选项字节适配器）时，只需：
    ```json
    {
+     "id": "my_family_basic",
+     "match": {
+       "vendors": ["VendorName"],
+       "families": ["MY_FAMILY_*"]
+     },
+     "uid": {"addr": "0x1FFF0000", "size": 12},
+     "ap": 0
+   }
+   ```
+   这种 Profile 不需要新增 Adapter 代码，也不需要修改 GUI。
+
+4. 需要选项字节功能时，在 Profile 中增加 `adapter` 与 `option_bytes`：
+   ```json
+   {
+     "id": "my_family_opt",
      "adapter": "my_chip_adapter_id",
      "match": {
        "vendors": ["VendorName"],
@@ -104,6 +141,11 @@ GUI（`main_window.py`、`option_bytes_dialog.py`）只依赖 `ChipDatabase` 风
    - `bits` 使用 `[高位, 低位]` 对；`size` 为每个 option word 的位宽（8/16/32）。
    - `match` 支持 `*`/`?` 通配符，匹配 `vendor`/`vendor_name`、`series`/`family`、
      `model`。
+   - `adapter` 省略时，芯片仅提供基础烧录能力，选项字节入口会被禁用并提示原因。
+
+5. 若 Profile 指定了 `adapter`，则实现该 Adapter 类并在 `build_container()` 注册；
+   下一步将提供由 Profile 描述的通用内存映射/寄存器序列 Adapter，使常见芯片族
+   也能只靠 JSON 完成选项字节适配。
 
 社区也可以把 Profile JSON 放到用户目录 `profiles/` 下（
 `%LOCALAPPDATA%\EmberDAP\profiles` 或 Linux `~/.config/emberdap/profiles`），

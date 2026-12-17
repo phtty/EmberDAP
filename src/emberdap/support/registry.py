@@ -71,7 +71,7 @@ class SupportRegistry:
                     continue
                 seen.add(rp)
                 cfg = load_option_config(path)
-                if cfg is not None and cfg.adapter_id:
+                if cfg is not None and cfg.match:
                     profiles.append(cfg)
         reg = cls(loaders, adapters, profiles, cache_dir)
         for path in pack_paths:
@@ -99,21 +99,23 @@ class SupportRegistry:
     # --- profile/adapter lookup -------------------------------------------
     def profile_for(self, chip: ChipInfo) -> OptionConfig | None:
         for profile in self.profiles:
-            adapter = self._adapter_by_id.get(profile.adapter_id)
-            if adapter is None:
-                continue
-            if profile.matches(chip) and adapter.supports(chip, profile):
+            if profile.matches(chip):
                 return profile
         return None
 
     def adapter_for_profile(self, profile: OptionConfig) -> OptionByteAdapter | None:
+        if not profile.adapter_id:
+            return None
         return self._adapter_by_id.get(profile.adapter_id)
 
     def adapter_for_chip(self, chip: ChipInfo) -> OptionByteAdapter | None:
         profile = self.profile_for(chip)
         if profile is None:
             return None
-        return self._adapter_by_id.get(profile.adapter_id)
+        adapter = self._adapter_by_id.get(profile.adapter_id) if profile.adapter_id else None
+        if adapter is None or not adapter.supports(chip, profile):
+            return None
+        return adapter
 
     def profile_path(self, name: str) -> Path | None:
         prof = self._profile_by_name.get(Path(name).name)
@@ -149,14 +151,16 @@ class SupportRegistry:
                 profile = self.profile_for(chip)
                 if profile is None:
                     continue
-                adapter = self._adapter_by_id.get(profile.adapter_id)
-                if adapter is None:
-                    continue
+                adapter = None
+                if profile.adapter_id:
+                    candidate = self._adapter_by_id.get(profile.adapter_id)
+                    if candidate is not None and candidate.supports(chip, profile):
+                        adapter = candidate
                 new_chip = replace(
                     chip,
                     obconfig=profile.path.name,
-                    adapter_id=profile.adapter_id,
-                    profile_id=profile.adapter_id,
+                    adapter_id=adapter.adapter_id if adapter is not None else "",
+                    profile_id=profile.id or profile.path.stem,
                     uid_addr=chip.uid_addr or profile.uid_addr,
                     uid_size=chip.uid_size or profile.uid_size,
                     ap=chip.ap or profile.ap,
@@ -173,3 +177,24 @@ class SupportRegistry:
 
     def adapter_by_id(self, adapter_id: str) -> OptionByteAdapter | None:
         return self._adapter_by_id.get(adapter_id)
+
+    # --- extension API -----------------------------------------------------
+    def register_adapter(self, adapter: OptionByteAdapter) -> None:
+        """Register an additional option-byte adapter at runtime."""
+        self.adapters.append(adapter)
+        self._adapter_by_id[adapter.adapter_id] = adapter
+        self._devices = None
+
+    def register_profile(self, profile: OptionConfig) -> None:
+        """Register an additional sidecar profile at runtime."""
+        # Re-registering the same profile file (e.g. after editing it) replaces
+        # the previous copy instead of leaving an earlier, lower-specificity one.
+        self.profiles = [
+            p for p in self.profiles
+            if p.path != profile.path
+            and not (profile.id and p.id == profile.id)
+        ]
+        self.profiles.append(profile)
+        self.profiles.sort(key=_profile_specificity, reverse=True)
+        self._profile_by_name[profile.path.name] = profile
+        self._devices = None

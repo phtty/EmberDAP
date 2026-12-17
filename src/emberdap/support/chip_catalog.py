@@ -3,7 +3,7 @@
 """ChipDatabase-compatible facade backed by a SupportRegistry."""
 from __future__ import annotations
 
-from ..chips import ChipInfo, ChipDatabase, _int
+from ..chips import ChipCapabilities, ChipInfo, ChipDatabase, _int
 from ..option_bytes import OptionConfig, load_option_config
 from .registry import SupportRegistry
 
@@ -94,7 +94,23 @@ class PackChipDatabase:
         prof = self.option_profile(chip)
         if prof is None:
             return None
-        return self.registry.adapter_for_profile(prof)
+        adapter = self.registry.adapter_for_chip(chip)
+        if adapter is None:
+            return None
+        return adapter if adapter.supports(chip, prof) else None
+
+    def capabilities(self, chip: ChipInfo) -> ChipCapabilities:
+        profile = self.option_profile(chip)
+        adapter = self.option_adapter(chip)
+        return ChipCapabilities(
+            flash=bool(chip.algoprog),
+            option_bytes=bool(
+                profile is not None and profile.option_bytes and adapter is not None
+            ),
+            uid=bool(chip.uid_addr and chip.uid_size),
+            profile=profile is not None,
+            adapter=adapter.adapter_id if adapter is not None else "",
+        )
 
     def profile_details(self) -> list[dict]:
         out = []

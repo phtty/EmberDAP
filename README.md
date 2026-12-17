@@ -123,6 +123,10 @@ Windows 下 CMSIS-DAP v2 探针需要 WinUSB 驱动（DAPLink/官方工具通常
 与可注入 Adapter 适配选项字节：
 
 - 当前支持范围：**STM32F4、STM32H7、AT32F455、GD32H7**
+- 分层能力：CMSIS-Pack 提供器件/内存/FLM；Profile 负责匹配范围、UID/AP 与可选
+  选项字节字段；OptionByteAdapter 负责选项字节硬件读写。新增芯片族做基础烧录时
+  只需导入官方 `.pack` + 添加匹配 Profile（无需写 Adapter 代码），选项字节功能
+  再按需提供 Adapter
 - 入口：**设置 → 芯片支持包(&P)...**，支持导入/移除 `.pack`；支持包保存在
   `%LOCALAPPDATA%\EmberDAP\packs`（Linux 为 `~/.config/emberdap/packs`）
 - 侧载 Profile 位于 `profiles/`，描述选项字节字段、布局、匹配规则、UID/AP

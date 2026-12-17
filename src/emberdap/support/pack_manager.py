@@ -8,7 +8,12 @@ from pathlib import Path
 
 from .bootstrap import build_pack_database
 from .chip_catalog import PackChipDatabase
-from .paths import pack_cache_dir, user_packs_dir
+from .paths import (
+    builtin_profiles_dirs,
+    pack_cache_dir,
+    user_packs_dir,
+    user_profiles_dir,
+)
 
 
 class SupportPackManager:
@@ -29,9 +34,27 @@ class SupportPackManager:
 
     def database(self) -> PackChipDatabase:
         files = self.pack_files()
+        dirs = list(self.profile_dirs) if self.profile_dirs else list(builtin_profiles_dirs())
+        dirs.append(user_profiles_dir())
+        prof_entries = []
+        seen = set()
+        for d in dirs:
+            if not d.is_dir():
+                continue
+            for p in sorted(d.rglob("*.json")):
+                rp = p.resolve()
+                if rp in seen:
+                    continue
+                seen.add(rp)
+                try:
+                    st = p.stat()
+                    prof_entries.append((str(rp), st.st_size, st.st_mtime_ns))
+                except OSError:
+                    pass
         key = (
             str(self.packs_dir.resolve()),
             tuple((p.name, p.stat().st_size, p.stat().st_mtime_ns) for p in files),
+            tuple(prof_entries),
         )
         if self._db_cache is not None and key == self._db_cache_key:
             return self._db_cache

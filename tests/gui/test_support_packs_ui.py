@@ -88,7 +88,7 @@ def main() -> None:
             assert win._using_packs
             assert win.chip is not None
             assert win.chip.adapter_id == "stm32f4"
-            assert win.chip.profile_id == "stm32f4"
+            assert win.chip.profile_id.startswith("stm32f4_")
             prof = win.db.option_profile(win.chip)
             adapter = win.db.option_adapter(win.chip)
             assert prof is not None and adapter is not None

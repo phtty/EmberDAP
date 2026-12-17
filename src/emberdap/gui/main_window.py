@@ -1274,7 +1274,7 @@ class MainWindow(QMainWindow):
             return
         chip = self.chip
         if chip.uid_addr == 0 or chip.uid_size == 0:
-            self.log(f"{chip.model} 无 UID 地址")
+            self.log(f"{chip.model} 无 UID 地址（当前 Profile 未提供 UID 配置）")
             return
 
         def job(log):
@@ -1452,6 +1452,14 @@ class MainWindow(QMainWindow):
         from .option_bytes_dialog import OptionBytesDialog
         if self.chip is None:
             QMessageBox.information(self, "提示", "请先选择芯片。")
+            return
+        caps = self.db.capabilities(self.chip) if hasattr(self.db, "capabilities") else None
+        if caps is not None and not caps.option_bytes:
+            QMessageBox.information(
+                self, "提示",
+                "当前芯片族尚未配置选项字节 Profile/Adapter，仅支持基础烧录功能。",
+            )
+            self.log(f"{self.chip.model} 未配置选项字节 Profile/Adapter")
             return
         cfg_path = self.db.obconfig_path(self.chip.obconfig) if self.chip.obconfig else None
         opt_flm = self.db.flm_path(self.chip.algooptb) if self.chip.algooptb else None

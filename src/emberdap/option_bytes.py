@@ -77,6 +77,7 @@ class OptionConfig:
     address: int
     mask: bytes = b""
     option_bytes: list[OptionByte] = field(default_factory=list)
+    id: str = ""
     adapter_id: str = ""
     match: dict[str, Any] = field(default_factory=dict)
     uid_addr: int = 0
@@ -123,7 +124,7 @@ class OptionConfig:
     def matches(self, chip: Any) -> bool:
         """Return True if this profile matches a chip (vendor/family/device globs)."""
         match = self.match or {}
-        if not match or not self.adapter_id:
+        if not match:
             return False
         vendors = match.get("vendors") or match.get("vendor") or []
         families = match.get("families") or match.get("family") or match.get("series") or []
@@ -169,10 +170,15 @@ def load_option_config(path: Path | str | None) -> OptionConfig | None:
         raw = json.loads(p.read_text(encoding="utf-8"))
     except Exception:
         return None
-    if not isinstance(raw, dict) or not isinstance(raw.get("option_bytes"), list):
+    if not isinstance(raw, dict):
+        return None
+    has_option_bytes = "option_bytes" in raw
+    if has_option_bytes and not isinstance(raw.get("option_bytes"), list):
+        return None
+    if not has_option_bytes and not (raw.get("match") or raw.get("adapter") or raw.get("uid")):
         return None
     obs: list[OptionByte] = []
-    for ob in raw["option_bytes"]:
+    for ob in (raw.get("option_bytes") or []):
         if not isinstance(ob, dict):
             continue
         fields: list[OptionField] = []
@@ -208,12 +214,13 @@ def load_option_config(path: Path | str | None) -> OptionConfig | None:
     except Exception:
         mask = b""
     uid = raw.get("uid") if isinstance(raw.get("uid"), dict) else {}
-    known = {"address", "mask", "option_bytes", "adapter", "match", "uid", "ap"}
+    known = {"address", "mask", "option_bytes", "id", "adapter", "match", "uid", "ap"}
     return OptionConfig(
         path=p,
         address=_int(raw.get("address")),
         mask=mask,
         option_bytes=obs,
+        id=str(raw.get("id") or ""),
         adapter_id=str(raw.get("adapter") or ""),
         match=raw.get("match") if isinstance(raw.get("match"), dict) else {},
         uid_addr=_int(uid.get("addr")),

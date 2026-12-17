@@ -64,6 +64,32 @@ class FakeLoader:
         )
 
 
+def _make_minimal_pack(tmp: Path) -> Path:
+    pdsc = """<?xml version="1.0" encoding="UTF-8"?>
+<package schemaVersion="1.4" xmlns:xs="http://www.w3.org/2001/XMLSchema-instance">
+  <vendor>TestVendor</vendor><name>TestPack</name>
+  <description>Minimal test pack</description><url>https://example.invalid</url>
+  <releases><release version="1.0.0">initial</release></releases>
+  <devices>
+    <family Dfamily="TestFamily" Dvendor="TestVendor:1">
+      <device Dname="TESTCHIP1">
+        <memory name="Flash" access="rx" start="0x08000000" size="0x10000" default="1" startup="1"/>
+        <memory name="RAM" access="rwx" start="0x20000000" size="0x4000" default="1"/>
+        <algorithm name="Flash/test.FLM" start="0x08000000" size="0x10000" default="1"/>
+        <algorithm name="Flash/test_OPT.FLM" start="0x1FFFC000" size="0x4" default="0"/>
+      </device>
+    </family>
+  </devices>
+</package>
+"""
+    pack = tmp / "TestVendor.TestPack.1.0.0.pack"
+    with zipfile.ZipFile(pack, "w") as z:
+        z.writestr("TestVendor.TestPack.pdsc", pdsc)
+        z.writestr("Flash/test.FLM", b"FAKE-FLM-MAIN")
+        z.writestr("Flash/test_OPT.FLM", b"FAKE-FLM-OPT")
+    return pack
+
+
 class SupportCoreTests(unittest.TestCase):
     def test_container_collections_and_singletons(self):
         c = Container()
@@ -125,31 +151,114 @@ class SupportCoreTests(unittest.TestCase):
             self.assertIsNotNone(db.option_profile(chip))
             self.assertIsInstance(db.option_adapter(chip), FakeAdapter)
 
-    def test_cmsis_pack_loader_minimal_pack(self):
-        pdsc = """<?xml version="1.0" encoding="UTF-8"?>
-<package schemaVersion="1.4" xmlns:xs="http://www.w3.org/2001/XMLSchema-instance">
-  <vendor>TestVendor</vendor><name>TestPack</name>
-  <description>Minimal test pack</description><url>https://example.invalid</url>
-  <releases><release version="1.0.0">initial</release></releases>
-  <devices>
-    <family Dfamily="TestFamily" Dvendor="TestVendor:1">
-      <device Dname="TESTCHIP1">
-        <memory name="Flash" access="rx" start="0x08000000" size="0x10000" default="1" startup="1"/>
-        <memory name="RAM" access="rwx" start="0x20000000" size="0x4000" default="1"/>
-        <algorithm name="Flash/test.FLM" start="0x08000000" size="0x10000" default="1"/>
-        <algorithm name="Flash/test_OPT.FLM" start="0x1FFFC000" size="0x4" default="0"/>
-      </device>
-    </family>
-  </devices>
-</package>
-"""
+    def test_minimal_profile_without_adapter_enables_basic_flash(self):
+        """Pack + matching Profile (no adapter / no option bytes) is enough
+        to admit a chip for basic flash/erase/verify operations."""
         with tempfile.TemporaryDirectory() as td:
             tmp = Path(td)
-            pack = tmp / "TestVendor.TestPack.1.0.0.pack"
-            with zipfile.ZipFile(pack, "w") as z:
-                z.writestr("TestVendor.TestPack.pdsc", pdsc)
-                z.writestr("Flash/test.FLM", b"FAKE-FLM-MAIN")
-                z.writestr("Flash/test_OPT.FLM", b"FAKE-FLM-OPT")
+            prof_dir = tmp / "profiles"
+            prof_dir.mkdir()
+            (prof_dir / "newfam.json").write_text(json.dumps({
+                "id": "newfam_basic",
+                "match": {"vendors": ["TestVendor"], "families": ["TESTFAM"]},
+                "uid": {"addr": "0x1FFF0000", "size": 12},
+                "ap": 0,
+            }), encoding="utf-8")
+            c = Container()
+            c.register_collection_item(SupportPackLoader, FakeLoader([_demo_chip()]))
+            reg = SupportRegistry.from_directories(
+                c.resolve_all(SupportPackLoader), c.resolve_all(OptionByteAdapter),
+                [prof_dir], [], tmp / "cache",
+            )
+            reg.load_pack(tmp / "x.pack")
+            db = PackChipDatabase(reg)
+            chips = db.find("TESTCHIP1")
+            self.assertEqual(len(chips), 1)
+            chip = chips[0]
+            self.assertEqual(chip.profile_id, "newfam_basic")
+            self.assertEqual(chip.adapter_id, "")
+            self.assertEqual(chip.uid_addr, 0x1FFF0000)
+            self.assertEqual(chip.uid_size, 12)
+            self.assertIsNotNone(db.option_profile(chip))
+            self.assertIsNone(db.option_adapter(chip))
+            caps = db.capabilities(chip)
+            self.assertTrue(caps.flash)
+            self.assertTrue(caps.profile)
+            self.assertTrue(caps.uid)
+            self.assertFalse(caps.option_bytes)
+            self.assertEqual(caps.adapter, "")
+            # Basic FLM resolution still works without any code changes.
+            self.assertEqual(chip.algoprog[0].algorithm, "test.FLM")
+
+    def test_profile_with_unregistered_adapter_keeps_basic_support(self):
+        with tempfile.TemporaryDirectory() as td:
+            tmp = Path(td)
+            prof_dir = tmp / "profiles"
+            prof_dir.mkdir()
+            (prof_dir / "newfam_ob.json").write_text(json.dumps({
+                "id": "newfam_ob",
+                "adapter": "not_registered_yet",
+                "match": {"vendors": ["TestVendor"], "families": ["TESTFAM"]},
+                "option_bytes": [{
+                    "name": "OPT", "size": 8,
+                    "fields": [{"name": "X", "type": "edit", "bits": [7, 0], "default": "0"}],
+                }],
+            }), encoding="utf-8")
+            c = Container()
+            c.register_collection_item(SupportPackLoader, FakeLoader([_demo_chip()]))
+            reg = SupportRegistry.from_directories(
+                c.resolve_all(SupportPackLoader), c.resolve_all(OptionByteAdapter),
+                [prof_dir], [], tmp / "cache",
+            )
+            reg.load_pack(tmp / "x.pack")
+            chip = PackChipDatabase(reg).find("TESTCHIP1")[0]
+            self.assertEqual(chip.adapter_id, "")
+            self.assertEqual(chip.profile_id, "newfam_ob")
+            caps = PackChipDatabase(reg).capabilities(chip)
+            self.assertFalse(caps.option_bytes)
+            self.assertTrue(caps.flash)
+
+    def test_profile_matches_without_adapter_and_runtime_registration(self):
+        prof = load_option_config(ROOT / "profiles" / "gd32h7" / "gd32h7_opt.json")
+        self.assertIsNotNone(prof)
+        prof.adapter_id = ""
+        chip = _demo_chip("GigaDevice(兆易创新)", "GD32H737", "GD32H7xx Series", "GD32H737VG")
+        self.assertTrue(prof.matches(chip))
+        with tempfile.TemporaryDirectory() as td:
+            tmp = Path(td)
+            reg = SupportRegistry([FakeLoader([chip])], [], [], tmp / "cache")
+            reg.load_pack(tmp / "x.pack")
+            self.assertEqual(reg.devices(), [])
+            reg.register_profile(prof)
+            chips = reg.devices()
+            self.assertEqual(len(chips), 1)
+            self.assertEqual(chips[0].adapter_id, "")
+
+            class DummyAdapter:
+                adapter_id = "dummy"
+                display_name = "Dummy"
+                def supports(self, chip, profile):
+                    return profile.adapter_id == self.adapter_id
+                def read(self, target, chip, profile):
+                    from emberdap.support.interfaces import OptionByteResult
+                    return OptionByteResult([])
+                def write(self, target, chip, profile, words, *, flm_path=None, reset_after=True):
+                    from emberdap.support.interfaces import OptionByteResult
+                    return OptionByteResult(words)
+                def read_source(self, chip, profile):
+                    return "dummy"
+
+            prof2 = load_option_config(ROOT / "profiles" / "gd32h7" / "gd32h7_opt.json")
+            prof2.adapter_id = "dummy"
+            reg.register_adapter(DummyAdapter())
+            reg.register_profile(prof2)
+            chips = reg.devices()
+            self.assertTrue(any(c.adapter_id == "dummy" for c in chips))
+
+    def test_cmsis_pack_loader_minimal_pack(self):
+        with tempfile.TemporaryDirectory() as td:
+            tmp = Path(td)
+            pack = _make_minimal_pack(tmp)
             loaded = CmsisPackLoader().load(pack, tmp / "cache")
             self.assertEqual(len(loaded.devices), 1)
             dev = loaded.devices[0]
@@ -160,6 +269,37 @@ class SupportCoreTests(unittest.TestCase):
             self.assertTrue(loaded.algorithms["test.FLM"].is_file())
             self.assertEqual(loaded.algorithms["test.FLM"].read_bytes(), b"FAKE-FLM-MAIN")
 
+    def test_real_cmsis_pack_plus_minimal_profile_without_adapter(self):
+        """End-to-end: real CMSIS-Pack + minimal Profile JSON (no adapter code)
+        provides a selectable/flash-capable chip."""
+        with tempfile.TemporaryDirectory() as td:
+            tmp = Path(td)
+            pack = _make_minimal_pack(tmp)
+            prof_dir = tmp / "profiles"
+            prof_dir.mkdir()
+            (prof_dir / "minimal.json").write_text(json.dumps({
+                "id": "minimal_basic",
+                "match": {"vendors": ["TestVendor"], "families": ["Test*"]},
+                "uid": {"addr": "0x1FFF0000", "size": 12},
+                "ap": 0,
+            }), encoding="utf-8")
+            c = build_container()
+            reg = SupportRegistry.from_directories(
+                c.resolve_all(SupportPackLoader), [],
+                [prof_dir], [pack], tmp / "cache",
+            )
+            self.assertEqual(reg.errors, [])
+            db = PackChipDatabase(reg)
+            chips = db.find("TESTCHIP1")
+            self.assertEqual(len(chips), 1)
+            chip = chips[0]
+            self.assertEqual(chip.adapter_id, "")
+            self.assertEqual(chip.profile_id, "minimal_basic")
+            caps = db.capabilities(chip)
+            self.assertTrue(caps.flash)
+            self.assertTrue(caps.profile)
+            self.assertTrue(caps.uid)
+            self.assertFalse(caps.option_bytes)
 
 class FakeRegsTarget:
     """Small register/memory model for adapter unit tests."""

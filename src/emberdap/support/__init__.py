@@ -2,6 +2,7 @@
 # Copyright (C) 2026 EmberDAP contributors
 """Modular chip support-pack and option-byte adapter subsystem."""
 
+from ..chips import ChipCapabilities
 from .bootstrap import build_container, build_pack_database, build_registry
 from .chip_catalog import PackChipDatabase
 from .container import Container
@@ -18,6 +19,7 @@ from .registry import SupportRegistry
 
 __all__ = [
     "Container",
+    "ChipCapabilities",
     "ChipProvider",
     "LoadedPack",
     "OptionByteAdapter",

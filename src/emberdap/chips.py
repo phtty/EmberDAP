@@ -38,6 +38,17 @@ class AlgoProgram:
 
 
 @dataclass(frozen=True)
+class ChipCapabilities:
+    """Feature availability derived from pack + profile + adapter layers."""
+
+    flash: bool
+    option_bytes: bool = False
+    uid: bool = False
+    profile: bool = False
+    adapter: str = ""
+
+
+@dataclass(frozen=True)
 class ChipInfo:
     vendor: str
     series: str
@@ -127,6 +138,16 @@ class ChipDatabase:
         if not isinstance(info, dict):
             return None
         return self._to_chip(vendor, series, model, info)
+
+    def capabilities(self, chip: ChipInfo) -> ChipCapabilities:
+        """Capability view for the legacy asset provider."""
+        return ChipCapabilities(
+            flash=bool(chip.algoprog),
+            option_bytes=bool(chip.obconfig and chip.algooptb),
+            uid=bool(chip.uid_addr and chip.uid_size),
+            profile=bool(chip.obconfig),
+            adapter="legacy" if chip.algooptb else "",
+        )
 
     def find(self, model: str) -> list[ChipInfo]:
         key = model.strip().lower()

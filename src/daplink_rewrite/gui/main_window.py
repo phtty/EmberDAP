@@ -132,7 +132,7 @@ class MainWindow(QMainWindow):
         # ---------- actions ----------
         self.act_open = _make_action(self, "open", "打开固件(&O)...", self.open_firmware)
         self.act_open.setShortcut(QKeySequence.Open)
-        self.act_open.setToolTip("打开 HEX / BIN 固件文件")
+        self.act_open.setToolTip("打开 HEX / BIN / ELF / AXF 固件文件")
         self.act_merge = _make_action(self, "merge", "合并固件(&M)...", self.merge_firmware)
         self.act_save = _make_action(self, "save", "保存固件(&S)...", self.save_firmware)
         self.act_exit = _make_action(self, "exit", "退出(&X)", self.close)
@@ -390,7 +390,7 @@ class MainWindow(QMainWindow):
         ph_title = QLabel("还没有打开文件")
         ph_title.setObjectName("placeholderTitle")
         ph_title.setAlignment(Qt.AlignCenter)
-        ph_sub = QLabel("支持 BIN / HEX 文件，可同时打开多个文件并在标签页间切换")
+        ph_sub = QLabel("支持 BIN / HEX / ELF / AXF 文件，可同时打开多个文件并在标签页间切换")
         ph_sub.setObjectName("placeholderSubtitle")
         ph_sub.setAlignment(Qt.AlignCenter)
         ph_sub.setWordWrap(True)

@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # Copyright (C) 2026 EmberDAP contributors
-"""Offline regression tests for the DAPLinkUtility rewrite core."""
+"""Offline regression tests for the EmberDAP core."""
 from __future__ import annotations
 
 import pathlib

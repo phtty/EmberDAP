@@ -8,7 +8,7 @@ from daplink_rewrite.dap import CmsisDapProbe
 from daplink_rewrite.target import CortexMTarget
 RTT_MAGIC = b"SEGGER RTT\x00\x00\x00\x00\x00\x00"
 app = QApplication(sys.argv)
-win = MainWindow(r"D:\WorkSpace\Source\DAPLinkUtility\rewrite\assets")
+win = MainWindow(r"D:\WorkSpace\Source\EmberDAP\rewrite\assets")
 chip = win.chip
 print("chip:", chip.model, "ram 0x%08X+0x%X" % (chip.rambase, chip.ramsize))
 # 1) raw scan & control block info

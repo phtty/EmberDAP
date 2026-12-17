@@ -69,6 +69,8 @@ class MainWindow(QMainWindow):
         self._using_packs = False
         self._pack_errors: list[tuple[str, str]] = []
         self._pack_summary = ""
+        from ..support.pack_manager import SupportPackManager
+        self._pack_manager = SupportPackManager()
         self.db = self._create_database()
         self.chip: ChipInfo | None = None
         self.algo: FlashAlgo | None = None
@@ -546,12 +548,8 @@ class MainWindow(QMainWindow):
         self._pack_errors = []
         self._pack_summary = ""
         try:
-            from ..support.bootstrap import build_pack_database
-            from ..support.paths import user_packs_dir
-
-            packs_dir = user_packs_dir()
-            if any(packs_dir.glob("*.pack")):
-                pdb = build_pack_database(packs_dir=packs_dir)
+            if any(self._pack_manager.packs_dir.glob("*.pack")):
+                pdb = self._pack_manager.database()
                 stats = pdb.stats()
                 if stats["models"] > 0:
                     self._using_packs = True
@@ -572,11 +570,9 @@ class MainWindow(QMainWindow):
         return ChipDatabase(self.assets_dir)
 
     def _open_support_packs_dialog(self) -> None:
-        from ..support.pack_manager import SupportPackManager
         from .support_packs_dialog import SupportPacksDialog
 
-        manager = SupportPackManager()
-        dlg = SupportPacksDialog(self, manager=manager, current_db=self.db)
+        dlg = SupportPacksDialog(self, manager=self._pack_manager, current_db=self.db)
         dlg.exec()
         if dlg.changed:
             self._reload_database()

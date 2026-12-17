@@ -74,7 +74,7 @@ class PackChipDatabase:
     def stats(self) -> dict[str, int]:
         vendors = len(self._by_vendor)
         series = sum(len(s) for s in self._by_vendor.values())
-        models = len(self._chips)
+        models = len(self._by_key)
         return {"vendors": vendors, "series": series, "models": models}
 
     def flm_path(self, algorithm: str):

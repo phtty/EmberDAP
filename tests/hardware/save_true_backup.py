@@ -4,7 +4,7 @@ import hashlib, pathlib, shutil
 from daplink_rewrite.flm import parse_flm
 from daplink_rewrite.dap import CmsisDapProbe
 from daplink_rewrite.target import CortexMTarget
-root = pathlib.Path(r"D:\WorkSpace\Source\DAPLinkUtility")
+root = pathlib.Path(r"D:\WorkSpace\Source\EmberDAP")
 evid = root/"work"/"daplink-utility"/"evidence"
 algo = parse_flm(root/"rewrite"/"assets"/"flm"/"STM32F4xx_1024.FLM")
 img = algo.image

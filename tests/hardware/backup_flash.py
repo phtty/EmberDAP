@@ -5,7 +5,7 @@ from daplink_rewrite.dap import CmsisDapProbe
 from daplink_rewrite.target import CortexMTarget
 from daplink_rewrite.chips import ChipDatabase
 from daplink_rewrite.flm import parse_flm
-root = pathlib.Path(r"D:\WorkSpace\Source\DAPLinkUtility")
+root = pathlib.Path(r"D:\WorkSpace\Source\EmberDAP")
 db = ChipDatabase(root/"rewrite"/"assets")
 chip = db.find("STM32F407xG")[0]
 algo = parse_flm(db.flm_path(chip.algoprog[0].algorithm))

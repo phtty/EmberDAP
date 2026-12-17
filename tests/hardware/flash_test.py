@@ -19,7 +19,7 @@ from daplink_rewrite.flm import parse_flm
 from daplink_rewrite.flash_runner import FlashProgrammer
 from daplink_rewrite.target import CortexMTarget
 
-ROOT = pathlib.Path(r"D:\WorkSpace\Source\DAPLinkUtility")
+ROOT = pathlib.Path(r"D:\WorkSpace\Source\EmberDAP")
 EVID = ROOT / "work" / "daplink-utility" / "evidence"
 BACKUP = EVID / "flash-backup-STM32F407xG-310018000347353139343839.bin"
 

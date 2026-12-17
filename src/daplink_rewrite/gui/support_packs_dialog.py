@@ -8,8 +8,9 @@ from pathlib import Path
 from PySide6.QtCore import Qt, QUrl
 from PySide6.QtGui import QDesktopServices
 from PySide6.QtWidgets import (
-    QAbstractItemView, QDialog, QFileDialog, QHBoxLayout, QHeaderView, QLabel,
-    QMessageBox, QPushButton, QTableWidget, QTableWidgetItem, QVBoxLayout,
+    QAbstractItemView, QApplication, QDialog, QFileDialog, QHBoxLayout,
+    QHeaderView, QLabel, QMessageBox, QPushButton, QTableWidget,
+    QTableWidgetItem, QVBoxLayout,
 )
 
 from ..support.pack_manager import SupportPackManager
@@ -56,6 +57,8 @@ class SupportPacksDialog(QDialog):
         row = QHBoxLayout()
         self.btn_import = QPushButton("导入支持包(.pack)...")
         self.btn_import.clicked.connect(self.import_packs)
+        self.btn_import_dir = QPushButton("导入目录...")
+        self.btn_import_dir.clicked.connect(self.import_directory)
         self.btn_remove = QPushButton("移除选中")
         self.btn_remove.clicked.connect(self.remove_selected)
         self.btn_open = QPushButton("打开支持包目录")
@@ -65,6 +68,7 @@ class SupportPacksDialog(QDialog):
         self.btn_close = QPushButton("关闭")
         self.btn_close.clicked.connect(self.accept)
         row.addWidget(self.btn_import)
+        row.addWidget(self.btn_import_dir)
         row.addWidget(self.btn_remove)
         row.addWidget(self.btn_open)
         row.addWidget(self.btn_refresh)
@@ -130,10 +134,31 @@ class SupportPacksDialog(QDialog):
         )
         if not paths:
             return
+        self._import_paths([Path(p) for p in paths])
+
+    def import_directory(self) -> None:
+        directory = QFileDialog.getExistingDirectory(
+            self, "选择包含 .pack 支持包的目录", str(Path.home()),
+        )
+        if not directory:
+            return
+        paths = sorted(Path(directory).glob("*.pack"))
+        if not paths:
+            QMessageBox.information(self, "提示", "该目录下没有找到 *.pack 文件。")
+            return
+        self._import_paths(paths)
+
+    def _import_paths(self, paths: list[Path]) -> None:
+        QApplication.setOverrideCursor(Qt.WaitCursor)
+        try:
+            self._do_import_paths(paths)
+        finally:
+            QApplication.restoreOverrideCursor()
+
+    def _do_import_paths(self, paths: list[Path]) -> None:
         imported: list[Path] = []
         errors: list[str] = []
-        for raw in paths:
-            src = Path(raw)
+        for src in paths:
             try:
                 imported.append(self.manager.import_pack(src))
             except Exception as exc:
@@ -142,21 +167,31 @@ class SupportPacksDialog(QDialog):
             QMessageBox.warning(self, "导入失败", "\n".join(errors))
         if imported:
             db = self.manager.database()
-            supported = db.stats()["models"]
-            if supported == 0:
-                # Remove packs that produced no supported device/profile match.
-                for p in imported:
-                    try:
-                        self.manager.remove_pack(p)
-                    except Exception:
-                        pass
+            # Only discard files that failed to parse as CMSIS-Packs.  Valid
+            # packs with no matching Profile/Adapter are kept so users can
+            # verify parsing and later add adapters/profiles without re-import.
+            bad_paths = {Path(p).resolve() for p, _err in db.registry.errors}
+            good_imported = [p for p in imported if p.resolve() not in bad_paths]
+            bad_imported = [p for p in imported if p.resolve() in bad_paths]
+            for p in bad_imported:
+                try:
+                    self.manager.remove_pack(p)
+                except Exception:
+                    pass
+            if bad_imported:
                 QMessageBox.warning(
-                    self, "不支持的支持包",
-                    "已导入的 .pack 中没有可匹配当前内置 Profile/Adapter 的器件，"
-                    "请确认文件是否正确，或等待添加对应芯片系列的适配器。",
+                    self, "部分支持包解析失败",
+                    "以下文件不是有效的 CMSIS-Pack，已移除：\n" +
+                    "\n".join(p.name for p in bad_imported),
                 )
-            else:
+            if good_imported:
                 self.changed = True
+                if db.stats()["models"] == 0:
+                    QMessageBox.information(
+                        self, "已导入（暂无适配型号）",
+                        "支持包已保存并可被解析，但其中没有匹配当前内置 Profile/Adapter 的型号。\n"
+                        "当前可选器件仍受已注册适配器范围限制；后续添加对应 Adapter/Profile 即可直接使用。",
+                    )
         self.refresh()
 
     def remove_selected(self) -> None:

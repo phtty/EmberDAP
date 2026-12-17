@@ -21,16 +21,28 @@ class SupportPackManager:
         self.packs_dir.mkdir(parents=True, exist_ok=True)
         self.cache_dir = Path(cache_dir) if cache_dir is not None else pack_cache_dir()
         self.profile_dirs = profile_dirs
+        self._db_cache_key = None
+        self._db_cache: PackChipDatabase | None = None
 
     def pack_files(self) -> list[Path]:
         return sorted(self.packs_dir.glob("*.pack"))
 
     def database(self) -> PackChipDatabase:
-        return build_pack_database(
+        files = self.pack_files()
+        key = (
+            str(self.packs_dir.resolve()),
+            tuple((p.name, p.stat().st_size, p.stat().st_mtime_ns) for p in files),
+        )
+        if self._db_cache is not None and key == self._db_cache_key:
+            return self._db_cache
+        db = build_pack_database(
             packs_dir=self.packs_dir,
             profile_dirs=self.profile_dirs,
             cache_dir=self.cache_dir,
         )
+        self._db_cache = db
+        self._db_cache_key = key
+        return db
 
     def import_pack(self, source: Path) -> Path:
         source = Path(source)
@@ -40,6 +52,8 @@ class SupportPackManager:
         tmp_dest = dest.with_suffix(".pack.importing")
         shutil.copy2(source, tmp_dest)
         tmp_dest.replace(dest)
+        self._db_cache = None
+        self._db_cache_key = None
         return dest
 
     def remove_pack(self, path: Path) -> None:
@@ -48,3 +62,5 @@ class SupportPackManager:
             raise ValueError("只能移除用户支持包目录中的文件")
         if path.is_file():
             path.unlink()
+        self._db_cache = None
+        self._db_cache_key = None

@@ -22,7 +22,7 @@ from daplink_rewrite.option_hw import (
     STM32F4_OPTCR_ADDR, write_option_words,
 )
 
-ROOT = pathlib.Path(r"D:\WorkSpace\Source\DAPLinkUtility")
+ROOT = pathlib.Path(r"D:\WorkSpace\Source\EmberDAP")
 EVID = ROOT / "work" / "daplink-utility" / "evidence"
 BACKUP = EVID / "flash-backup-true-STM32F407xG-310018000347353139343839.bin"
 

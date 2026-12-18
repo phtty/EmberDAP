@@ -304,6 +304,18 @@ RAM 0x24000000/0xD0000）在 Horco CMSIS-DAP 10 MHz 下也已完成全链路验�
 缓存行粒度的重复错位。现在 `FlashProgrammer.prepare()` 会在运行 FLM 前清除
 `SCB->CCR` 的 DC/IC/BP 位，问题已彻底解决。
 
+STM32H743IITx（2048 KB，`STM32H7x_2048.FLM`，1 KB 页 / 16 × 128 KB 扇区，
+RAM 0x24000000/0x80000，CCR=0x00070200 同样启用了缓存）也在 Horco 10 MHz 下
+完成全链路验证：
+
+- 全片读取 0x200000 字节 8.2 s，备份 SHA-256：
+  `8cddf9aa84d25262cbfc3a2eb9f3f8c667a7ca8fb9af43f40b6708586ecef66f`
+- 扇区擦除 2.69 s → 编程 128 KB 并校验 9.85 s → 再次擦除 2.43 s → 原始扇区恢复
+  → 全片读取 SHA-256 一致
+- `EraseChip` 全片擦除 25.22 s，整片读取 non-FF = 0
+- 2048 页（2048 KB）全量回写 157.8 s → 复位 → 全片读取 7.8 s，SHA-256 一致
+- 选项字节与 UID 全程保持不变
+
 ## FlashProgrammer 自动重连与分块重试
 
 - `CmsisDapProbe.reconnect()`：保存探针 UID、接口和速率，关闭并重新打开同一探针

@@ -166,6 +166,11 @@ STM32H743IITx（2048 KB）也已在 Horco DAPLink 10 MHz 下完成全流程验�
 备份、128 KB 扇区擦除编程校验恢复、`EraseChip` 全片擦除、2048 页全量回写恢复，
 全片 SHA-256、选项字节与 UID 均与测试前一致。
 
+AT32F455CET7（实际 512 KB）也已在 Horco 10 MHz 下完成全流程验证；测试中第二次
+扇区擦除遇到 `target lockup`，FlashProgrammer 自动重连重试一次后成功，验证了
+自动重连机制的实际效果。整片擦除、512 页全量回写恢复后 SHA-256、选项字节与 UID
+均与测试前一致。
+
 ## 已还原的资产（assets/）
 
 - `chips_db.json` — 芯片数据库：93 个厂商、658 个系列、7031 个型号

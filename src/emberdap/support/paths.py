@@ -63,4 +63,20 @@ def builtin_profiles_dirs() -> list[Path]:
     exe = Path(sys.executable).resolve().parent
     dirs.append(exe / "profiles")
     dirs.append(exe / "_internal" / "profiles")
+    # Wheel/regular installation data-files: <prefix>/share/emberdap/profiles
+    dirs.append(Path(sys.prefix) / "share" / "emberdap" / "profiles")
     return [d for d in dirs if d.is_dir()]
+
+
+def effective_profile_dirs(profile_dirs: list[Path] | None = None) -> list[Path]:
+    """Return the profile scan roots in precedence order.
+
+    Explicit *profile_dirs* replace the built-in directories; the per-user
+    profile directory is always scanned last so a user profile with the same
+    ``id`` overrides a built-in one.
+    """
+    dirs = [Path(d) for d in profile_dirs] if profile_dirs else builtin_profiles_dirs()
+    user_dir = user_profiles_dir()
+    if user_dir not in dirs:
+        dirs.append(user_dir)
+    return dirs

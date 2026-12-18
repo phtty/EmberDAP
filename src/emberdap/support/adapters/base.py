@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import time
+from pathlib import Path
 from typing import Callable
 
 from ...chips import ChipInfo
@@ -41,15 +42,7 @@ class BaseOptionByteAdapter:
         raise NotImplementedError
 
     def write(self, target: OptionByteTransport, chip: ChipInfo,
-              profile: OptionConfig, words: list[int], *,
-              flm_path=None, reset_after: bool = True) -> OptionByteResult:
+             profile: OptionConfig, words: list[int], *,
+             flm_path: Path | None = None,
+             reset_after: bool = True) -> OptionByteResult:
         raise NotImplementedError
-
-
-def profile_masks(profile: OptionConfig) -> list[int]:
-    """Decode profile.mask into little-endian 32-bit word masks."""
-    count = len(profile.option_bytes)
-    raw = profile.mask or b""
-    if len(raw) >= 4 * count:
-        return [int.from_bytes(raw[4 * i:4 * i + 4], "little") for i in range(count)]
-    return [0xFFFFFFFF] * count

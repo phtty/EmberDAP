@@ -5,23 +5,19 @@ from __future__ import annotations
 
 import time
 
-from .dap import CmsisDapProbe, ProbeError
+from .dap import CmsisDapProbe
 
 DHCSR = 0xE000EDF0
 DCRSR = 0xE000EDF4
 DCRDR = 0xE000EDF8
-DEMCR = 0xE000EDFC
 AIRCR = 0xE000ED0C
 
 DBGKEY = 0xA05F0000
 C_DEBUGEN = 1 << 0
 C_HALT = 1 << 1
-C_STEP = 1 << 2
 S_REGRDY = 1 << 16
 S_HALT = 1 << 17
-S_SLEEP = 1 << 18
 S_LOCKUP = 1 << 19
-S_RESET_ST = 1 << 25
 
 # DCRSR register select values (ARMv7-M)
 REG_SEL = {
@@ -57,6 +53,8 @@ class CortexMTarget:
         return self.probe.mem_read_block32(addr, count)
 
     def read_memory_block8(self, addr: int, size: int) -> bytes:
+        if size <= 0:
+            return b""
         self._ensure_ap()
         start = addr & ~3
         end = (addr + size + 3) & ~3
@@ -86,16 +84,64 @@ class CortexMTarget:
         self.probe.mem_write_block32(addr, values)
 
     def write_memory_block8(self, addr: int, data: bytes) -> None:
+        """Write bytes without modifying adjacent memory bytes.
+
+        Aligned word blocks use the fast block-write path.  Unaligned edges
+        and partial trailing words are read-modify-written so untouched bytes
+        in the boundary words are preserved.
+        """
         self._ensure_ap()
         if not data:
             return
+        if addr < 0:
+            raise ValueError(f"negative memory address: {addr}")
+        payload = bytes(data)
         start = addr & ~3
-        end = (addr + len(data) + 3) & ~3
-        prefix = b"\xff" * (addr - start)
-        suffix = b"\xff" * (end - (addr + len(data)))
-        padded = prefix + data + suffix
-        words = [int.from_bytes(padded[i:i + 4], "little") for i in range(0, len(padded), 4)]
+        end = (addr + len(payload) + 3) & ~3
+        if start == addr and len(payload) % 4 == 0:
+            words = [
+                int.from_bytes(payload[i:i + 4], "little")
+                for i in range(0, len(payload), 4)
+            ]
+            self.probe.mem_write_block32(start, words)
+            return
+
+        lead = addr - start
+        tail = (addr + len(payload)) & 3
+        raw = bytearray(end - start)
+        raw[lead:lead + len(payload)] = payload
+        words = [
+            int.from_bytes(raw[i:i + 4], "little")
+            for i in range(0, len(raw), 4)
+        ]
+
+        def merge_word(old: int, word: int, lo: int, hi: int) -> int:
+            merged = bytearray(old.to_bytes(4, "little"))
+            merged[lo:hi] = word.to_bytes(4, "little")[lo:hi]
+            return int.from_bytes(merged, "little")
+
+        first_partial = lead != 0
+        last_partial = tail != 0
+        if len(words) == 1:
+            if first_partial or last_partial:
+                old = self._read_word_for_rmw(start)
+                words[0] = merge_word(old, words[0], lead, lead + len(payload))
+        else:
+            if first_partial:
+                old = self._read_word_for_rmw(start)
+                words[0] = merge_word(old, words[0], lead, 4)
+            if last_partial:
+                old = self._read_word_for_rmw(end - 4)
+                words[-1] = merge_word(old, words[-1], 0, tail)
         self.probe.mem_write_block32(start, words)
+
+    def _read_word_for_rmw(self, addr: int) -> int:
+        try:
+            return self.probe.mem_read32(addr)
+        except Exception as exc:  # noqa: BLE001
+            raise TargetError(
+                f"读取 0x{addr:08X} 以保留相邻字节失败: {type(exc).__name__}: {exc}"
+            ) from exc
 
     # ---- debug control ----------------------------------------------------
     def read_dhcsr(self) -> int:

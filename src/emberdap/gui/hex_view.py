@@ -67,6 +67,7 @@ class HexDocument:
 
 class HexViewWidget(QWidget):
     documentChanged = Signal()
+    documentSaved = Signal()
     message = Signal(str)
 
     def __init__(self, doc: HexDocument, parent=None):
@@ -327,13 +328,15 @@ class HexViewWidget(QWidget):
             if not p:
                 return
             try:
-                self.doc.build_firmware()
+                if self.doc.firmware is None:
+                    self.doc.build_firmware()
                 if p.lower().endswith(".bin"):
                     self.doc.firmware.save_bin(p)
                 else:
                     self.doc.firmware.save_hex(p)
                 self.doc.dirty = False
                 self.message.emit(f"已保存: {p}")
+                self.documentSaved.emit()
             except Exception as exc:  # noqa: BLE001
                 QMessageBox.warning(self, "保存失败", f"{type(exc).__name__}: {exc}")
             return
@@ -345,12 +348,15 @@ class HexViewWidget(QWidget):
             self.doc.path = path
             self.doc.filename = path.name
         try:
-            if self.doc.fmt == "hex" or path.suffix.lower() in (".hex", ".ihex"):
-                self.doc.build_firmware()
+            suffix = path.suffix.lower()
+            if suffix in (".hex", ".ihex") or (self.doc.fmt == "hex" and suffix != ".bin"):
+                if self.doc.firmware is None:
+                    self.doc.build_firmware()
                 self.doc.firmware.save_hex(path)
             else:
                 path.write_bytes(bytes(self.doc.data))
             self.doc.dirty = False
             self.message.emit(f"已保存: {path}")
+            self.documentSaved.emit()
         except Exception as exc:  # noqa: BLE001
             QMessageBox.warning(self, "保存失败", f"{type(exc).__name__}: {exc}")

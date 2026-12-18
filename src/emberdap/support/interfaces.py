@@ -26,7 +26,7 @@ class OptionByteResult:
 
 @dataclass
 class LoadedPack:
-    """Parsed contents of a support pack (.pack) or legacy provider."""
+    """Parsed contents of a CMSIS support pack (.pack)."""
 
     name: str
     vendor: str

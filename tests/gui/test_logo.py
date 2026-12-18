@@ -3,25 +3,21 @@
 """Regression test: vector logo assets, app icon and window header logo."""
 from __future__ import annotations
 
+import sys
 from pathlib import Path as _Path
-import sys as _sys
-import tempfile
-from unittest.mock import patch
 
-_sys.path.insert(0, str(_Path(__file__).resolve().parent))
-from _common import ASSETS, ROOT  # noqa: E402
+sys.path.insert(0, str(_Path(__file__).resolve().parent))
+from _common import ROOT, fixture_home  # noqa: E402
 
-from PySide6.QtCore import QSettings, QSize
-from PySide6.QtWidgets import QApplication
-from PySide6.QtSvg import QSvgRenderer
+from PySide6.QtCore import QSize  # noqa: E402
+from PySide6.QtWidgets import QApplication  # noqa: E402
+from PySide6.QtSvg import QSvgRenderer  # noqa: E402
 
-import emberdap.gui.main_window as _mw_mod  # noqa: E402
-from emberdap.gui.main_window import MainWindow  # noqa: E402
 from emberdap.gui.logo import logo_path, logo_pixmap, make_app_icon  # noqa: E402
 
 
 def test_logo() -> None:
-    app = QApplication.instance() or QApplication(_sys.argv)
+    app = QApplication.instance() or QApplication(sys.argv)
     branding = ROOT / "assets" / "branding"
     assert (ROOT / "logo.svg").is_file()
     assert (branding / "logo.svg").is_file()
@@ -52,13 +48,11 @@ def test_logo() -> None:
     sizes = set(icon.availableSizes())
     assert QSize(16, 16) in sizes and QSize(32, 32) in sizes and QSize(256, 256) in sizes
 
-    with tempfile.TemporaryDirectory(prefix="emberdap-logo-test-") as td:
-        ini = str(_Path(td) / "settings.ini")
-        with patch("emberdap.gui.main_window.CmsisDapProbe.list_devices",
-                   staticmethod(lambda: [])), \
-             patch.object(_mw_mod, "QSettings",
-                          lambda *a, **k: QSettings(ini, QSettings.IniFormat)):
-            win = MainWindow(ASSETS)
+    with fixture_home():
+        from emberdap.gui.main_window import MainWindow
+
+        win = MainWindow()
+        try:
             win.show()
             app.processEvents()
             assert not win.windowIcon().isNull()
@@ -68,6 +62,7 @@ def test_logo() -> None:
             win._apply_theme(True)
             app.processEvents()
             assert win.logo_label.pixmap().cacheKey() != light_key
+        finally:
             win.close()
             app.processEvents()
 

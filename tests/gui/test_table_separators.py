@@ -8,15 +8,13 @@ verify visible vertical separators (accounting for devicePixelRatio).
 """
 from __future__ import annotations
 
-import os
 import sys
-import tempfile
 from pathlib import Path
 from types import SimpleNamespace
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tests" / "gui"))
-from _common import ASSETS, OUT  # noqa: E402
+from _common import ensure_ui_evidence_dir, fixture_home  # noqa: E402
 
 sys.path.insert(0, str(ROOT / "src"))
 from PySide6.QtCore import QPoint  # noqa: E402
@@ -341,22 +339,20 @@ def main() -> None:
     app.setStyle("Fusion")
     app.setQuitOnLastWindowClosed(False)
 
-    old_home = os.environ.get("EMBERDAP_HOME")
-    old_legacy = os.environ.get("EMBERDAP_LEGACY_ASSETS")
     old_qss = app.styleSheet()
     try:
-        with tempfile.TemporaryDirectory(prefix="emberdap_separators_") as td:
-            tmp = Path(td)
-            os.environ["EMBERDAP_HOME"] = str(tmp / "home")
-            os.environ["EMBERDAP_LEGACY_ASSETS"] = "1"
-            manager = _StubManager(tmp / "packs")
+        with fixture_home(with_pack=False, isolate_qsettings=False) as home:
+            manager = _StubManager(home / "packs")
             paths = [manager.add_pack(*spec) for spec in PACK_SPECS]
-            assert all(str(p).startswith(str(tmp)) for p in paths)
+            assert all(str(p).startswith(str(home)) for p in paths)
 
-            cfg = ASSETS / "json" / "STM32F40xxx_41xxx_OPT.json"
+            cfg = (
+                ROOT / "profiles" / "STMicroelectronics" / "STM32F4"
+                / "stm32f4_STM32F40xxx_41xxx_OPT.json"
+            )
             assert cfg.is_file(), cfg
             chip = SimpleNamespace(model="TEST", algooptb="")
-            OUT.mkdir(parents=True, exist_ok=True)
+            out_dir = ensure_ui_evidence_dir()
 
             for theme_name, palette in THEMES.items():
                 dark = palette["dark"]
@@ -380,11 +376,11 @@ def main() -> None:
                     _assert_header_separators(opt, img, dpr, palette, label)
                     _assert_body_separators(opt, img, dpr, palette, label)
                     _assert_alternating_row_colors(opt, app, palette, label)
-                    pm.save(str(OUT / f"table-separators-option-{theme_name}.png"))
+                    pm.save(str(out_dir / f"table-separators-option-{theme_name}.png"))
                     pm_sel = _assert_selection_highlight(opt, app, palette, label)
                     _assert_widgets_still_visible(opt, label)
                     pm_sel.save(
-                        str(OUT / f"table-separators-option-{theme_name}-selected.png")
+                        str(out_dir / f"table-separators-option-{theme_name}-selected.png")
                     )
                 finally:
                     opt.close()
@@ -403,13 +399,13 @@ def main() -> None:
                     _assert_header_separators(packs, img, dpr, palette, label)
                     _assert_body_separators(packs, img, dpr, palette, label)
                     _assert_alternating_row_colors(packs, app, palette, label)
-                    pm.save(str(OUT / f"table-separators-packs-{theme_name}.png"))
+                    pm.save(str(out_dir / f"table-separators-packs-{theme_name}.png"))
                     pm_sel = _assert_selection_highlight(
                         packs, app, palette, label,
                     )
                     assert packs._selected_paths() == [paths[1]]
                     pm_sel.save(
-                        str(OUT / f"table-separators-packs-{theme_name}-selected.png")
+                        str(out_dir / f"table-separators-packs-{theme_name}-selected.png")
                     )
                 finally:
                     packs.close()
@@ -419,14 +415,6 @@ def main() -> None:
             app.setStyleSheet(get_qss(False))
     finally:
         app.setStyleSheet(old_qss)
-        if old_home is None:
-            os.environ.pop("EMBERDAP_HOME", None)
-        else:
-            os.environ["EMBERDAP_HOME"] = old_home
-        if old_legacy is None:
-            os.environ.pop("EMBERDAP_LEGACY_ASSETS", None)
-        else:
-            os.environ["EMBERDAP_LEGACY_ASSETS"] = old_legacy
     print("TABLE SEPARATORS TEST OK")
 
 

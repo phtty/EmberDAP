@@ -1,22 +1,49 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # Copyright (C) 2026 EmberDAP contributors
-"""Offline regression tests for the EmberDAP core."""
+"""Offline regression tests for the EmberDAP core (fixture packs and profiles)."""
 from __future__ import annotations
 
+import io
 import pathlib
 import struct
+import sys
 import tempfile
 import unittest
+from contextlib import redirect_stderr, redirect_stdout
+from unittest.mock import patch
 
-from emberdap.chips import ChipDatabase
-from emberdap.firmware import FirmwareImage, Segment
-from emberdap.flash_runner import FlashProgrammer
-from emberdap.flm import FlashAlgo, FlashSector, parse_flm
-from emberdap.option_bytes import load_option_config
-from emberdap.option_hw import is_stm32f4_opt_flm, STM32F4_OPTCR_MASK
+TESTS_DIR = pathlib.Path(__file__).resolve().parent
+if str(TESTS_DIR) not in sys.path:
+    sys.path.insert(0, str(TESTS_DIR))
 
-ROOT = pathlib.Path(__file__).resolve().parents[1]
-ASSETS = ROOT / "assets"
+from support_fixtures import (  # noqa: E402
+    FIXTURE_FLM,
+    FIXTURE_PROFILES,
+    ROOT,
+    ensure_src_on_path,
+    fixture_home,
+)
+
+ensure_src_on_path()
+
+from emberdap.firmware import FirmwareImage, Segment  # noqa: E402
+from emberdap.flash_runner import FlashProgrammer  # noqa: E402
+from emberdap.flm import FlashAlgo, FlashSector, parse_flm  # noqa: E402
+from emberdap.option_bytes import load_option_config  # noqa: E402
+from emberdap.option_hw import (  # noqa: E402
+    STM32F4_OPTCR_MASK,
+    is_stm32f4_opt_flm,
+    stm32f4_bytes_to_words,
+    stm32f4_words_to_bytes,
+)
+
+STM32F4_1024_FLM = FIXTURE_FLM / "STM32F4xx_1024.FLM"
+STM32F4_OPT_FLM = FIXTURE_FLM / "STM32F40xxx_41xxx_OPT.FLM"
+STM32F4_512_FLM = FIXTURE_FLM / "STM32F4xx_512.FLM"
+STM32F4_PROFILE = (
+    FIXTURE_PROFILES / "STMicroelectronics" / "STM32F4"
+    / "stm32f4_STM32F40xxx_41xxx_OPT.json"
+)
 
 
 class DummyTarget:
@@ -78,35 +105,100 @@ def make_elf32_with_sections(
     path.write_bytes(bytes(header) + phdr + bytes(payload) + bytes(shdrs))
 
 
-class TestChipDatabase(unittest.TestCase):
+class TestPackCatalog(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.db = ChipDatabase(ASSETS)
+        cls._home_ctx = fixture_home(isolate_qsettings=False, prefix="emberdap-core-")
+        cls.home = cls._home_ctx.__enter__()
+        from emberdap.support.pack_manager import SupportPackManager
 
-    def test_stats(self):
-        self.assertEqual(self.db.stats(), {"vendors": 93, "series": 658, "models": 7031})
+        cls.db = SupportPackManager().database()
+
+    @classmethod
+    def tearDownClass(cls):
+        cls._home_ctx.__exit__(None, None, None)
+
+    def test_pack_stats_and_devices(self):
+        self.assertEqual(self.db.stats(), {"vendors": 1, "series": 1, "models": 3})
+        models = {c.model for c in self.db.devices()}
+        self.assertEqual(models, {"STM32F407xG", "STM32F407ZG", "STM32F407MULTI"})
+        self.assertEqual(self.db.registry.errors, [])
 
     def test_stm32f407(self):
-        chips = self.db.find("STM32F407xG")
+        chips = self.db.find("STM32F407ZG")
         self.assertEqual(len(chips), 1)
         c = chips[0]
+        self.assertEqual(c.vendor, "STM32(意法半导体)")
+        self.assertEqual(c.series, "STM32F4 Series")
+        self.assertEqual(c.family, "STM32F407")
         self.assertEqual(c.rambase, 0x20000000)
         self.assertEqual(c.ramsize, 0x20000)
         self.assertEqual(c.uid_addr, 0x1FFF7A10)
+        self.assertEqual(c.uid_size, 12)
         self.assertEqual(c.algoprog[0].algorithm, "STM32F4xx_1024.FLM")
         self.assertEqual(c.algoprog[0].flashbase, 0x08000000)
-        self.assertIsNotNone(self.db.flm_path(c.algoprog[0].algorithm))
-        self.assertIsNotNone(self.db.obconfig_path(c.obconfig))
+        self.assertEqual(c.algoprog[0].flashsize, 0x100000)
+        self.assertEqual(c.algooptb, "STM32F40xxx_41xxx_OPT.FLM")
+        self.assertEqual(c.adapter_id, "stm32f4")
+        self.assertEqual(c.profile_id, "stm32f4_STM32F40xxx_41xxx_OPT")
+        self.assertEqual(c.obconfig, "stm32f4_STM32F40xxx_41xxx_OPT")
+        flm = self.db.flm_path(c.algoprog[0].algorithm)
+        self.assertIsNotNone(flm)
+        self.assertTrue(flm.is_file())
+        opt_flm = self.db.flm_path(c.algooptb)
+        self.assertIsNotNone(opt_flm)
+        self.assertTrue(opt_flm.is_file())
+        prof_path = self.db.obconfig_path(c.obconfig)
+        self.assertIsNotNone(prof_path)
+        self.assertEqual(prof_path.name, "stm32f4_STM32F40xxx_41xxx_OPT.json")
+        profile = self.db.option_profile(c)
+        self.assertIsNotNone(profile)
+        self.assertEqual(profile.id, c.profile_id)
+        adapter = self.db.option_adapter(c)
+        self.assertIsNotNone(adapter)
+        self.assertEqual(adapter.adapter_id, "stm32f4")
+        caps = self.db.capabilities(c)
+        self.assertTrue(caps.flash)
+        self.assertTrue(caps.option_bytes)
+        self.assertTrue(caps.uid)
+        self.assertTrue(caps.profile)
+        self.assertEqual(caps.adapter, "stm32f4")
 
-    def test_search(self):
-        results = self.db.search("STM32G0", 20)
+    def test_wildcard_model_and_search(self):
+        chips = self.db.find("STM32F407xG")
+        self.assertEqual(len(chips), 1)
+        for q in ("F407ZG", "STM32F407ZG", "F407VG", "STM32F407xG", "f407zg"):
+            results = self.db.search_models(q, limit=10)
+            self.assertTrue(any(c.model == "STM32F407xG" for c in results), q)
+        results = self.db.search("STM32F4", 20)
         self.assertTrue(results)
-        self.assertTrue(all("STM32G0" in c.model or "STM32G0" in c.series for c in results))
+        self.assertTrue(all("STM32F4" in c.model or "STM32F4" in c.series for c in results))
+        self.assertEqual(self.db.search("NOMATCH", 20), [])
+
+    def test_multi_algo_device(self):
+        chips = self.db.find("STM32F407MULTI")
+        self.assertEqual(len(chips), 1)
+        c = chips[0]
+        self.assertEqual([a.algorithm for a in c.algoprog],
+                         ["STM32F4xx_1024.FLM", "STM32F4xx_512.FLM"])
+        for algo in c.algoprog:
+            path = self.db.flm_path(algo.algorithm)
+            self.assertIsNotNone(path)
+            self.assertTrue(path.is_file())
+
+    def test_empty_home_has_no_devices(self):
+        with fixture_home(with_pack=False, isolate_qsettings=False) as _empty:
+            from emberdap.support.pack_manager import SupportPackManager
+
+            db = SupportPackManager().database()
+            self.assertEqual(db.stats(), {"vendors": 0, "series": 0, "models": 0})
+            self.assertEqual(db.devices(), [])
+            self.assertIsNone(db.flm_path("STM32F4xx_1024.FLM"))
 
 
 class TestFlashAlgo(unittest.TestCase):
     def test_stm32f4_algo(self):
-        algo = parse_flm(ASSETS / "flm" / "STM32F4xx_1024.FLM")
+        algo = parse_flm(STM32F4_1024_FLM)
         self.assertEqual(algo.start, 0x08000000)
         self.assertEqual(algo.size, 0x100000)
         self.assertEqual(algo.page_size, 0x400)
@@ -117,22 +209,22 @@ class TestFlashAlgo(unittest.TestCase):
             self.assertIn(name, algo.symbols)
 
     def test_opt_algo(self):
-        algo = parse_flm(ASSETS / "flm" / "STM32F40xxx_41xxx_OPT.FLM")
+        algo = parse_flm(STM32F4_OPT_FLM)
         self.assertEqual(algo.start, 0x1FFFC000)
         self.assertEqual(algo.size, 4)
         self.assertEqual(algo.page_size, 4)
         self.assertEqual(len(algo.sectors), 1)
 
-    def test_all_flm_parse(self):
+    def test_fixture_flms_parse(self):
+        files = sorted(FIXTURE_FLM.glob("*.FLM"))
+        self.assertEqual(len(files), 3, files)
         fails = []
-        files = list((ASSETS / "flm").glob("*"))
         for p in files:
             try:
                 parse_flm(p)
             except Exception as exc:  # noqa: BLE001
                 fails.append((p.name, str(exc)))
-        self.assertGreater(len(files), 2000)
-        self.assertLess(len(fails), 10, f"too many FLM parse failures: {fails[:5]}")
+        self.assertEqual(fails, [])
 
 
 class TestFirmware(unittest.TestCase):
@@ -156,7 +248,7 @@ class TestFirmware(unittest.TestCase):
             self.assertEqual(bp.read_bytes(), img.to_bytes(0x08000000, 0x110))
 
     def test_page_chunks_and_sectors(self):
-        algo = parse_flm(ASSETS / "flm" / "STM32F4xx_1024.FLM")
+        algo = parse_flm(STM32F4_1024_FLM)
         img = FirmwareImage([Segment(0x08000100, b"\xAA" * 0x800)])
         chunks = img.page_chunks(algo.page_size)
         self.assertEqual(len(chunks), 3)
@@ -213,25 +305,51 @@ class TestFirmware(unittest.TestCase):
 
 
 class TestOptionBytes(unittest.TestCase):
+    def test_canonical_profile_model(self):
+        cfg = load_option_config(STM32F4_PROFILE)
+        assert cfg is not None
+        self.assertEqual(cfg.schema_version, 2)
+        self.assertEqual(cfg.id, "stm32f4_STM32F40xxx_41xxx_OPT")
+        self.assertEqual(cfg.address, 0x1FFFC000)
+        self.assertEqual(cfg.word_count, 2)
+        self.assertEqual(cfg.uid_address, 0x1FFF7A10)
+        self.assertEqual(cfg.uid_length_bytes, 12)
+        self.assertEqual(cfg.adapter_id, "stm32f4")
+        ob0 = cfg.option_bytes[0]
+        self.assertEqual(ob0.description, "读保护和用户字节配置")
+        self.assertEqual(ob0.width_bits, 16)
+        self.assertFalse(ob0.stores_complement)
+        fields = {f.name: f for f in ob0.fields}
+        self.assertEqual(fields["RDP"].type, "enum")
+        self.assertEqual(fields["RDP"].bit_range, [15, 8])
+        self.assertEqual(fields["RDP"].width, 8)
+        self.assertTrue(fields["RDP"].choices)
+        self.assertEqual(fields["BOR_LEV"].type, "enum")
+        self.assertEqual(fields["WDG_SW"].type, "bool")
+
     def test_compose_decode(self):
-        cfg = load_option_config(ASSETS / "json" / "STM32F40xxx_41xxx_OPT.json")
+        cfg = load_option_config(STM32F4_PROFILE)
         assert cfg is not None
         self.assertEqual(cfg.address, 0x1FFFC000)
         self.assertEqual(cfg.word_count, 2)
-        defaults = cfg.compose([{f.name: f.default for f in ob.fields} for ob in cfg.option_bytes])
+        defaults = cfg.compose([{f.name: f.default for f in ob.fields}
+                                for ob in cfg.option_bytes])
         self.assertEqual(defaults, [0xAAEC, 0x0FFF])
-        edited = cfg.compose([{"BOR_LEV": 0, "WDG_SW": 1, "nRST_STOP": 1, "nRST_STDBY": 1, "RDP": 0xAA},
-                              {"nWPR": 0xFFF}], base_words=defaults)
+        edited = cfg.compose([
+            {"BOR_LEV": 0, "WDG_SW": 1, "nRST_STOP": 1, "nRST_STDBY": 1, "RDP": 0xAA},
+            {"nWPR": 0xFFF},
+        ], base_words=defaults)
         self.assertEqual(edited, [0xAAE0, 0x0FFF])
-        self.assertEqual(cfg.words_to_bytes(edited), bytes.fromhex("e0aaff0f"))
+        self.assertEqual(stm32f4_words_to_bytes(edited), bytes.fromhex("e0aaff0f"))
+        self.assertEqual(stm32f4_bytes_to_words(bytes.fromhex("e0aaff0f"), 2), edited)
 
     def test_stm32f4_optcr_roundtrip(self):
-        cfg = load_option_config(ASSETS / "json" / "STM32F40xxx_41xxx_OPT.json")
+        cfg = load_option_config(STM32F4_PROFILE)
         assert cfg is not None
         self.assertTrue(is_stm32f4_opt_flm("STM32F40xxx_41xxx_OPT.FLM"))
         self.assertFalse(is_stm32f4_opt_flm("STM32F1xx_OPT.FLM"))
         optcr = 0x0FFFAAED
-        words = cfg.bytes_to_words(optcr.to_bytes(4, "little"))
+        words = stm32f4_bytes_to_words(optcr.to_bytes(4, "little"), cfg.word_count)
         self.assertEqual(words, [0xAAED, 0x0FFF])
         decoded = cfg.decode(words)
         self.assertEqual(decoded[0]["RDP"], 0xAA)
@@ -246,11 +364,14 @@ class TestOptionBytes(unittest.TestCase):
         # FLM ProgramPage masks with 0xCFFFFFFC before adding OPTSTRT(2)
         combined = (t_words[1] << 16) | t_words[0]
         self.assertEqual(combined & STM32F4_OPTCR_MASK, 0x0FFFAAAC)
+        packed = stm32f4_words_to_bytes(t_words)
+        self.assertEqual(packed, bytes.fromhex("adaaff0f"))
+        self.assertEqual(stm32f4_bytes_to_words(packed, 2), t_words)
 
 
 class TestFlashLayout(unittest.TestCase):
     def test_layout_fits_and_aligned(self):
-        algo = parse_flm(ASSETS / "flm" / "STM32F4xx_1024.FLM")
+        algo = parse_flm(STM32F4_1024_FLM)
         fp = FlashProgrammer(DummyTarget(), algo, rambase=0x20000000, ramsize=0x20000)
         self.assertEqual(fp.code_addr % 4, 0)
         self.assertLessEqual(fp.end_used, 0x20020000)
@@ -466,6 +587,55 @@ class TestFlashProgrammerRetry(unittest.TestCase):
         self.assertTrue(fp.verify_page(target.FLASH_BASE, b"\x12\x34\x56\x78"))
         self.assertEqual(len(reconnects), 1)
         self.assertTrue(any("校验读取" in line for line in logs))
+
+
+class TestCli(unittest.TestCase):
+    def _run(self, argv):
+        from emberdap.__main__ import main
+
+        out, err = io.StringIO(), io.StringIO()
+        with redirect_stdout(out), redirect_stderr(err):
+            rc = main(argv)
+        return rc, out.getvalue(), err.getvalue()
+
+    def test_cli_with_fixture_pack(self):
+        with fixture_home(isolate_qsettings=False, prefix="emberdap-cli-"):
+            rc, out, err = self._run(["stats"])
+            self.assertEqual(rc, 0, err)
+            self.assertIn("'models': 3", out)
+            rc, out, err = self._run(["info", "STM32F407ZG"])
+            self.assertEqual(rc, 0, err)
+            self.assertIn("STM32F407ZG", out)
+            self.assertIn("STM32F4xx_1024.FLM -> ok", out)
+            self.assertIn("STM32F40xxx_41xxx_OPT.FLM -> ok", out)
+            rc, out, err = self._run(["algorithms"])
+            self.assertEqual(rc, 0, err)
+            self.assertIn("STM32F4xx_1024.FLM", out)
+            self.assertIn("STM32F4xx_512.FLM", out)
+            self.assertIn("STM32F40xxx_41xxx_OPT.FLM", out)
+            rc, out, err = self._run(["flm", "STM32F4xx_512.FLM"])
+            self.assertEqual(rc, 0, err)
+            self.assertIn("sector", out)
+            rc, out, err = self._run(["chips", "F407"])
+            self.assertEqual(rc, 0, err)
+            self.assertIn("STM32F407xG", out)
+            rc, out, err = self._run(["vendors"])
+            self.assertEqual(rc, 0, err)
+            self.assertIn("STM32", out)
+
+    def test_cli_without_packs_gives_clear_message(self):
+        with fixture_home(with_pack=False, isolate_qsettings=False, prefix="emberdap-cli-empty-"):
+            for argv in (["stats"], ["info", "STM32F407ZG"], ["algorithms"],
+                         ["flm", "x.FLM"]):
+                rc, out, err = self._run(argv)
+                self.assertEqual(rc, 1, argv)
+                self.assertIn("未加载任何 CMSIS-Pack 支持包", err, argv)
+                self.assertNotIn("Traceback", err)
+            with patch("emberdap.dap.CmsisDapProbe.list_devices",
+                       staticmethod(lambda: [])):
+                rc, out, err = self._run(["probes"])
+            self.assertEqual(rc, 0, err)
+            self.assertIn("no CMSIS-DAP probe found", out)
 
 
 if __name__ == "__main__":

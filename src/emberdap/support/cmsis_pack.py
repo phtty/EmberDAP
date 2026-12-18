@@ -11,6 +11,7 @@ from typing import Any
 
 from ..chips import AlgoProgram, ChipInfo
 from .interfaces import LoadedPack
+from .utils import to_int
 
 _VENDOR_DISPLAY = {
     "stmicroelectronics": "STM32(意法半导体)",
@@ -19,17 +20,6 @@ _VENDOR_DISPLAY = {
     "artery": "Artery(雅特力)",
     "gigadevice": "GigaDevice(兆易创新)",
 }
-
-
-def _to_int(value: Any, default: int = 0) -> int:
-    if isinstance(value, int):
-        return value
-    if value is None:
-        return default
-    try:
-        return int(str(value), 0)
-    except (TypeError, ValueError):
-        return default
 
 
 def _display_vendor(raw: str) -> str:
@@ -49,7 +39,7 @@ class CmsisPackLoader:
     """
 
     def can_load(self, source: Path) -> bool:
-        return source.is_file() and source.suffix.lower() in (".pack", ".zip")
+        return source.is_file() and source.suffix.lower() == ".pack"
 
     def load(self, source: Path, cache_dir: Path) -> LoadedPack:
         from pyocd.target.pack.cmsis_pack import CmsisPack
@@ -82,12 +72,15 @@ class CmsisPackLoader:
 
         pack = CmsisPack(source)
         devices: list[ChipInfo] = []
+        device_errors: list[str] = []
         pack_vendor = ""
         for dev in pack.devices:
+            device_label = "?"
             try:
                 # A few vendor packs (e.g. Artery AT32F435/437 DFP) prefix the
                 # Dname with a stray '-'; normalize it for UI lists/search.
                 part = str(dev.part_number or "").strip().lstrip("-")
+                device_label = part or "?"
                 raw_vendor = str(dev.vendor or "").strip()
                 if not part:
                     continue
@@ -103,8 +96,8 @@ class CmsisPackLoader:
                 ram_candidates: list[tuple[int, int, int]] = []
                 for elem in mem_elems:
                     attrs = getattr(elem, "attrib", {}) or {}
-                    start = _to_int(attrs.get("start"))
-                    size = _to_int(attrs.get("size"))
+                    start = to_int(attrs.get("start"))
+                    size = to_int(attrs.get("size"))
                     if size <= 0:
                         continue
                     access = str(attrs.get("access", ""))
@@ -129,8 +122,8 @@ class CmsisPackLoader:
                     if base not in algorithms:
                         continue
                     upper = base.upper()
-                    start = _to_int(attrs.get("start"))
-                    size = _to_int(attrs.get("size"))
+                    start = to_int(attrs.get("start"))
+                    size = to_int(attrs.get("size"))
                     if "_OPT" in upper or "_USD" in upper:
                         option_algo = option_algo or base
                         continue
@@ -146,8 +139,8 @@ class CmsisPackLoader:
                     is_default = str(attrs.get("default", "0")).lower() in ("1", "true")
                     prog_algos.append((is_default, AlgoProgram(base, start, size)))
                     if not algo_ram_start and attrs.get("RAMstart"):
-                        algo_ram_start = _to_int(attrs.get("RAMstart"))
-                        algo_ram_size = _to_int(attrs.get("RAMsize"))
+                        algo_ram_start = to_int(attrs.get("RAMstart"))
+                        algo_ram_size = to_int(attrs.get("RAMsize"))
 
                 # Deduplicate by algorithm name, preserving default-first order.
                 prog_algos.sort(key=lambda item: (not item[0], item[1].flashbase))
@@ -188,8 +181,11 @@ class CmsisPackLoader:
                     family=family,
                     source_pack=str(source),
                 ))
-            except Exception:
+            except Exception as exc:  # noqa: BLE001
                 # A single malformed device must not discard the whole pack.
+                device_errors.append(
+                    f"{device_label}: {type(exc).__name__}: {exc}"
+                )
                 continue
 
         version = ""
@@ -197,14 +193,18 @@ class CmsisPackLoader:
         if m:
             version = m.group(1)
         pdsc_name = ""
+        meta: dict[str, Any] = {"vendor_raw": pack_vendor, "flm_dir": str(flm_dir)}
+        if device_errors:
+            meta["device_errors"] = device_errors
         try:
             pdsc_name = str(getattr(pack.pdsc, "pack_name", "") or "")
-        except Exception:
-            pass
+        except Exception as exc:  # noqa: BLE001
+            pdsc_name = ""
+            meta["pdsc_error"] = f"{type(exc).__name__}: {exc}"
         try:
             pack._pack_file.close()
-        except Exception:
-            pass
+        except Exception as exc:  # noqa: BLE001
+            meta["close_error"] = f"{type(exc).__name__}: {exc}"
         return LoadedPack(
             name=pdsc_name or source.stem,
             vendor=_display_vendor(pack_vendor),
@@ -212,5 +212,5 @@ class CmsisPackLoader:
             path=source,
             devices=tuple(devices),
             algorithms=algorithms,
-            meta={"vendor_raw": pack_vendor, "flm_dir": str(flm_dir)},
+            meta=meta,
         )

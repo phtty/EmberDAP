@@ -5,6 +5,8 @@
 Always reads and saves a full flash backup before modifying the target. The
 ``sector`` mode touches only the last flash sector and restores it; ``full``
 mode performs EraseChip + full backup restore and is intentionally slower.
+Evidence (backup + metadata) is written to ``--evidence-dir`` (default:
+``build/hw-evidence`` inside the repository).
 
 Example (AT32F437ZMT7 at 4 MHz):
     python tests/hardware/test_pack_flash_hw.py --model AT32F437ZMT7 \
@@ -44,11 +46,14 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--mode", choices=("sector", "full"), default="sector")
     ap.add_argument("--clock", type=int, default=1_000_000, help="SWD clock in Hz")
     ap.add_argument("--probe", default=None, help="Optional CMSIS-DAP unique id")
-    ap.add_argument("--evidence-dir", default=None)
+    ap.add_argument(
+        "--evidence-dir",
+        default=str(ROOT / "build" / "hw-evidence"),
+        help="Directory for flash backups and metadata (default: build/hw-evidence)",
+    )
     args = ap.parse_args(argv)
 
-    evid = (pathlib.Path(args.evidence_dir) if args.evidence_dir else
-            ROOT.parent / "EmberDAP-legacy" / "work" / "daplink-utility" / "evidence")
+    evid = pathlib.Path(args.evidence_dir)
     evid.mkdir(parents=True, exist_ok=True)
 
     db = SupportPackManager().database()

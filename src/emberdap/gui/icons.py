@@ -20,10 +20,6 @@ def set_icon_color(color: str) -> None:
     make_icon.cache_clear()
 
 
-def current_icon_color() -> str:
-    return _CURRENT_COLOR
-
-
 def _poly(p: QPainter, pts, close: bool = True, fill: bool = False, color: str | None = None):
     if color is None:
         color = _CURRENT_COLOR
@@ -62,21 +58,6 @@ def make_icon(name: str, color: str | None = None, size: int = 64) -> QIcon:
         p.drawLine(28, 32, 40, 32)
         p.drawLine(35, 27, 40, 32)
         p.drawLine(35, 37, 40, 32)
-    elif name == "unlock":
-        p.drawRoundedRect(QRectF(14, 28, 36, 24), 5, 5)
-        p.drawArc(QRectF(19, 9, 24, 26), 0, 180 * 16)
-        p.drawLine(19, 22, 19, 28)
-        p.setBrush(QColor(color))
-        p.drawEllipse(QPointF(32, 39), 3.2, 3.2)
-        p.setBrush(Qt.NoBrush)
-        p.drawLine(32, 42, 32, 47)
-    elif name == "write":
-        p.drawRoundedRect(QRectF(10, 12, 40, 42), 4, 4)
-        p.drawLine(22, 42, 48, 16)
-        p.drawLine(42, 14, 48, 16)
-        p.drawLine(48, 16, 50, 22)
-        p.drawLine(22, 42, 24, 36)
-        p.drawLine(22, 42, 28, 40)
     elif name == "config":
         for y, x in ((18, 22), (32, 42), (46, 28)):
             p.drawLine(10, y, 54, y)
@@ -146,26 +127,13 @@ def make_icon(name: str, color: str | None = None, size: int = 64) -> QIcon:
     elif name == "connect":
         p.drawEllipse(QRectF(10, 16, 28, 28))
         p.drawEllipse(QRectF(26, 20, 28, 28))
-    elif name == "disconnect":
-        p.drawEllipse(QRectF(10, 16, 28, 28))
-        p.drawEllipse(QRectF(26, 20, 28, 28))
-        p.drawLine(12, 54, 52, 10)
     elif name == "refresh":
         p.drawArc(QRectF(12, 12, 40, 40), 30 * 16, 290 * 16)
         _poly(p, [(44, 10), (50, 24), (36, 22)], close=True, fill=False)
-    elif name == "language":
-        p.drawEllipse(QRectF(10, 10, 44, 44))
-        p.drawLine(10, 32, 54, 32)
-        p.drawEllipse(QRectF(21, 10, 22, 44))
-    elif name in ("help", "about"):
+    elif name == "about":
         p.drawEllipse(QRectF(9, 9, 46, 46))
         f = p.font(); f.setPixelSize(30); f.setBold(True); p.setFont(f)
-        p.drawText(QRectF(9, 9, 46, 46), Qt.AlignCenter, "?" if name == "help" else "i")
-    elif name == "update":
-        p.drawArc(QRectF(12, 12, 40, 40), 30 * 16, 150 * 16)
-        p.drawArc(QRectF(12, 12, 40, 40), 210 * 16, 150 * 16)
-        _poly(p, [(44, 8), (50, 22), (36, 20)], close=True, fill=False)
-        _poly(p, [(20, 56), (14, 42), (28, 44)], close=True, fill=False)
+        p.drawText(QRectF(9, 9, 46, 46), Qt.AlignCenter, "i")
     elif name == "log_clear":
         p.drawRoundedRect(QRectF(12, 18, 40, 34), 4, 4)
         p.drawLine(12, 30, 52, 30)

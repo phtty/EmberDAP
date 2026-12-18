@@ -24,3 +24,25 @@ emberdap = "emberdap.__main__:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]
+
+[tool.setuptools.data-files]
+# Ship the built-in Schema v2 option profiles and template for non-PyInstaller
+# installations (e.g. `pip install .`, installed under sys.prefix/share/emberdap/
+# profiles with the vendor/series directory layout preserved); PyInstaller
+# bundles profiles/ directly.
+"share/emberdap/profiles" = ["profiles/README.md", "profiles/_template.jsonc"]
+"share/emberdap/profiles/STMicroelectronics/STM32F4" = [
+  "profiles/STMicroelectronics/STM32F4/*.json",
+]
+"share/emberdap/profiles/STMicroelectronics/STM32H7" = [
+  "profiles/STMicroelectronics/STM32H7/*.json",
+]
+"share/emberdap/profiles/ArteryTek/AT32F435_437" = [
+  "profiles/ArteryTek/AT32F435_437/*.json",
+]
+"share/emberdap/profiles/ArteryTek/AT32F45x" = [
+  "profiles/ArteryTek/AT32F45x/*.json",
+]
+"share/emberdap/profiles/GigaDevice/GD32H7" = [
+  "profiles/GigaDevice/GD32H7/*.json",
+]

@@ -23,7 +23,6 @@
  },
  "ap": 0,
  "address": "0x1FFFC000",
- "mask": "ED FF FF 0F 00 00 FF 0F",
  "option_bytes": [
   {
    "name": "RDP_USER",
@@ -232,7 +231,7 @@
    "stores_complement": false,
    "fields": [
     {
-     "name": "nWPR",
+     "name": "nWPR_12_23",
      "type": "integer",
      "bit_range": [
       11,

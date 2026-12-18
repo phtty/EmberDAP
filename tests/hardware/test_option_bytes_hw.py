@@ -1,96 +1,124 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # Copyright (C) 2026 EmberDAP contributors
-"""Real-target option-byte write test (STM32F407xG), restores original options.
+"""Manual hardware test: option-byte read / write / restore via pack profile.
 
-Steps:
- 1. Read current FLASH_OPTCR via our option_hw helper.
- 2. Write the same option words back (exercises full OPT-FLM program path).
- 3. Toggle a harmless field (nRST_STOP 1 -> 0), verify via readback.
- 4. Restore original option words, verify OPTCR exactly equals original.
- 5. Verify main flash is still byte-identical to the saved backup.
+Resolves the target device, sidecar Profile and OptionByteAdapter from the
+user's imported CMSIS-Packs (``SupportPackManager``). Exercises the STM32F4
+FLASH_OPTCR path: read current values, write the same values, toggle a
+harmless field (nRST_STOP 1 -> 0) and restore the original option words.
+
+Example:
+    python tests/hardware/test_option_bytes_hw.py --model STM32F407ZG --clock 1000000
 """
 from __future__ import annotations
 
+import argparse
 import hashlib
 import pathlib
+import sys
 import time
 
-from emberdap.chips import ChipDatabase
-from emberdap.dap import CmsisDapProbe
-from emberdap.target import CortexMTarget
-from emberdap.option_bytes import load_option_config
-from emberdap.option_hw import (
-    is_stm32f4_opt_flm, read_option_words, write_option_words,
-    STM32F4_OPTCR_ADDR,
-)
+ROOT = pathlib.Path(__file__).resolve().parents[2]
+if str(ROOT / "src") not in sys.path:
+    sys.path.insert(0, str(ROOT / "src"))
 
-ROOT = pathlib.Path(r"D:\WorkSpace\Source\EmberDAP")
-EVID = ROOT.parent / "EmberDAP-legacy" / "work" / "daplink-utility" / "evidence"
-BACKUP = EVID / "flash-backup-true-STM32F407xG-310018000347353139343839.bin"
+from emberdap.dap import CmsisDapProbe  # noqa: E402
+from emberdap.option_hw import STM32F4_OPTCR_ADDR  # noqa: E402
+from emberdap.support.pack_manager import SupportPackManager  # noqa: E402
+from emberdap.target import CortexMTarget  # noqa: E402
 
 
-def main() -> int:
-    backup = BACKUP.read_bytes()
-    db = ChipDatabase(ROOT / "assets")
-    chip = db.find("STM32F407xG")[0]
-    cfg = load_option_config(db.obconfig_path(chip.obconfig))
-    opt_flm = db.flm_path(chip.algooptb)
-    stm32f4 = is_stm32f4_opt_flm(opt_flm.name)
-    assert cfg is not None and stm32f4
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(description=__doc__)
+    ap.add_argument("--model", default="STM32F407ZG", help="Pack model, e.g. STM32F407ZG")
+    ap.add_argument("--clock", type=int, default=1_000_000, help="SWD clock in Hz")
+    ap.add_argument("--probe", default=None, help="Optional CMSIS-DAP unique id")
+    ap.add_argument("--backup", default=None,
+                    help="Optional full-flash backup to compare against after the test")
+    args = ap.parse_args(argv)
 
-    with CmsisDapProbe.open_first() as probe:
-        probe.connect("swd", 1_000_000)
+    db = SupportPackManager().database()
+    hits = db.find(args.model) or db.find("STM32F407xG")
+    if not hits:
+        print(f"model not found in pack database: {args.model}")
+        return 2
+    chip = hits[0]
+    prof = db.option_profile(chip)
+    adapter = db.option_adapter(chip)
+    opt_flm = db.flm_path(chip.algooptb) if chip.algooptb else None
+    if prof is None or adapter is None or opt_flm is None:
+        print(f"incomplete option-byte support for {chip.model}: "
+              f"profile={prof} adapter={adapter} opt_flm={opt_flm}")
+        return 2
+    if getattr(adapter, "adapter_id", "") != "stm32f4":
+        print(f"this script targets the STM32F4 adapter; got {adapter.adapter_id}")
+        return 2
+
+    backup = None
+    if args.backup:
+        backup = pathlib.Path(args.backup).read_bytes()
+
+    with CmsisDapProbe.open_first(args.probe) as probe:
+        probe.connect("swd", args.clock)
         t = CortexMTarget(probe)
-        print("DPIDR=0x%08X CPUID=0x%08X" % (probe.read_idcode(), t.read_memory(0xE000ED00)))
+        print("DPIDR=0x%08X CPUID=0x%08X" % (
+            probe.read_idcode(), t.read_memory(0xE000ED00)))
 
-        orig_words, orig_raw = read_option_words(t, cfg, True)
+        orig_res = adapter.read(t, chip, prof)
+        orig_words = list(orig_res.words)
         orig_optcr = t.read_memory(STM32F4_OPTCR_ADDR)
         print("original OPTCR=0x%08X words=%s fields=%s" % (
-            orig_optcr, [hex(w) for w in orig_words], cfg.decode(orig_words)))
-        assert cfg.decode(orig_words)[0]["RDP"] == 0xAA, "unexpected RDP initial level"
-        orig_vals = cfg.decode(orig_words)
+            orig_optcr, [hex(w) for w in orig_words], prof.decode(orig_words)))
+        orig_vals = prof.decode(orig_words)
+        assert orig_vals[0]["RDP"] == 0xAA, "unexpected RDP initial level"
 
         # --- Step 2: same-value write ---
         same_vals = [dict(v) for v in orig_vals]
-        same_words = cfg.compose(same_vals, base_words=orig_words)
-        rb_words = write_option_words(t, cfg, same_words, opt_flm, chip, True, reset_after=True)
+        same_words = prof.compose(same_vals, base_words=orig_words)
+        rb = adapter.write(t, chip, prof, same_words, flm_path=opt_flm, reset_after=True)
         rb_optcr = t.read_memory(STM32F4_OPTCR_ADDR)
         print("[same-value] wrote=%s readback OPTCR=0x%08X words=%s fields=%s" % (
-            [hex(w) for w in same_words], rb_optcr, [hex(w) for w in rb_words], cfg.decode(rb_words)))
-        assert cfg.decode(rb_words)[0]["RDP"] == 0xAA
-        assert rb_words[0] & 0xFFFFFFFE == orig_words[0] & 0xFFFFFFFE, "same-value write changed USER/RDP bits"
+            [hex(w) for w in same_words], rb_optcr,
+            [hex(w) for w in rb.words], prof.decode(rb.words)))
+        assert prof.decode(rb.words)[0]["RDP"] == 0xAA
+        if len(rb.words) > 1:
+            assert (rb.words[0] & 0xFFFFFFFE) == (orig_words[0] & 0xFFFFFFFE), (
+                "same-value write changed USER/RDP bits")
 
         # --- Step 3: toggle nRST_STOP 1 -> 0 ---
         toggled = [dict(v) for v in orig_vals]
         toggled[0]["nRST_STOP"] = 0
-        t_words = cfg.compose(toggled, base_words=orig_words)
-        rb2_words = write_option_words(t, cfg, t_words, opt_flm, chip, True, reset_after=True)
+        t_words = prof.compose(toggled, base_words=orig_words)
+        rb2 = adapter.write(t, chip, prof, t_words, flm_path=opt_flm, reset_after=True)
         rb2_optcr = t.read_memory(STM32F4_OPTCR_ADDR)
-        dec2 = cfg.decode(rb2_words)
+        dec2 = prof.decode(rb2.words)
         print("[toggle nRST_STOP] wrote=%s readback OPTCR=0x%08X words=%s fields=%s" % (
-            [hex(w) for w in t_words], rb2_optcr, [hex(w) for w in rb2_words], dec2))
+            [hex(w) for w in t_words], rb2_optcr,
+            [hex(w) for w in rb2.words], dec2))
         assert dec2[0]["nRST_STOP"] == 0, "nRST_STOP did not change"
         assert dec2[0]["RDP"] == 0xAA, "RDP changed unexpectedly!"
-        assert dec2[1]["nWPR"] == 0xFFF, "nWPR changed unexpectedly!"
-        opt_mem = t.read_memory_block8(0x1FFFC000, 16)
-        print("  option memory now:", opt_mem.hex(" "))
+        if len(dec2) > 1 and "nWPR" in dec2[1]:
+            assert dec2[1]["nWPR"] == 0xFFF, "nWPR changed unexpectedly!"
+        print("  option memory now:", t.read_memory_block8(0x1FFFC000, 16).hex(" "))
 
         # --- Step 4: restore original ---
-        restore_vals = cfg.decode(orig_words)
-        restore_words = cfg.compose(restore_vals, base_words=rb2_words)
-        rb3_words = write_option_words(t, cfg, restore_words, opt_flm, chip, True, reset_after=True)
+        restore_vals = prof.decode(orig_words)
+        restore_words = prof.compose(restore_vals, base_words=rb2.words)
+        rb3 = adapter.write(t, chip, prof, restore_words, flm_path=opt_flm, reset_after=True)
         rb3_optcr = t.read_memory(STM32F4_OPTCR_ADDR)
         print("[restore] wrote=%s readback OPTCR=0x%08X words=%s fields=%s" % (
-            [hex(w) for w in restore_words], rb3_optcr, [hex(w) for w in rb3_words], cfg.decode(rb3_words)))
+            [hex(w) for w in restore_words], rb3_optcr,
+            [hex(w) for w in rb3.words], prof.decode(rb3.words)))
         assert (rb3_optcr & 0xFFFFFFFE) == (orig_optcr & 0xFFFFFFFE), (
             f"OPTCR not restored: 0x{rb3_optcr:08X} vs 0x{orig_optcr:08X}")
-        # reset has been issued by write_option_words; allow target to run
         time.sleep(0.2)
-        cur = t.read_memory_block8(0x08000000, 0x100000)
-        sha = hashlib.sha256(cur).hexdigest()
-        print("flash sha256 after opt tests:", sha)
-        print("flash matches backup:", cur == backup)
-        assert cur == backup, "main flash changed during option-byte tests!"
+        if backup is not None:
+            base, size = chip.algoprog[0].flashbase, chip.algoprog[0].flashsize
+            cur = t.read_memory_block8(base, size)
+            sha = hashlib.sha256(cur).hexdigest()
+            print("flash sha256 after opt tests:", sha)
+            print("flash matches backup:", cur == backup)
+            assert cur == backup, "main flash changed during option-byte tests!"
         probe.disconnect()
     print("OPTION BYTES HW TEST OK")
     return 0

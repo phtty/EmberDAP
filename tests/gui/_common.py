@@ -1,24 +1,48 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # Copyright (C) 2026 EmberDAP contributors
-"""Shared paths for EmberDAP GUI tests."""
+"""Shared paths and fixture helpers for EmberDAP GUI tests.
+
+Importing this module has no side effects: it does not touch environment
+variables, does not create directories and does not write user settings.
+Each test wraps its body in :func:`support_fixtures.fixture_home` so a plain
+``MainWindow()`` loads the deterministic fixture pack instead of real user
+packs, and QSettings is redirected to a temporary INI file.
+"""
 from __future__ import annotations
 
-import os
 import sys
-import tempfile
 from pathlib import Path
-
-# Legacy assets are kept for regression/comparison tests only; normal
-# application launches show no chips unless a CMSIS-Pack is imported.
-os.environ.setdefault("EMBERDAP_LEGACY_ASSETS", "1")
-# Isolate GUI tests from packs imported by the local user profile.
-os.environ.setdefault("EMBERDAP_HOME", tempfile.mkdtemp(prefix="emberdap-test-home-"))
 
 ROOT = Path(__file__).resolve().parents[2]
 SRC = ROOT / "src"
-ASSETS = ROOT / "assets"
-FIXTURES = ROOT / "tests" / "fixtures"
+TESTS = ROOT / "tests"
+FIXTURES = TESTS / "fixtures"
 OUT = ROOT / "build" / "ui-evidence"
-OUT.mkdir(parents=True, exist_ok=True)
-if str(SRC) not in sys.path:
-    sys.path.insert(0, str(SRC))
+
+for _path in (str(SRC), str(TESTS)):
+    if _path not in sys.path:
+        sys.path.insert(0, _path)
+
+from support_fixtures import (  # noqa: E402
+    FIXTURE_FLM,
+    FIXTURE_PACK,
+    FIXTURE_PACK_NAME,
+    FIXTURE_PACKS,
+    copy_fixture_packs,
+    ensure_ui_evidence_dir,
+    fixture_home,
+)
+
+__all__ = [
+    "ROOT",
+    "SRC",
+    "FIXTURES",
+    "OUT",
+    "FIXTURE_FLM",
+    "FIXTURE_PACK",
+    "FIXTURE_PACK_NAME",
+    "FIXTURE_PACKS",
+    "fixture_home",
+    "copy_fixture_packs",
+    "ensure_ui_evidence_dir",
+]

@@ -6,35 +6,24 @@ from __future__ import annotations
 from pathlib import Path
 
 from .adapters import (
-    At32F455OptionAdapter,
-    Gd32H7OptionAdapter,
     GenericMemoryOptionAdapter,
     GenericRegisterOptionAdapter,
     Stm32F4OptionAdapter,
-    Stm32H7OptionAdapter,
 )
 from .chip_catalog import PackChipDatabase
 from .cmsis_pack import CmsisPackLoader
 from .container import Container
 from .interfaces import OptionByteAdapter, SupportPackLoader
-from .paths import (
-    builtin_profiles_dirs,
-    pack_cache_dir,
-    user_packs_dir,
-    user_profiles_dir,
-)
+from .paths import effective_profile_dirs, pack_cache_dir, user_packs_dir
 from .registry import SupportRegistry
 
 
 def build_container(*, load_plugins: bool = True,
                     plugin_dir: Path | None = None) -> Container:
-    """Create the default DI container with all built-in plugins."""
+    """Create the default container with all built-in plugins."""
     container = Container()
     container.register_collection_item(SupportPackLoader, CmsisPackLoader())
     container.register_collection_item(OptionByteAdapter, Stm32F4OptionAdapter())
-    container.register_collection_item(OptionByteAdapter, Stm32H7OptionAdapter())
-    container.register_collection_item(OptionByteAdapter, At32F455OptionAdapter())
-    container.register_collection_item(OptionByteAdapter, Gd32H7OptionAdapter())
     container.register_collection_item(OptionByteAdapter, GenericMemoryOptionAdapter())
     container.register_collection_item(OptionByteAdapter, GenericRegisterOptionAdapter())
     if load_plugins:
@@ -55,10 +44,7 @@ def build_registry(
     container = container or build_container()
     loaders = container.resolve_all(SupportPackLoader)
     adapters = container.resolve_all(OptionByteAdapter)
-    dirs = list(profile_dirs or [])
-    if not profile_dirs:
-        dirs.extend(builtin_profiles_dirs())
-    dirs.append(user_profiles_dir())
+    dirs = effective_profile_dirs(profile_dirs)
     packs_dir = Path(packs_dir) if packs_dir is not None else user_packs_dir()
     pack_paths = sorted(packs_dir.glob("*.pack")) if packs_dir.is_dir() else []
     registry = SupportRegistry.from_directories(

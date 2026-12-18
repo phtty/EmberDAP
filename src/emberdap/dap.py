@@ -91,14 +91,23 @@ class CmsisDapProbe:
             self._open = True
 
     def close(self) -> None:
-        if self._open:
-            try:
-                if self._connected_port:
+        """Best-effort idempotent teardown; never masks the caller's error."""
+        if not self._open:
+            self._connected_port = None
+            return
+        try:
+            if self._connected_port:
+                try:
                     self._dev.disconnect()
-                    self._connected_port = None
-            finally:
+                except Exception:  # noqa: BLE001 - close must be safe
+                    pass
+        finally:
+            self._connected_port = None
+            self._open = False
+            try:
                 self._dev.close()
-                self._open = False
+            except Exception:  # noqa: BLE001 - close must be safe
+                pass
 
     def __enter__(self) -> "CmsisDapProbe":
         self.open()
@@ -109,6 +118,7 @@ class CmsisDapProbe:
 
     # ---- probe info -------------------------------------------------------
     def identify(self, item: Any):
+        """Best-effort optional probe info query; unsupported items return None."""
         try:
             return self._dev.identify(item)
         except Exception:
@@ -166,38 +176,43 @@ class CmsisDapProbe:
         self._clock_hz = int(clock_hz)
 
     def reconnect(self, attempts: int = 3) -> None:
-        """Re-open the same probe and restore the previous SWD/JTAG link."""
+        """Re-open the same probe and restore the previous SWD/JTAG link.
+
+        When a unique id is known, only that exact probe is accepted: falling
+        back to another connected probe could program the wrong target.
+        """
         uid = self._unique_id
         port = self._port_name
         clock = self._clock_hz
         last_exc: Exception | None = None
-        try:
-            self.close()
-        except Exception:
-            pass
-        for attempt in range(max(1, attempts)):
+        self.close()
+        total = max(1, int(attempts))
+        for attempt in range(total):
             try:
                 devs = self.list_devices()
                 if not devs:
                     raise ProbeError("no CMSIS-DAP probe found during reconnect")
-                dev = None
                 if uid:
                     dev = next((d for d in devs if _safe_unique_id(d) == uid), None)
-                if dev is None:
+                    if dev is None:
+                        raise ProbeError(
+                            f"CMSIS-DAP probe {uid} not found during reconnect "
+                            f"({len(devs)} probe(s) available)"
+                        )
+                else:
                     dev = devs[0]
                 self._dev = dev
                 self._open = False
+                self._connected_port = None
                 self.open()
                 self.connect(port, clock)
                 self._unique_id = _safe_unique_id(self._dev) or uid
                 return
             except Exception as exc:  # noqa: BLE001
                 last_exc = exc
-                try:
-                    self.close()
-                except Exception:
-                    pass
-                time.sleep(0.2 * (attempt + 1))
+                self.close()
+                if attempt + 1 < total:
+                    time.sleep(0.2 * (attempt + 1))
         raise ProbeError(
             f"CMSIS-DAP 重新连接失败: {type(last_exc).__name__}: {last_exc}"
         ) from last_exc
@@ -283,8 +298,10 @@ class CmsisDapProbe:
 
     def disconnect(self) -> None:
         if self._connected_port:
-            self._dev.disconnect()
-            self._connected_port = None
+            try:
+                self._dev.disconnect()
+            finally:
+                self._connected_port = None
 
     def set_clock(self, clock_hz: int) -> None:
         self._dev.set_clock(int(clock_hz))
@@ -374,6 +391,12 @@ class CmsisDapProbe:
 
 
 def _safe_unique_id(dev: Any) -> str:
+    """Best-effort unique id lookup; returns "" when the probe cannot report it.
+
+    Discovery/info needs to keep working with probes that fail before or
+    during open; reconnect treats a missing id as an error instead of
+    guessing another device.
+    """
     try:
         return str(dev.get_unique_id())
     except Exception:

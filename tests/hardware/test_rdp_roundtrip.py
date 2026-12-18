@@ -1,30 +1,30 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # Copyright (C) 2026 EmberDAP contributors
-"""Real STM32F4 RDP Level 0 -> Level 1 (lock) -> Level 0 (unlock) test.
+"""Manual hardware test: STM32F4 RDP Level 0 -> Level 1 -> Level 0 roundtrip.
 
-Uses our option_hw direct AHB-AP option-register path for RDP transitions.
-Verifies:
-  - flashing/UID reads are blocked at RDP Level 1 (FAULT ACK), CPUID/OPTCR still readable
-  - our unlock path clears RDP to 0xAA and triggers the mandatory mass erase
-After this script the main flash is erased (mass erase); recover with recover_flash.py.
+Uses the pack-resolved STM32F4 OptionByteAdapter (FLASH_OPTCR/AP path) to
+lock RDP to Level 1 (0xBB), verifies flash/UID reads are blocked, then unlocks
+back to Level 0 (0xAA), which triggers the mandatory mass erase.
+This script erases the target's main flash; back up the device beforehand.
+
+Example:
+    python tests/hardware/test_rdp_roundtrip.py --model STM32F407ZG --clock 1000000
 """
 from __future__ import annotations
 
-import hashlib
+import argparse
 import pathlib
+import sys
 import time
 
-from emberdap.chips import ChipDatabase
-from emberdap.dap import CmsisDapProbe, REG
-from emberdap.target import CortexMTarget
-from emberdap.option_bytes import load_option_config
-from emberdap.option_hw import (
-    STM32F4_OPTCR_ADDR, write_option_words,
-)
+ROOT = pathlib.Path(__file__).resolve().parents[2]
+if str(ROOT / "src") not in sys.path:
+    sys.path.insert(0, str(ROOT / "src"))
 
-ROOT = pathlib.Path(r"D:\WorkSpace\Source\EmberDAP")
-EVID = ROOT.parent / "EmberDAP-legacy" / "work" / "daplink-utility" / "evidence"
-BACKUP = EVID / "flash-backup-true-STM32F407xG-310018000347353139343839.bin"
+from emberdap.dap import CmsisDapProbe, REG  # noqa: E402
+from emberdap.option_hw import STM32F4_OPTCR_ADDR  # noqa: E402
+from emberdap.support.pack_manager import SupportPackManager  # noqa: E402
+from emberdap.target import CortexMTarget  # noqa: E402
 
 
 def clear_sticky(probe):
@@ -35,37 +35,54 @@ def clear_sticky(probe):
         pass
 
 
-def main() -> int:
-    backup = BACKUP.read_bytes()
-    db = ChipDatabase(ROOT / "assets")
-    chip = db.find("STM32F407xG")[0]
-    cfg = load_option_config(db.obconfig_path(chip.obconfig))
-    opt_flm = db.flm_path(chip.algooptb)
-    assert cfg is not None and opt_flm is not None
-    orig_words = [0xAAED, 0x0FFF]
-    lock_words = [0xBBED, 0x0FFF]
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(description=__doc__)
+    ap.add_argument("--model", default="STM32F407ZG", help="Pack model, e.g. STM32F407ZG")
+    ap.add_argument("--clock", type=int, default=1_000_000, help="SWD clock in Hz")
+    ap.add_argument("--probe", default=None, help="Optional CMSIS-DAP unique id")
+    args = ap.parse_args(argv)
 
-    with CmsisDapProbe.open_first() as probe:
-        probe.connect("swd", 1_000_000)
+    db = SupportPackManager().database()
+    hits = db.find(args.model) or db.find("STM32F407xG")
+    if not hits:
+        print(f"model not found in pack database: {args.model}")
+        return 2
+    chip = hits[0]
+    prof = db.option_profile(chip)
+    adapter = db.option_adapter(chip)
+    opt_flm = db.flm_path(chip.algooptb) if chip.algooptb else None
+    if prof is None or adapter is None or opt_flm is None:
+        print(f"incomplete option-byte support for {chip.model}: "
+              f"profile={prof} adapter={adapter} opt_flm={opt_flm}")
+        return 2
+    if getattr(adapter, "adapter_id", "") != "stm32f4":
+        print(f"this script targets the STM32F4 adapter; got {adapter.adapter_id}")
+        return 2
+
+    with CmsisDapProbe.open_first(args.probe) as probe:
+        probe.connect("swd", args.clock)
         t = CortexMTarget(probe)
         optcr = t.read_memory(STM32F4_OPTCR_ADDR)
-        cur = t.read_memory_block8(0x08000000, 0x100000)
-        print("BEFORE: OPTCR=0x%08X flash==backup=%s" % (optcr, cur == backup))
-        assert cur == backup, "backup mismatch before test; refusing to start"
-        assert ((optcr >> 8) & 0xFF) == 0xAA
+        print("BEFORE: OPTCR=0x%08X" % optcr)
+        assert ((optcr >> 8) & 0xFF) == 0xAA, "target must start at RDP Level 0"
 
-        # --- lock: RDP 0xAA -> 0xBB via AP direct option programming ---
+        orig_res = adapter.read(t, chip, prof)
+        orig_words = list(orig_res.words)
+        lock_words = list(orig_words)
+        lock_words[0] = (lock_words[0] & ~0xFF00) | 0xBB00
+
+        # --- lock: RDP 0xAA -> 0xBB ---
         t0 = time.time()
-        rb = write_option_words(t, cfg, lock_words, opt_flm, chip, True, reset_after=True)
+        rb = adapter.write(t, chip, prof, lock_words, flm_path=opt_flm, reset_after=True)
         print("LOCK wrote words=%s readback=%s OPTCR=0x%08X (%.2fs)" % (
-            [hex(w) for w in lock_words], [hex(w) for w in rb],
+            [hex(w) for w in lock_words], [hex(w) for w in rb.words],
             t.read_memory(STM32F4_OPTCR_ADDR), time.time() - t0))
         probe.disconnect()
     time.sleep(0.3)
 
     # --- verify protection active ---
-    with CmsisDapProbe.open_first() as probe:
-        probe.connect("swd", 1_000_000)
+    with CmsisDapProbe.open_first(args.probe) as probe:
+        probe.connect("swd", args.clock)
         t = CortexMTarget(probe)
         optcr = t.read_memory(STM32F4_OPTCR_ADDR)
         print("LOCKED: OPTCR=0x%08X RDP=0x%02X" % (optcr, (optcr >> 8) & 0xFF))
@@ -89,11 +106,11 @@ def main() -> int:
         clear_sticky(probe)
         print("  RAM access after clear:", t.read_memory_block8(0x20000000, 4).hex(" "))
 
-        # --- unlock: RDP 0xBB -> 0xAA (mass erase) via our AP direct path ---
+        # --- unlock: RDP 0xBB -> 0xAA (mass erase) ---
         t0 = time.time()
-        rb = write_option_words(t, cfg, orig_words, opt_flm, chip, True, reset_after=True)
+        rb = adapter.write(t, chip, prof, orig_words, flm_path=opt_flm, reset_after=True)
         print("UNLOCK wrote words=%s readback=%s (%.2fs)" % (
-            [hex(w) for w in orig_words], [hex(w) for w in rb], time.time() - t0))
+            [hex(w) for w in orig_words], [hex(w) for w in rb.words], time.time() - t0))
         optcr2 = t.read_memory(STM32F4_OPTCR_ADDR)
         print("UNLOCKED: OPTCR=0x%08X RDP=0x%02X" % (optcr2, (optcr2 >> 8) & 0xFF))
         assert ((optcr2 >> 8) & 0xFF) == 0xAA

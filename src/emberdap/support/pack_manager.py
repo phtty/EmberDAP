@@ -6,15 +6,36 @@ from __future__ import annotations
 import shutil
 from pathlib import Path
 
-from ..option_bytes import iter_profile_files
+from ..option_bytes import collect_profile_files
 from .bootstrap import build_pack_database
 from .chip_catalog import PackChipDatabase
-from .paths import (
-    builtin_profiles_dirs,
-    pack_cache_dir,
-    user_packs_dir,
-    user_profiles_dir,
-)
+from .paths import effective_profile_dirs, pack_cache_dir, user_packs_dir
+
+
+def _file_signature(path: Path) -> tuple[str, int, int]:
+    """Return a cache-key entry for *path* (size/mtime; -1 markers on OSError)."""
+    resolved = str(path.resolve())
+    try:
+        st = path.stat()
+    except OSError:
+        return (resolved, -1, -1)
+    return (resolved, st.st_size, st.st_mtime_ns)
+
+
+def _database_cache_key(
+    packs_dir: Path,
+    pack_files: list[Path],
+    profile_dirs: list[Path],
+) -> tuple:
+    """Build the complete on-disk signature used to invalidate the DB cache."""
+    return (
+        str(packs_dir.resolve()),
+        tuple(_file_signature(p) for p in pack_files),
+        tuple(
+            _file_signature(p)
+            for p in collect_profile_files(profile_dirs)
+        ),
+    )
 
 
 class SupportPackManager:
@@ -27,7 +48,7 @@ class SupportPackManager:
         self.packs_dir.mkdir(parents=True, exist_ok=True)
         self.cache_dir = Path(cache_dir) if cache_dir is not None else pack_cache_dir()
         self.profile_dirs = profile_dirs
-        self._db_cache_key = None
+        self._db_cache_key: tuple | None = None
         self._db_cache: PackChipDatabase | None = None
 
     def pack_files(self) -> list[Path]:
@@ -35,28 +56,8 @@ class SupportPackManager:
 
     def database(self) -> PackChipDatabase:
         files = self.pack_files()
-        dirs = list(self.profile_dirs) if self.profile_dirs else list(builtin_profiles_dirs())
-        dirs.append(user_profiles_dir())
-        prof_entries = []
-        seen = set()
-        for d in dirs:
-            if not d.is_dir():
-                continue
-            for p in iter_profile_files(d):
-                rp = p.resolve()
-                if rp in seen:
-                    continue
-                seen.add(rp)
-                try:
-                    st = p.stat()
-                    prof_entries.append((str(rp), st.st_size, st.st_mtime_ns))
-                except OSError:
-                    pass
-        key = (
-            str(self.packs_dir.resolve()),
-            tuple((p.name, p.stat().st_size, p.stat().st_mtime_ns) for p in files),
-            tuple(prof_entries),
-        )
+        dirs = effective_profile_dirs(self.profile_dirs)
+        key = _database_cache_key(self.packs_dir, files, dirs)
         if self._db_cache is not None and key == self._db_cache_key:
             return self._db_cache
         db = build_pack_database(

@@ -23,5 +23,5 @@ last_out*.txt
 .DS_Store
 Thumbs.db
 
-# Downloaded vendor CMSIS-Packs
-packs/
+# Downloaded vendor CMSIS-Packs (root directory only; tests/fixtures/packs is tracked)
+/packs/

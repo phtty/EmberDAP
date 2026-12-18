@@ -21,8 +21,6 @@
   "length_bytes": 12
  },
  "ap": 0,
- "address": "0x52002000",
- "mask": "FFFFFFFF FFFFFFFF FFFFFFFF FFFFFFFF FFFFFFFF FFFFFFFF",
  "register_notes": [
   "OBSTAT0",
   "OBSTAT1",

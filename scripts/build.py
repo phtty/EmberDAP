@@ -22,7 +22,8 @@ ENTRY = ROOT / "scripts" / "entry_gui.py"
 TRIM_PATHS = [
     # Software OpenGL fallback (~20 MB) - widgets use the native paint engine.
     "_internal/PySide6/opengl32sw.dll",
-    # Qt modules not imported by EmberDAP (only Core/Gui/Widgets are used).
+    # Qt modules not imported by EmberDAP (Core/Gui/Widgets and QtSvg for the
+    # vector logo are used; Qt6Svg.dll is intentionally kept).
     "_internal/PySide6/Qt6Quick.dll",
     "_internal/PySide6/Qt6Qml.dll",
     "_internal/PySide6/Qt6QmlModels.dll",
@@ -31,7 +32,6 @@ TRIM_PATHS = [
     "_internal/PySide6/Qt6Pdf.dll",
     "_internal/PySide6/Qt6OpenGL.dll",
     "_internal/PySide6/Qt6Network.dll",
-    # QtSvg is required: the application logo/favicon is rendered from SVG.
     "_internal/PySide6/Qt6VirtualKeyboard.dll",
     "_internal/PySide6/QtNetwork.pyd",
     # Qt translations (~7 MB): UI strings are Chinese/English in source.
@@ -51,8 +51,6 @@ TRIM_PATHS = [
     "_internal/wcwidth",
     # SVD register database (~14.5 MB) used only by pyOCD's target debugger.
     "_internal/pyocd/debug/svd/svd_data.zip",
-    # Unused chip-name data file (~4.8 MB).
-    "_internal/assets/json/chips_cn.json",
 ]
 
 
@@ -82,17 +80,21 @@ def main() -> int:
     except ImportError:
         print("PyInstaller is not installed: run `pip install pyinstaller` first")
         return 2
-    assets = ROOT / "assets"
+    branding = ROOT / "assets" / "branding"
     profiles = ROOT / "profiles"
-    if not (assets / "chips_db.json").is_file():
-        print(f"missing assets: {assets / 'chips_db.json'}")
+    if not (branding / "logo.svg").is_file():
+        print(f"missing branding assets: {branding / 'logo.svg'}")
+        return 2
+    if not profiles.is_dir():
+        print(f"missing profiles directory: {profiles}")
         return 2
     sep = ";" if sys.platform == "win32" else ":"
     cmd = [
         sys.executable, "-m", "PyInstaller", "--noconfirm", "--clean", "--windowed",
         "--name", "EmberDAP",
         "--paths", str(ROOT / "src"),
-        "--add-data", f"{assets}{sep}assets",
+        # Only the branding assets are shipped with the application.
+        "--add-data", f"{branding}{sep}assets/branding",
         "--add-data", f"{profiles}{sep}profiles",
         "--collect-all", "libusb_package",
         "--collect-all", "hidapi",
@@ -100,15 +102,15 @@ def main() -> int:
         "--exclude-module", "cmsis_pack_manager",
         str(ENTRY),
     ]
-    icon = assets / "branding" / "logo.ico"
+    icon = branding / "logo.ico"
     if sys.platform == "win32" and icon.is_file():
         cmd[cmd.index(str(ENTRY)):cmd.index(str(ENTRY))] = ["--icon", str(icon)]
     print("running:", " ".join(cmd))
     rc = subprocess.call(cmd, cwd=str(ROOT))
     if rc == 0:
         out_dir = ROOT / "dist" / "EmberDAP"
-        # Ship GPL license and third-party license texts alongside the executable.
-        for fname in ("LICENSE", "THIRD_PARTY_NOTICES.md"):
+        # Ship GPL license, third-party notices and README alongside the executable.
+        for fname in ("LICENSE", "THIRD_PARTY_NOTICES.md", "README.md"):
             src = ROOT / fname
             if src.is_file():
                 shutil.copy2(src, out_dir / fname)

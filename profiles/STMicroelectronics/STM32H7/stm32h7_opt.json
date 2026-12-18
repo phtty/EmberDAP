@@ -34,8 +34,6 @@
   "length_bytes": 12
  },
  "ap": 0,
- "address": "0xFFFFFFFF",
- "mask": "FC FF FE 37 FF FF FF FF FF FF FF FF FF 0F FF 8F FF 0F FF 8F FF 0F FF 8F FF 0F FF 8F FF 00 00 00 FF 00 00 00",
  "register_notes": [
   "OPTSR_CUR/OPTSR_PRG",
   "BOOT_CURR/BOOT_PRGR",

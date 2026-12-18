@@ -2,64 +2,85 @@
 
 EmberDAP 是面向 Windows + Linux 的通用 CMSIS-DAP 烧录与调试上位机，
 支持多文件标签页十六进制查看、Flash 烧录/校验/擦除、选项字节与读保护配置、RTT/JScope 等功能。
+芯片数据完全来自用户导入的标准 **CMSIS-Pack（`.pack`）** 与侧载 **Option Profile**，
+不内置任何旧版芯片数据库或历史资产。
 
 ## 功能概览
 
 - 多文件 HEX / BIN / ELF / AXF 标签页、十六进制 + ASCII 视图、X1/X2/X4 分组、大端模式、基址修改（支持 `0x` 前缀）、编辑/撤销/重做/保存
 - ELF/AXF 解析：读取 ARM ELF 的 PT_LOAD 段（物理加载地址 p_paddr / 文件字节），无需输入基地址；跨度过大的 ELF 会按当前芯片 Flash 区域筛选段；编辑后可导出为 HEX/BIN
-- CMSIS-DAP v1/v2 探针连接、SWD/JTAG、DPIDR/CPUID/UID 读取、复位/HALT
-- FLM 烧录算法解析与执行：扇区擦除、整片擦除、编程、校验、读取、烧录
-- STM32F4 选项字节读取/编程、RDP 读保护设置与解锁
-- 芯片型号搜索（支持 `x` 通配符，如 `F407ZG` 匹配 `STM32F407xG`）与候选列表
-- RTT 控制台、JScope 波形、量产多路烧录窗口
+- CMSIS-DAP v1/v2 探针连接、SWD/JTAG、DPIDR/CPUID/UID 读取、复位/HALT；探针列表可处理 UID 不可用或重复的情况
+- FLM 烧录算法解析与执行：扇区擦除、整片擦除、编程、校验、读取、烧录；`FlashProgrammer` 自动清除 SCB->CCR 缓存位并在通信失败时自动重连、回滚重放当前扇区页
+- 基于 Profile 的选项字节读取/编程与读保护解锁：读取来源/解锁序列由选项适配器定义，支持预置 RDP/FAP/SPC 解锁值
+- 芯片型号搜索（支持 `x` 通配符，如 `F407ZG` 匹配 `STM32F407xG`）与实时候选列表
+- RTT 控制台、JScope 波形、量产多路烧录窗口（多探针 UID 唯一性校验与按行状态）
 - 蓝色浅色主题 / 橙黑深色主题，界面字体与控件自适应高 DPI 和小分辨率屏幕
-- “设置 → 烧录完成后自动复位”可切换烧录/量产完成后是否复位目标（默认开启）
-- 内嵌“帮助 → 开源许可”页面
+- “设置 → 烧录完成后自动复位”可切换烧录/量产完成后是否复位目标（默认开启，持久化到 `flash/auto_reset`）
+- 矢量 Logo（SVG）应用图标与标题栏 Logo，内嵌“帮助 → 开源许可”页面
+- 芯片支持包管理：导入 `.pack`（单文件/目录）、多选移除、刷新、错误展示与已支持型号统计
 
 ## 工程结构
 
 ```text
 EmberDAP/
 ├── LICENSE                     # GPL-3.0-only 全文
-├── THIRD_PARTY_NOTICES.md      # 第三方组件许可说明
+├── THIRD_PARTY_NOTICES.md      # 第三方组件与许可说明
 ├── licenses/                   # 各第三方许可证文本
 ├── pyproject.toml
-├── assets/                     # 芯片数据库、FLM 算法、选项字节 JSON（对照/回退）
+├── logo.svg / logo.png         # 项目矢量/位图 Logo 素材
+├── assets/
+│   └── branding/               # logo.svg / logo-app.svg / logo.ico（随程序打包）
 ├── src/emberdap/
-│   ├── __main__.py             # CLI 入口
-│   ├── branding.py             # 软件名称与版本
-│   ├── chips.py                # 芯片数据库与通配符搜索
-│   ├── dap.py                  # CMSIS-DAP 探针访问（基于 pyOCD DAPAccess）
+│   ├── __main__.py             # CLI 入口（仅使用已导入的 CMSIS-Pack / Profile）
+│   ├── branding.py             # 软件名称、版本与标题
+│   ├── chips.py                # ChipInfo / AlgoProgram / ChipCapabilities 数据模型
+│   ├── dap.py                  # CMSIS-DAP 探针访问与自动重连（基于 pyOCD DAPAccess）
 │   ├── target.py               # Cortex-M 调试/内存/UID/复位
-│   ├── flm.py                  # FLM ELF 解析与扇区展开
-│   ├── flash_runner.py         # FLM 烧录算法加载与 Flash 操作
-│   ├── firmware.py             # HEX/BIN 解析、合并、保存
-│   ├── option_bytes.py         # 选项字节 JSON 编解码
-│   ├── option_hw.py            # STM32F4 选项字节硬件读写与 AP 解锁
-│   ├── updater.py              # 更新检查逻辑（界面未启用）
+│   ├── flm.py                  # FLM ELF 解析、校验与扇区展开
+│   ├── flash_runner.py         # FLM 烧录算法加载、重试/重连与 Flash 操作
+│   ├── firmware.py             # HEX/BIN/ELF/AXF 解析、合并、保存
+│   ├── option_bytes.py         # 严格 Schema v2 Profile 模型、校验与组合
+│   ├── option_hw.py            # STM32F4 FLASH_OPTCR 选项字节硬件读写与 AP 解锁
+│   ├── support/                # 支持包/Profile 注册表、CMSIS-Pack 加载器、通用适配器
+│   │   ├── adapters/           # stm32f4 专用适配器 + memory_mapped / register_sequence 通用适配器
+│   │   ├── bootstrap.py        # 组合根（loader/adapters/registry/database）
+│   │   ├── chip_catalog.py     # PackChipDatabase（查询、能力、Profile/Adapter 解析）
+│   │   ├── cmsis_pack.py       # CMSIS-Pack 加载与 FLM 提取
+│   │   ├── pack_manager.py     # 用户支持包目录管理与数据库缓存
+│   │   ├── paths.py            # 用户目录/内置 Profile 路径解析
+│   │   └── registry.py         # 支持包/Profile/Adapter 注册与匹配
 │   └── gui/
-│       ├── main_window.py      # 主窗口
+│       ├── main_window.py      # 主窗口（无 assets 参数，按用户支持包构建芯片目录）
 │       ├── hex_view.py         # 十六进制标签页
 │       ├── theme.py            # 浅色/橙黑主题 QSS 与图标资源
 │       ├── icons.py            # 矢量风格图标
+│       ├── logo.py             # SVG Logo -> HiDPI QPixmap/QIcon
+│       ├── resources.py        # README/LICENSE/profiles 等随程序资源定位
+│       ├── probe_utils.py      # 探针列表与安全关闭辅助
+│       ├── rtt_common.py       # RTT 公共常量/解析辅助
 │       ├── license_dialog.py   # 开源许可对话框
-│       └── *_dialog.py         # 选项字节、RTT、JScope、量产对话框
-├── tests/
-│   ├── test_core.py            # unittest 核心单元测试
-│   ├── fixtures/               # 小型测试固件
-│   ├── gui/                    # 离线 GUI 回归/覆盖测试
-│   └── hardware/               # 真实目标板硬件验证脚本（慎用）
-├── scripts/
-│   ├── build.py                # PyInstaller 打包脚本
-│   └── entry_gui.py            # 打包入口
-├── profiles/                   # 侧载选项字节 Profile（按厂商/系列分组）
-│   ├── _template.jsonc         # Schema v2 JSONC 模板（含完整中文注释与用例）
-│   ├── README.md               # 目录、pack 对应关系、模板用法与兼容别名
+│       └── *_dialog.py         # 选项字节、RTT、JScope、量产、支持包对话框
+├── profiles/                   # 内置选项字节 Profile（Schema v2，按厂商/系列分组）
+│   ├── _template.jsonc         # Schema v2 JSONC 模板
+│   ├── README.md               # 目录、pack 对应关系、模板用法
 │   ├── STMicroelectronics/     # STM32F4（8 个）、STM32H7
 │   ├── ArteryTek/              # AT32F435_437、AT32F45x
 │   └── GigaDevice/             # GD32H7
-├── packs/                      # 官方 CMSIS-Pack 支持包（不纳入 git）
-├── logo.png                    # 软件 logo 素材
+├── packs/                      # 官方 CMSIS-Pack 支持包（仅本地下载测试，不纳入 git）
+├── tests/
+│   ├── test_core.py            # 核心单元测试（夹具 pack/FLM + canonical Profile + CLI）
+│   ├── test_runtime.py         # 运行时核心回归测试（firmware/target/flash/dap/flm）
+│   ├── test_support.py         # 支持包/Profile/Adapter 单元测试
+│   ├── support_fixtures.py     # 隔离 EMBERDAP_HOME/QSettings 与夹具 pack 安装
+│   ├── fixtures/
+│   │   ├── sample-a.bin / sample-b.bin
+│   │   ├── flm/                # 最小真实 FLM（STM32F4xx_1024/512、STM32F40xxx_41xxx_OPT）
+│   │   └── packs/              # 最小 CMSIS-Pack 夹具（PDSC + 上述 FLM）
+│   ├── gui/                    # 离线 GUI 回归/覆盖测试（见 README.md）
+│   └── hardware/               # 真实目标板硬件验证脚本（Pack 模式，见 README.md）
+├── scripts/
+│   ├── build.py                # PyInstaller 打包脚本（仅打包 branding + profiles）
+│   └── entry_gui.py            # 打包入口（直接 run_gui()）
 ├── packaging/99-emberdap.rules # Linux udev 规则
 └── dist/EmberDAP/              # 打包输出（不纳入 git）
 ```
@@ -68,36 +89,71 @@ EmberDAP/
 
 ```powershell
 $env:PYTHONPATH = "$PWD\src"
-.\.venv\Scripts\python.exe -m emberdap --assets .\assets gui
+.\.venv\Scripts\python.exe -m emberdap gui
 ```
 
-CLI 示例：
+首次使用请在 GUI 的 **设置 → 芯片支持包(&P)...** 导入官方 CMSIS-Pack；
+未导入支持包时可选器件为空并给出提示，不会回退到旧数据。
+
+CLI 示例（与 GUI 共用用户支持包目录）：
 
 ```powershell
-.\.venv\Scripts\python.exe -m emberdap --assets .\assets stats
-.\.venv\Scripts\python.exe -m emberdap --assets .\assets info STM32F407xG
+.\.venv\Scripts\python.exe -m emberdap stats
+.\.venv\Scripts\python.exe -m emberdap info STM32F407ZG
+.\.venv\Scripts\python.exe -m emberdap algorithms
+.\.venv\Scripts\python.exe -m emberdap flm STM32F4xx_1024.FLM
+.\.venv\Scripts\python.exe -m emberdap probes
 ```
+
+- 用户数据目录默认是 `%LOCALAPPDATA%\EmberDAP`（Linux 为 `~/.config/emberdap`），
+  可用环境变量 `EMBERDAP_HOME` 覆盖（其中包含 `packs/`、`profiles/`、`cache/`、`plugins/`）。
+- `EMBERDAP_PROFILES` 可覆盖内置 Profile 目录；用户 `profiles/` 始终最后扫描，同 `id` 覆盖内置定义。
+- 未导入任何 `.pack` 时，CLI 的数据库类命令会输出明确中文提示并返回非零，而不是抛出 traceback。
 
 ## 测试
 
-核心单元测试：
+设置干净的测试环境（不依赖 `PYTHONPATH`、强制 UTF-8 输出）：
 
 ```powershell
-.\.venv\Scripts\python.exe -m unittest discover -s tests -p "test_core.py"
+$env:PYTHONPATH = ''
+$env:PYTHONIOENCODING = 'utf-8'
 ```
 
-GUI 离线回归测试（自带 `tests/fixtures`，无需连接目标板；截图输出到 `build/ui-evidence/`）：
+核心 / 运行时 / 支持包单元测试：
+
+```powershell
+.\.venv\Scripts\python.exe tests\test_core.py
+.\.venv\Scripts\python.exe tests\test_runtime.py
+.\.venv\Scripts\python.exe tests\test_support.py
+# 或
+.\.venv\Scripts\python.exe -m unittest tests.test_core -v
+```
+
+GUI 离线回归测试（全部脚本位于 `tests/gui/`，均可直接运行）：
 
 ```powershell
 .\.venv\Scripts\python.exe tests\gui\test_all_controls.py
 .\.venv\Scripts\python.exe tests\gui\test_search_typing.py
 .\.venv\Scripts\python.exe tests\gui\test_hex_tabs.py
-.\.venv\Scripts\python.exe tests\gui\test_base_tabclose.py
 .\.venv\Scripts\python.exe tests\gui\test_combined_ui.py
-.\.venv\Scripts\python.exe tests\gui\test_license.py
+.\.venv\Scripts\python.exe tests\gui\test_table_separators.py
+.\.venv\Scripts\python.exe tests\gui\test_support_packs_ui.py
 ```
 
-其余 GUI 测试脚本位于 `tests/gui/`，均可直接运行。
+测试夹具完全离线且确定：
+
+- `tests/fixtures/flm/` 提供 3 个小体积真实 STM32F4 FLM（主算法 1024 KB / 512 KB 与 OPT FLM）；
+- `tests/fixtures/packs/STMicroelectronics.EmberTestSTM32F4_DFP.1.0.0.pack` 是由
+  PDSC 与上述 FLM 组成的最小 CMSIS-Pack，包含 `STM32F407xG`、`STM32F407ZG` 与
+  多算法设备 `STM32F407MULTI`，可匹配内置 STM32F4 Profile 与 `stm32f4` 适配器；
+- `tests/support_fixtures.py::fixture_home()` 为每个测试创建临时 `EMBERDAP_HOME`、
+  复制夹具 pack 并把 `QSettings` 重定向到临时 INI，异常安全恢复环境变量并清理目录，
+  不写入真实用户目录或系统注册表；
+- GUI 截图按需写入 `build/ui-evidence/`（导入测试模块不创建目录），使用控件/窗口 `grab()`
+  而不是整屏抓取；具体脚本清单见 [`tests/gui/README.md`](tests/gui/README.md)。
+
+硬件脚本位于 `tests/hardware/`，均为 Pack 模式且默认将证据写入 `build/hw-evidence/`，
+不依赖任何开发机绝对路径；使用说明见 [`tests/hardware/README.md`](tests/hardware/README.md)。
 
 ## 打包
 
@@ -106,8 +162,14 @@ GUI 离线回归测试（自带 `tests/fixtures`，无需连接目标板；截�
 ```
 
 输出目录 `dist\EmberDAP\`（Windows 为 `EmberDAP.exe`），并会自动复制 `LICENSE`、
-`THIRD_PARTY_NOTICES.md` 与 `licenses/` 到可执行文件旁。
-当前打包方式为 onedir，打包脚本会自动裁剪未使用的 Qt 模块/翻译与 pyOCD SVD 数据（约 212 MB -> 131 MB），分发时需整体打包该目录（不能只复制 exe）。
+`THIRD_PARTY_NOTICES.md`、`README.md` 与 `licenses/` 到可执行文件旁。
+
+- 仅打包 `assets/branding`（矢量 Logo）与 `profiles/`，不携带芯片数据库、
+  FLM 库或选项字节 JSON 资产，包体显著减小。
+- 保留 PySide6 `QtSvg` 库以渲染矢量 Logo（`gui/logo.py`），Windows 构建使用
+  `--icon assets/branding/logo.ico`。
+- 当前打包方式为 onedir，打包脚本会自动裁剪未使用的 Qt 模块/翻译、pyOCD SVD 数据等；
+  分发时需整体打包该目录（不能只复制 exe）。
 
 ## Linux 支持
 
@@ -123,95 +185,60 @@ sudo usermod -aG plugdev $USER
 
 Windows 下 CMSIS-DAP v2 探针需要 WinUSB 驱动（DAPLink/官方工具通常已安装）。
 
-## 芯片支持包与选项字节适配
+## Logo 与品牌素材
 
-新架构支持从用户目录加载标准 **CMSIS-Pack（`.pack`）**，并通过侧载 Profile
-与可注入 Adapter 适配选项字节：
+- 根目录 `logo.svg` / `logo.png` 为项目原始 Logo 素材（GPL-3.0-only）。
+- `assets/branding/` 包含运行时使用的 `logo.svg`（透明矢量 Logo）、`logo-app.svg`
+  （应用图标底图）与 `logo.ico`（Windows 可执行文件图标）；`src/emberdap/gui/logo.py`
+  按主题着色并生成多分辨率 `QPixmap`/`QIcon`，用于窗口图标、标题栏 Logo 与许可对话框。
+
+## 芯片支持包与选项字节（Schema v2）
+
+EmberDAP 使用标准 **CMSIS-Pack（`.pack`）** 提供器件/内存/FLM，并通过侧载
+**Option Profile（Schema v2，JSON/JSONC）** 与 **OptionByteAdapter** 扩展选项字节能力：
 
 - 当前支持范围：**STM32F4、STM32H7、AT32F435/437、AT32F455、GD32H7**
-- 分层能力：CMSIS-Pack 提供器件/内存/FLM；Profile 负责匹配范围、UID/AP 与可选
-  选项字节字段；OptionByteAdapter 负责选项字节硬件读写。新增芯片族做基础烧录时
-  只需导入官方 `.pack` + 添加匹配 Profile（无需写 Adapter 代码），选项字节功能
-  再按需提供 Adapter
-- 选项字节已支持 Profile 驱动通用 Adapter：`memory_mapped`（内存映射型选项字节，
-  可直接写内存或调用选项 FLM）与 `register_sequence`（声明式解锁/写入/等待/
-  校验/安全守卫序列，并支持安全表达式、变量、条件与循环）；AT32F455、AT32F435/437、
-  GD32H7 与 STM32H7 已迁移为纯 Profile 驱动，STM32F4 保留专用 Adapter。社区 Adapter
-  可通过 `%LOCALAPPDATA%\EmberDAP\plugins` 插件或 `emberdap.adapters` entry point 加载
-- CMSIS-DAP 连接先发送标准 ADIv5 JTAG-to-SWD 序列，若目标无 ACK 会自动回退到
-  ADIv5.2 DORMANT-to-SWD 切换序列，兼容 GD32H7 等 Cortex-M7 器件
-- 入口：**设置 → 芯片支持包(&P)...**，支持导入/移除 `.pack`；支持包保存在
-  `%LOCALAPPDATA%\EmberDAP\packs`（Linux 为 `~/.config/emberdap/packs`）
-- 侧载 Profile 位于 `profiles/`，按 **厂商/系列** 分组（`STMicroelectronics/STM32F4`、
-  `STMicroelectronics/STM32H7`、`ArteryTek/AT32F435_437`、`ArteryTek/AT32F45x`、
-  `GigaDevice/GD32H7`），描述选项字节字段、布局、匹配规则、UID/AP 及对应 CMSIS-Pack
-  （`packs`）；目录与 pack 对应关系见 [`profiles/README.md`](profiles/README.md)
-- Profile 已升级到 **Schema v2**：顶层使用 `schema_version: 2`、`id`、`packs`、
-  `match`（`vendors`/`families`/`models`）、`uid`（`address`/`length_bytes`）；
-  `option_bytes` 使用 `description`/`width_bits`/`offset`/`stores_complement`/
-  `reserved`，字段使用 `type`（`enum`/`bool`/`integer`）、`bit_range`、`choices`；
-  `memory_mapped` 使用 `base_address`/`size_bytes`/`program_method`（`direct`/`flm`）/
-  `write_width_bytes`/`write_scope`/`skip_ff_chunks`/`before_programming`/
-  `after_programming`；`register_sequence` 的 `words` 使用 `read_address`/`write_address`/
-  `write_mask`，步骤使用 `when_expression`/`when_register`/`timeout_seconds`/`duration_ms`/
-  `write_word.word_index` 等规范名。加载器同时兼容旧字段/旧值别名（用户目录旧 Profile
-  可直接加载），详见 [`docs/support-packs.md`](docs/support-packs.md)
-- Schema v2 模板位于 `profiles/_template.jsonc`（JSONC，支持 `//` 与 `/* */` 注释；
-  `_` 前缀模板不会被加载），覆盖全部规范参数、所有步骤 op、两类守卫及常见用例；
-  加载器递归扫描 `.json`/`.jsonc` 并跳过 `_`/`.` 开头的模板/隐藏文件
-- 支持包只提供芯片厂商官方器件/内存/FLM/SVD；程序源码仓库不携带厂商 Pack
-- 未导入支持包时仍回退到 `assets/` 参考数据，便于与旧实现对照
-- 新增芯片只需新增 Adapter 并在 `bootstrap.py` 注册 + 添加 Profile JSON，
-  无需修改 GUI；详细说明见 [`docs/support-packs.md`](docs/support-packs.md)
+- 分层能力：Pack 提供器件/内存/FLM；Profile 负责匹配范围、UID/AP 与可选选项字节字段；
+  Adapter 负责选项字节硬件读写。新增芯片族做基础烧录时只需导入官方 `.pack` +
+  添加匹配 Profile（无需写 Adapter 代码）；选项字节功能再按需提供 Adapter。
+- Schema v2 为**唯一严格格式**：不存在旧字段/旧值别名兼容，非法字段、错误类型或
+  不一致的适配器配置会在加载时报 `ProfileError` 并记录到 `registry.errors`。
+  规范键包括 `schema_version: 2`、`id`、`packs`、`adapter`、`match`
+  （`vendors`/`families`/`models`）、`uid`（`address`/`length_bytes`）、`ap`、
+  `address`、`option_bytes`（`description`/`width_bits`/`offset`/`stores_complement`/
+  `reserved`/`fields`）、字段（`type`: `enum`/`bool`/`integer`、`bit_range`、`default`、
+  `description`、`choices`）、`memory_mapped` 与 `register_sequence`。
+- 内置 Adapter 仅三个：`stm32f4`（STM32F4 FLASH_OPTCR 专用）、`memory_mapped`
+  与 `register_sequence`（声明式通用适配器，支持安全表达式、变量、条件、循环与安全守卫）。
+  STM32H7、AT32F435/437、AT32F455、GD32H7 全部由 Profile 驱动通用适配器。
+- 所有 Profile 必须有唯一 `id`，`chip.obconfig` 保存 Profile `id`，
+  `db.obconfig_path(id)` 解析路径；内置 Profile 位于 `profiles/<厂商>/<系列>/`，
+  用户 Profile 位于用户数据目录 `profiles/`，同 `id` 覆盖内置定义。
+- 入口：**设置 → 芯片支持包(&P)...**，支持导入单个 `.pack`、导入目录与多选移除；
+  支持包保存在 `%LOCALAPPDATA%\EmberDAP\packs`（Linux 为 `~/.config/emberdap/packs`）。
+- 未导入支持包时可选器件为空并提示导入支持包，**不会回退到旧资产数据**；
+  支持包只提供芯片厂商官方器件/内存/FLM/SVD，仓库不携带厂商 Pack。
+- 社区 Adapter 可通过用户目录 `plugins/` 插件（`register(container)`）或
+  `emberdap.adapters` entry point 注入；`SupportRegistry` 也提供
+  `register_adapter()` / `register_profile()` 运行时扩展入口。
+- 详细架构、模板与步骤语义见 [`docs/support-packs.md`](docs/support-packs.md) 与
+  [`profiles/README.md`](profiles/README.md)。
 
-选项字节适配状态：STM32H7、AT32F455、AT32F435/437、GD32H7 已通过对应开发板
-实机只读与同值写入/回读校验，STM32F4 沿用已验证流程并在新架构下完成实机回读对比。
-AT32F435/437 的 USD 仅支持 16 位半字编程，硬件自动生成反码字节，Profile 使用
-`write_width_bytes: 2`、`write_scope: "option_bytes"` 与 `skip_ff_chunks: true`，
-保证原始 USD 字节不变。
+`FlashProgrammer` 已实现自动重连与分块重试：探针断开时自动重连同一 UID 设备，
+擦除/编程/校验失败时从失败扇区回滚重放当前扇区页，并把重试信息输出到运行日志；
+运行 FLM 前会清除 SCB->CCR 缓存位，避免 Cortex-M7 缓存一致性导致 RAM 缓冲读取错误。
 
-AT32F437ZMT7（4 MB）已完成主 Flash 全流程验证：整片读取/备份、扇区擦除/
-编程/校验/恢复、`EraseChip` 全片擦除验证，以及 4 MB 全量备份回写恢复（全片
-SHA-256 与备份一致、选项字节与 UID 未变）。长时连续编程在 4 MHz SWD 下曾出现
-CMSIS-DAP TransferError，1 MHz 分批重连恢复稳定；建议全片烧录使用 ≤1 MHz。
-
-GD32H757ZM（3840 KB）已在 Horco CMSIS-DAP 10 MHz 下完成全流程验证：整片读取/
-备份、扇区擦除编程校验恢复、`EraseChip` 全片擦除、960 页全量回写恢复，全片
-SHA-256、选项字节和 UID 均与测试前一致。测试中发现 Cortex-M7 固件可能启用
-D-Cache/I-Cache 导致 FLM 读取 RAM 缓冲时出现缓存一致性问题，现已由
-`FlashProgrammer.prepare()` 在运行算法前清除 SCB->CCR 缓存位修复。
-
-`FlashProgrammer` 已增加自动重连与分块重试：探针断开时自动重连同一 UID 设备，
-擦除/编程/校验失败时从失败扇区回滚重放当前扇区页，并把重试信息输出到运行日志。
-
-STM32H743IITx（2048 KB）也已在 Horco DAPLink 10 MHz 下完成全流程验证：整片读取/
-备份、128 KB 扇区擦除编程校验恢复、`EraseChip` 全片擦除、2048 页全量回写恢复，
-全片 SHA-256、选项字节与 UID 均与测试前一致。
-
-AT32F455CET7（实际 512 KB）也已在 Horco 10 MHz 下完成全流程验证；测试中第二次
-扇区擦除遇到 `target lockup`，FlashProgrammer 自动重连重试一次后成功，验证了
-自动重连机制的实际效果。整片擦除、512 页全量回写恢复后 SHA-256、选项字节与 UID
-均与测试前一致。
-
-STM32F407ZG（1024 KB）也已在 Horco 10 MHz 下完成全流程验证：整片读取/备份、
-128 KB 扇区擦除编程校验恢复、`EraseChip` 全片擦除、1024 页全量回写恢复，
-SHA-256、选项字节与 UID 均与测试前一致。至此五块开发板主 Flash 验证全部完成。
-
-## 已还原的资产（assets/）
-
-- `chips_db.json` — 芯片数据库：93 个厂商、658 个系列、7031 个型号
-- `flm/` — 2323 个 Keil FLM 烧录算法 ELF
-- `json/` — 189 个选项字节配置 JSON
-- `cn_names.json` — 厂商英文名 → 中文名映射
-- `resources_manifest.json` — 资源清单
-
-数据库引用的 2280 个算法名中 2277 个可精确匹配到 FLM 文件
-（3 个缺失：`HVC5xxxx_OPT.FLM`、`S32K116_OPT.FLM`、`S32K118_OPT.FLM`）。
+硬件验证覆盖五块开发板的主 Flash 全流程（整片读取/备份、扇区擦除编程校验恢复、
+`EraseChip` 全片擦除、全量回写恢复，SHA-256 与选项字节/UID 一致）：
+AT32F437ZMT7（4 MB，4 MHz 下长时连续编程建议 ≤1 MHz 或启用自动重连恢复）、
+GD32H757ZM（3840 KB）、STM32H743IITx（2048 KB）、AT32F455CET7（实际 512 KB）与
+STM32F407ZG（1024 KB）。AT32F435/437 的 USD 使用 `write_width_bytes: 2`、
+`write_scope: "option_bytes"` 与 `skip_ff_chunks: true`，由硬件自动生成反码字节。
 
 ## 许可证
 
-EmberDAP 源代码采用 **GNU General Public License v3.0 only（GPL-3.0-only）** 发布。
-完整许可证条款见根目录 `LICENSE` 文件。
+EmberDAP 源代码与项目自有素材（含 Logo）采用 **GNU General Public License v3.0 only
+（GPL-3.0-only）** 发布。完整许可证条款见根目录 `LICENSE` 文件。
 
 Copyright (C) 2026 EmberDAP contributors
 
@@ -220,7 +247,5 @@ Copyright (C) 2026 EmberDAP contributors
 
 第三方组件（PySide6 / Qt、pyOCD、libusb、pyusb、hidapi、intelhex、pyelftools、Python 等）
 的许可证与源码链接见 `THIRD_PARTY_NOTICES.md`，完整许可证文本见 `licenses/` 目录。
-界面内“帮助 → 开源许可”也可以查看。
-
-注意：`assets/` 中从参考软件还原的芯片数据库、FLM 算法和选项字节 JSON 等资源，
-其版权与再分发授权不一定适用本项目的 GPL-3.0 许可证；公开再分发前请确认授权或替换数据源。
+界面内“帮助 → 开源许可”也可以查看。厂商 CMSIS-Pack 与 FLM 由用户自行从官方渠道获取，
+其版权与许可归各芯片厂商所有，不在本仓库分发范围内。

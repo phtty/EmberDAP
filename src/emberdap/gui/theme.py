@@ -122,6 +122,7 @@ QFrame#logCard { background: #ffffff; border: 1px solid #dbe4ef; border-radius: 
 QLabel#versionBadge { background: #e8f1fd; color: #2563eb; border: 1px solid #cfe0f7; border-radius: 10px; padding: 2px 10px; font-size: 11px; font-weight: 600; }
 QLabel#rowLabel { color: #5b7695; font-size: 12px; font-weight: 600; }
 QLabel#statCard { background: #f5f9ff; border: 1px solid #dbe8f8; border-radius: 8px; padding: 7px 8px; color: #1e3a5f; font-weight: 600; font-size: 12px; }
+QLabel#warningLabel { color: #b45309; font-weight: 600; }
 
 QGroupBox {
     background: transparent; border: 1px solid #dbe4ef; border-radius: 10px;
@@ -208,7 +209,6 @@ QPlainTextEdit#logView {
 QScrollArea#sideScroll { background: transparent; border: none; }
 QWidget#sideViewport { background: transparent; }
 
-QSplitter::handle { background: transparent; width: 8px; }
 QStatusBar { background: #ffffff; color: #5b7695; border-top: 1px solid #dbe4ef; }
 QStatusBar::item { border: none; }
 QToolTip { background: #1e3a5f; color: #ffffff; border: none; padding: 4px 6px; border-radius: 4px; }
@@ -286,6 +286,7 @@ QLabel#cardTitle { font-weight: 600; color: #ffb866; }
 QLabel#versionBadge { background: #3a2816; color: #ffb35c; border: 1px solid #6b4a28; border-radius: 10px; padding: 2px 10px; font-size: 11px; font-weight: 600; }
 QLabel#rowLabel { color: #c9ad8e; font-size: 12px; font-weight: 600; }
 QLabel#statCard { background: #1f1a15; border: 1px solid #3d2f22; border-radius: 8px; padding: 7px 8px; color: #ffcf99; font-weight: 600; font-size: 12px; }
+QLabel#warningLabel { color: #ffb04d; font-weight: 600; }
 QLabel#placeholderTitle { font-size: 16px; font-weight: 700; color: #ffb866; }
 QLabel#placeholderSubtitle { font-size: 12px; color: #c9ad8e; }
 

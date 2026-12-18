@@ -2,8 +2,10 @@
 # Copyright (C) 2026 EmberDAP contributors
 """Application name and user-facing branding constants."""
 
+from . import __version__
+
 APP_NAME = "EmberDAP"
-APP_VERSION = "V0.1"
+APP_VERSION = __version__
 APP_SUBTITLE = "通用 CMSIS-DAP 烧录与调试工具"
 APP_TITLE = f"{APP_NAME} · {APP_SUBTITLE}"
 

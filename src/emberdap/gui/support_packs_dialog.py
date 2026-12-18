@@ -3,6 +3,7 @@
 """Chip support-pack management dialog (CMSIS-Pack import/remove)."""
 from __future__ import annotations
 
+from contextlib import contextmanager
 from pathlib import Path
 
 from PySide6.QtCore import QModelIndex, Qt, QUrl
@@ -19,19 +20,18 @@ from ..support.pack_manager import SupportPackManager
 class SupportPacksDialog(QDialog):
     """Import/remove user CMSIS-Packs and show supported device counts."""
 
-    def __init__(self, parent, manager: SupportPackManager | None = None,
-                 current_db=None):
+    def __init__(self, parent, manager: SupportPackManager | None = None):
         super().__init__(parent)
         self.setWindowTitle("芯片支持包管理")
         self.resize(860, 460)
         self.manager = manager or SupportPackManager()
-        self.current_db = current_db
         self.changed = False
+        self._busy = False
 
         v = QVBoxLayout(self)
         intro = QLabel(
             "支持导入芯片厂商提供的标准 CMSIS-Pack（*.pack）。\n"
-            "当前内置选项字节适配：STM32F4 / STM32H7、AT32F455、GD32H7。\n"
+            "只有匹配当前已注册 Profile/Adapter 的型号会出现在可选器件中；\n"
             "其他型号会保留在支持包列表中但不会出现在可选器件中，"
             "可通过依赖注入注册新的 Adapter 与 Profile 扩展支持。"
         )
@@ -81,11 +81,31 @@ class SupportPacksDialog(QDialog):
         self.refresh()
 
     def refresh(self) -> None:
+        if self._busy:
+            return
+        with self._busy_guard("正在加载支持包..."):
+            self._refresh_contents()
+
+    def _refresh_contents(self) -> None:
         self.table.clearSelection()
         self.table.setCurrentIndex(QModelIndex())
-        files = self.manager.pack_files()
-        db = self.manager.database()
-        details = {str(d["path"]): d for d in db.profile_details()}
+        try:
+            files = self.manager.pack_files()
+        except Exception as exc:  # noqa: BLE001
+            self.table.setRowCount(0)
+            self.status_label.setText(f"读取支持包目录失败: {type(exc).__name__}: {exc}")
+            self._update_remove_button()
+            return
+        try:
+            db = self.manager.database()
+            details = {str(d["path"]): d for d in db.profile_details()}
+            stats = db.stats()
+            errors = [f"{Path(p).name}: {e}" for p, e in db.registry.errors]
+        except Exception as exc:  # noqa: BLE001
+            self.table.setRowCount(0)
+            self.status_label.setText(f"加载支持包失败: {type(exc).__name__}: {exc}")
+            self._update_remove_button()
+            return
         rows: list[tuple[Path, dict | None]] = []
         for p in files:
             rows.append((p, details.get(str(p))))
@@ -102,6 +122,8 @@ class SupportPacksDialog(QDialog):
                 if c == 0:
                     item.setData(Qt.UserRole, str(path))
                     item.setToolTip(str(path))
+                else:
+                    item.setToolTip(txt)
                 self.table.setItem(r, c, item)
         if not rows:
             self.status_label.setText(
@@ -109,8 +131,6 @@ class SupportPacksDialog(QDialog):
                 f"支持包保存在：{self.manager.packs_dir}"
             )
         else:
-            stats = db.stats()
-            errors = [f"{Path(p).name}: {e}" for p, e in db.registry.errors]
             msg = (
                 f"已加载 {len(rows)} 个支持包，可选器件 {stats['models']} 个"
                 f"（{stats['vendors']} 个厂商 / {stats['series']} 个系列）。"
@@ -142,14 +162,39 @@ class SupportPacksDialog(QDialog):
             paths.append(Path(key))
         return paths
 
-    def _selected_path(self) -> Path | None:
-        paths = self._selected_paths()
-        return paths[0] if paths else None
-
     def _update_remove_button(self) -> None:
-        self.btn_remove.setEnabled(bool(self._selected_paths()))
+        self.btn_remove.setEnabled(not self._busy and bool(self._selected_paths()))
+
+    def _update_buttons(self) -> None:
+        self.btn_import.setEnabled(not self._busy)
+        self.btn_import_dir.setEnabled(not self._busy)
+        self.btn_open.setEnabled(not self._busy)
+        self.btn_refresh.setEnabled(not self._busy)
+        self.btn_close.setEnabled(not self._busy)
+        self._update_remove_button()
+
+    @contextmanager
+    def _busy_guard(self, status_text: str | None = None):
+        self._busy = True
+        if status_text:
+            self.status_label.setText(status_text)
+            if self.isVisible():
+                QApplication.processEvents()
+        app = QApplication.instance()
+        if app is not None:
+            QApplication.setOverrideCursor(Qt.WaitCursor)
+        self._update_buttons()
+        try:
+            yield
+        finally:
+            if app is not None:
+                QApplication.restoreOverrideCursor()
+            self._busy = False
+            self._update_buttons()
 
     def import_packs(self) -> None:
+        if self._busy:
+            return
         paths, _ = QFileDialog.getOpenFileNames(
             self, "选择 CMSIS-Pack 支持包", str(Path.home()),
             "CMSIS-Pack (*.pack);;所有文件 (*)",
@@ -159,6 +204,8 @@ class SupportPacksDialog(QDialog):
         self._import_paths([Path(p) for p in paths])
 
     def import_directory(self) -> None:
+        if self._busy:
+            return
         directory = QFileDialog.getExistingDirectory(
             self, "选择包含 .pack 支持包的目录", str(Path.home()),
         )
@@ -171,11 +218,10 @@ class SupportPacksDialog(QDialog):
         self._import_paths(paths)
 
     def _import_paths(self, paths: list[Path]) -> None:
-        QApplication.setOverrideCursor(Qt.WaitCursor)
-        try:
+        if self._busy:
+            return
+        with self._busy_guard("正在导入支持包..."):
             self._do_import_paths(paths)
-        finally:
-            QApplication.restoreOverrideCursor()
 
     def _do_import_paths(self, paths: list[Path]) -> None:
         imported: list[Path] = []
@@ -188,23 +234,32 @@ class SupportPacksDialog(QDialog):
         if errors:
             QMessageBox.warning(self, "导入失败", "\n".join(errors))
         if imported:
-            db = self.manager.database()
+            try:
+                db = self.manager.database()
+            except Exception as exc:  # noqa: BLE001
+                QMessageBox.warning(self, "加载失败", f"{type(exc).__name__}: {exc}")
+                self._refresh_contents()
+                return
             # Only discard files that failed to parse as CMSIS-Packs.  Valid
             # packs with no matching Profile/Adapter are kept so users can
             # verify parsing and later add adapters/profiles without re-import.
             bad_paths = {Path(p).resolve() for p, _err in db.registry.errors}
             good_imported = [p for p in imported if p.resolve() not in bad_paths]
             bad_imported = [p for p in imported if p.resolve() in bad_paths]
+            cleanup_errors: list[str] = []
             for p in bad_imported:
                 try:
                     self.manager.remove_pack(p)
-                except Exception:
-                    pass
+                except Exception as exc:  # noqa: BLE001
+                    cleanup_errors.append(f"{p.name}: {exc}")
             if bad_imported:
+                detail = "以下文件不是有效的 CMSIS-Pack，已移除：\n" + \
+                    "\n".join(p.name for p in bad_imported)
+                if cleanup_errors:
+                    detail += "\n\n以下无效文件移除失败：\n" + "\n".join(cleanup_errors)
                 QMessageBox.warning(
                     self, "部分支持包解析失败",
-                    "以下文件不是有效的 CMSIS-Pack，已移除：\n" +
-                    "\n".join(p.name for p in bad_imported),
+                    detail,
                 )
             if good_imported:
                 self.changed = True
@@ -214,9 +269,11 @@ class SupportPacksDialog(QDialog):
                         "支持包已保存并可被解析，但其中没有匹配当前内置 Profile/Adapter 的型号。\n"
                         "当前可选器件仍受已注册适配器范围限制；后续添加对应 Adapter/Profile 即可直接使用。",
                     )
-        self.refresh()
+        self._refresh_contents()
 
     def remove_selected(self) -> None:
+        if self._busy:
+            return
         paths = self._selected_paths()
         if not paths:
             return
@@ -230,22 +287,25 @@ class SupportPacksDialog(QDialog):
             QMessageBox.Yes | QMessageBox.No, QMessageBox.No,
         ) != QMessageBox.Yes:
             return
-        removed: list[Path] = []
-        failures: list[str] = []
-        for path in paths:
-            try:
-                self.manager.remove_pack(path)
-                removed.append(path)
-            except Exception as exc:
-                failures.append(f"{path.name}: {exc}")
-        if failures:
-            QMessageBox.warning(
-                self, "移除失败",
-                "以下支持包移除失败：\n" + "\n".join(failures),
-            )
-        if removed:
-            self.changed = True
-        self.refresh()
+        with self._busy_guard("正在移除支持包..."):
+            removed: list[Path] = []
+            failures: list[str] = []
+            for path in paths:
+                try:
+                    self.manager.remove_pack(path)
+                    removed.append(path)
+                except Exception as exc:  # noqa: BLE001
+                    failures.append(f"{path.name}: {exc}")
+            if failures:
+                QMessageBox.warning(
+                    self, "移除失败",
+                    "以下支持包移除失败：\n" + "\n".join(failures),
+                )
+            if removed:
+                self.changed = True
+            self._refresh_contents()
 
     def open_packs_dir(self) -> None:
+        if self._busy:
+            return
         QDesktopServices.openUrl(QUrl.fromLocalFile(str(self.manager.packs_dir)))

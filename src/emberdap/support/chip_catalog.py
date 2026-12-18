@@ -1,15 +1,46 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # Copyright (C) 2026 EmberDAP contributors
-"""ChipDatabase-compatible facade backed by a SupportRegistry."""
+"""Chip catalog facade backed by a :class:`SupportRegistry`."""
 from __future__ import annotations
 
-from ..chips import ChipCapabilities, ChipInfo, ChipDatabase, _int
-from ..option_bytes import OptionConfig, load_option_config
+from ..chips import ChipCapabilities, ChipInfo
+from ..option_bytes import OptionConfig
 from .registry import SupportRegistry
 
 
+def _model_rank(model: str, query: str) -> int:
+    """Rank how well *model* matches a user model query.
+
+    Model names in CMSIS-Packs often use ``x`` as a wildcard (e.g.
+    ``STM32F407xG`` covers ``STM32F407ZG`` / ``STM32F407VG`` ...).  Queries may
+    be a full concrete model, a model with wildcards, or a partial suffix such
+    as ``F407ZG``.
+    """
+    m = model.strip().upper()
+    q = query.strip().upper()
+    if not q:
+        return 0
+    if m == q:
+        return 1000
+
+    def match(a: str, b: str) -> bool:
+        return a == b or a == "X" or b == "X"
+
+    if len(m) == len(q) and all(match(a, b) for a, b in zip(m, q)):
+        return 900
+    best = 0
+    if len(q) <= len(m):
+        for start in range(len(m) - len(q) + 1):
+            if all(match(m[start + i], q[i]) for i in range(len(q))):
+                score = 700 + (len(q) * 100 // len(m)) + (60 if start == 0 else 0)
+                best = max(best, score)
+    if q in m:
+        best = max(best, 500)
+    return best
+
+
 class PackChipDatabase:
-    """Adapter exposing the ChipDatabase query API over support-pack devices."""
+    """Catalog exposing pack-backed devices, profiles, adapters and capabilities."""
 
     def __init__(self, registry: SupportRegistry) -> None:
         self.registry = registry
@@ -23,7 +54,11 @@ class PackChipDatabase:
             self._by_model.setdefault(chip.model.lower(), []).append(chip)
             self._by_vendor.setdefault(chip.vendor, {}).setdefault(chip.series, {})[chip.model] = chip
 
-    # --- queries mirroring ChipDatabase -----------------------------------
+    # --- queries -----------------------------------------------------------
+    def devices(self) -> list[ChipInfo]:
+        """Return every supported (pack + matching profile) device."""
+        return list(self._chips)
+
     def vendors(self) -> list[str]:
         return list(self._by_vendor.keys())
 
@@ -50,12 +85,12 @@ class PackChipDatabase:
         return out
 
     def search_models(self, query: str, limit: int = 60) -> list[ChipInfo]:
-        # Reuse the legacy wildcard ranking on the packed devices.
+        """Wildcard-aware chip model search (used for the live candidate popup)."""
         if not query.strip():
             return []
         ranked: list[tuple[int, ChipInfo]] = []
         for chip in self._chips:
-            rank = ChipDatabase._model_rank(chip.model, query)
+            rank = _model_rank(chip.model, query)
             if rank:
                 ranked.append((rank, chip))
         ranked.sort(key=lambda t: (-t[0], len(t[1].model), t[1].model.upper(), t[1].vendor))
@@ -77,31 +112,34 @@ class PackChipDatabase:
         models = len(self._by_key)
         return {"vendors": vendors, "series": series, "models": models}
 
+    # --- resource resolution ------------------------------------------------
     def flm_path(self, algorithm: str):
         return self.registry.flm_path(algorithm)
 
-    def obconfig_path(self, name: str):
-        return self.registry.profile_path(name)
+    def obconfig_path(self, profile_id: str):
+        return self.registry.profile_path(profile_id)
 
     def option_profile(self, chip: ChipInfo) -> OptionConfig | None:
-        name = chip.obconfig
-        prof = self.registry.profile_by_path_name(name) if name else None
-        if prof is None:
-            prof = self.registry.profile_for(chip)
-        return prof
+        """Resolve the option profile for *chip* via profile id (single entry)."""
+        profile_id = getattr(chip, "obconfig", "")
+        if profile_id:
+            return self.registry.profile_by_id(profile_id)
+        return self.registry.profile_for(chip)
+
+    def _adapter_for(self, chip: ChipInfo, profile: OptionConfig | None):
+        if profile is None:
+            return None
+        adapter = self.registry.adapter_for_profile(profile)
+        if adapter is None or not adapter.supports(chip, profile):
+            return None
+        return adapter
 
     def option_adapter(self, chip: ChipInfo):
-        prof = self.option_profile(chip)
-        if prof is None:
-            return None
-        adapter = self.registry.adapter_for_chip(chip)
-        if adapter is None:
-            return None
-        return adapter if adapter.supports(chip, prof) else None
+        return self._adapter_for(chip, self.option_profile(chip))
 
     def capabilities(self, chip: ChipInfo) -> ChipCapabilities:
         profile = self.option_profile(chip)
-        adapter = self.option_adapter(chip)
+        adapter = self._adapter_for(chip, profile)
         return ChipCapabilities(
             flash=bool(chip.algoprog),
             option_bytes=bool(

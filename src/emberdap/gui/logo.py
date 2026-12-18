@@ -3,7 +3,6 @@
 """Vector application logo rendering (SVG -> HiDPI QPixmap/QIcon)."""
 from __future__ import annotations
 
-import sys
 from functools import lru_cache
 from pathlib import Path
 
@@ -11,19 +10,11 @@ from PySide6.QtCore import QRectF, Qt
 from PySide6.QtGui import QColor, QIcon, QImage, QPainter, QPixmap
 from PySide6.QtSvg import QSvgRenderer
 
+from .resources import resource_roots
+
 
 def _branding_dirs() -> list[Path]:
-    dirs: list[Path] = []
-    try:
-        dirs.append(Path(__file__).resolve().parents[3] / "assets" / "branding")
-    except (IndexError, OSError):
-        pass
-    meipass = getattr(sys, "_MEIPASS", None)
-    if meipass:
-        dirs.append(Path(meipass) / "assets" / "branding")
-    exe = Path(sys.executable).resolve().parent
-    dirs.extend([exe / "assets" / "branding", exe / "_internal" / "assets" / "branding"])
-    return dirs
+    return [root / "assets" / "branding" for root in resource_roots()]
 
 
 def _branding_file(name: str) -> Path | None:

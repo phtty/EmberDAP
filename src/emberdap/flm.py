@@ -22,6 +22,7 @@ import struct
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from elftools.common.exceptions import ELFError
 from elftools.elf.elffile import ELFFile
 
 FLASH_DEVICE_STRUCT = "<H128sHLLLLBxxxLL"
@@ -91,74 +92,101 @@ def _read_section_bytes(section) -> bytes:
 
 def parse_flm(path: Path | str) -> FlashAlgo:
     path = Path(path)
-    with path.open("rb") as fh:
-        elf = ELFFile(fh)
-        sections = {s.name: s for s in elf.iter_sections()}
-        symtab = elf.get_section_by_name(".symtab")
-        if symtab is None:
-            raise ValueError(f"{path.name}: no .symtab")
-        symbols: dict[str, int] = {}
-        for sym in symtab.iter_symbols():
-            if sym.name in REQUIRED_SYMBOLS + OPTIONAL_SYMBOLS:
-                symbols[sym.name] = int(sym["st_value"])
+    try:
+        with path.open("rb") as fh:
+            return _parse_flm_stream(path, fh)
+    except (ELFError, struct.error) as exc:
+        raise ValueError(f"{path.name}: invalid FLM ELF: {exc}") from exc
 
-        missing = [s for s in REQUIRED_SYMBOLS if s not in symbols]
-        if missing:
-            raise ValueError(f"{path.name}: missing symbols {missing}")
 
-        # --- FlashDevice struct ---
-        dev_section = sections.get("DevDscr")
-        if dev_section is not None:
-            dev_data = _read_section_bytes(dev_section)
-            dev_va = int(symbols.get("FlashDevice", dev_section["sh_addr"]))
-            off = dev_va - int(dev_section["sh_addr"])
-        else:
-            dev_data = b""
-            off = 0
-        size = struct.calcsize(FLASH_DEVICE_STRUCT)
-        if len(dev_data) < off + size:
-            raise ValueError(f"{path.name}: DevDscr too small for FlashDevice")
-        vals = struct.unpack_from(FLASH_DEVICE_STRUCT, dev_data, off)
-        version, name_raw, dev_type, start, dev_size, page_size, _res, empty, t_prog, t_erase = vals
-        name = name_raw.split(b"\x00", 1)[0].decode("latin1", "replace")
+def _parse_flm_stream(path: Path, fh) -> FlashAlgo:
+    elf = ELFFile(fh)
+    sections = {s.name: s for s in elf.iter_sections()}
+    symtab = elf.get_section_by_name(".symtab")
+    if symtab is None:
+        raise ValueError(f"{path.name}: no .symtab")
+    symbols: dict[str, int] = {}
+    for sym in symtab.iter_symbols():
+        if sym.name in REQUIRED_SYMBOLS + OPTIONAL_SYMBOLS:
+            symbols[sym.name] = int(sym["st_value"])
 
-        # --- sectors: (size, offset) ranges expanded into individual sectors ---
-        ranges: list[tuple[int, int]] = []
-        pos = off + size
-        while pos + 8 <= len(dev_data):
-            sz, adr = struct.unpack_from("<LL", dev_data, pos)
-            pos += 8
-            if sz == SECTOR_END and adr == SECTOR_END:
-                break
-            ranges.append((adr, sz))
-        ranges.sort()
-        sectors: list[FlashSector] = []
-        for i, (offset, sec_size) in enumerate(ranges):
-            if sec_size <= 0:
-                continue
-            region_start = start + offset
-            region_end = start + ranges[i + 1][0] if i + 1 < len(ranges) else start + dev_size
-            p = region_start
-            while p < region_end:
-                sectors.append(FlashSector(start=p, size=sec_size))
-                p += sec_size
+    missing = [s for s in REQUIRED_SYMBOLS if s not in symbols]
+    if missing:
+        raise ValueError(f"{path.name}: missing symbols {missing}")
+    bad_symbols = [s for s in REQUIRED_SYMBOLS if symbols[s] <= 0]
+    if bad_symbols:
+        raise ValueError(f"{path.name}: invalid symbol addresses: {bad_symbols}")
 
-        # --- executable image: PrgCode + PrgData (+ NOBITS zero fill) ---
-        prog_parts = []
-        for secname in ("PrgCode", "PrgData"):
-            sec = sections.get(secname)
-            if sec is None:
-                continue
-            prog_parts.append((int(sec["sh_addr"]), _read_section_bytes(sec)))
-        if not prog_parts:
-            raise ValueError(f"{path.name}: no PrgCode/PrgData sections")
-        base = min(a for a, _ in prog_parts)
-        end = max(a + len(d) for a, d in prog_parts)
-        image = bytearray(end - base)
-        for a, d in prog_parts:
-            image[a - base:a - base + len(d)] = d
-        rw_sec = sections.get("PrgData")
-        rw_start = (int(rw_sec["sh_addr"]) - base) if rw_sec is not None else 0
+    # --- FlashDevice struct ---
+    dev_section = sections.get("DevDscr")
+    if dev_section is not None:
+        dev_data = _read_section_bytes(dev_section)
+        dev_va = int(symbols.get("FlashDevice", dev_section["sh_addr"]))
+        off = dev_va - int(dev_section["sh_addr"])
+    else:
+        dev_data = b""
+        off = 0
+    size = struct.calcsize(FLASH_DEVICE_STRUCT)
+    if off < 0 or len(dev_data) < off + size:
+        raise ValueError(f"{path.name}: DevDscr too small for FlashDevice")
+    vals = struct.unpack_from(FLASH_DEVICE_STRUCT, dev_data, off)
+    version, name_raw, dev_type, start, dev_size, page_size, _res, empty, t_prog, t_erase = vals
+    name = name_raw.split(b"\x00", 1)[0].decode("latin1", "replace")
+    if dev_size <= 0:
+        raise ValueError(f"{path.name}: invalid flash size 0x{dev_size:X}")
+    if page_size <= 0:
+        raise ValueError(f"{path.name}: invalid page size 0x{page_size:X}")
+
+    # --- sectors: (size, offset) ranges expanded into individual sectors ---
+    ranges: list[tuple[int, int]] = []
+    pos = off + size
+    while pos + 8 <= len(dev_data):
+        sz, adr = struct.unpack_from("<LL", dev_data, pos)
+        pos += 8
+        if sz == SECTOR_END and adr == SECTOR_END:
+            break
+        if sz == 0:
+            raise ValueError(f"{path.name}: zero-sized flash sector at offset 0x{adr:X}")
+        if adr >= dev_size:
+            raise ValueError(
+                f"{path.name}: sector offset 0x{adr:X} outside flash region "
+                f"0x{dev_size:X}"
+            )
+        ranges.append((adr, sz))
+    if not ranges:
+        raise ValueError(f"{path.name}: no flash sectors defined")
+    ranges.sort()
+    sectors: list[FlashSector] = []
+    for i, (offset, sec_size) in enumerate(ranges):
+        region_start = start + offset
+        region_end = (
+            start + ranges[i + 1][0] if i + 1 < len(ranges) else start + dev_size
+        )
+        p = region_start
+        while p < region_end:
+            sectors.append(FlashSector(start=p, size=sec_size))
+            p += sec_size
+    if not sectors:
+        raise ValueError(f"{path.name}: no flash sectors expanded")
+
+    # --- executable image: PrgCode + PrgData (+ NOBITS zero fill) ---
+    prog_parts = []
+    for secname in ("PrgCode", "PrgData"):
+        sec = sections.get(secname)
+        if sec is None:
+            continue
+        prog_parts.append((int(sec["sh_addr"]), _read_section_bytes(sec)))
+    if not prog_parts:
+        raise ValueError(f"{path.name}: no PrgCode/PrgData sections")
+    base = min(a for a, _ in prog_parts)
+    end = max(a + len(d) for a, d in prog_parts)
+    if end <= base:
+        raise ValueError(f"{path.name}: empty PrgCode/PrgData image")
+    image = bytearray(end - base)
+    for a, d in prog_parts:
+        image[a - base:a - base + len(d)] = d
+    rw_sec = sections.get("PrgData")
+    rw_start = (int(rw_sec["sh_addr"]) - base) if rw_sec is not None else 0
 
     return FlashAlgo(
         path=path,

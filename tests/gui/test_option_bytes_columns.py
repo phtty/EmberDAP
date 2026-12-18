@@ -8,30 +8,35 @@ width so it is always the widest and grows when the dialog is resized.
 """
 from __future__ import annotations
 
+import sys
 from pathlib import Path as _Path
-import sys as _sys
 
-_sys.path.insert(0, str(_Path(__file__).resolve().parent))
-from _common import ASSETS  # noqa: E402
+sys.path.insert(0, str(_Path(__file__).resolve().parent))
+from _common import ROOT  # noqa: E402
 
-from types import SimpleNamespace
+from types import SimpleNamespace  # noqa: E402
 
-from PySide6.QtWidgets import QApplication, QHeaderView
+from PySide6.QtWidgets import QApplication, QHeaderView  # noqa: E402
 
-from emberdap.gui.option_bytes_dialog import OptionBytesDialog
+from emberdap.gui.option_bytes_dialog import OptionBytesDialog  # noqa: E402
+
+PROFILE = (
+    ROOT / "profiles" / "STMicroelectronics" / "STM32F4"
+    / "stm32f4_STM32F40xxx_41xxx_OPT.json"
+)
 
 
 def test_option_bytes_columns() -> None:
-    app = QApplication.instance() or QApplication(_sys.argv)
-    cfg = ASSETS / "json" / "STM32F40xxx_41xxx_OPT.json"
-    assert cfg.is_file(), cfg
+    app = QApplication.instance() or QApplication(sys.argv)
+    assert PROFILE.is_file(), PROFILE
 
-    chip = SimpleNamespace(model="TEST", algooptb="")
+    chip = SimpleNamespace(model="TEST", algooptb="", obconfig="")
     dlg = OptionBytesDialog(
-        None, cfg, chip, "", 1_000_000, "swd",
+        None, PROFILE, chip, "", 1_000_000, "swd",
         opt_flm_path=None, db=None, adapter=None,
     )
     try:
+        assert dlg.config is not None
         header = dlg.table.horizontalHeader()
         assert header.sectionResizeMode(1) == QHeaderView.ResizeToContents
         assert header.sectionResizeMode(2) == QHeaderView.ResizeToContents
@@ -47,10 +52,7 @@ def test_option_bytes_columns() -> None:
         w_field = header.sectionSize(0)
         w_value = header.sectionSize(3)
         w_desc = header.sectionSize(4)
-        print(
-            "920px widths:",
-            [header.sectionSize(i) for i in range(5)],
-        )
+        print("920px widths:", [header.sectionSize(i) for i in range(5)])
 
         assert w_type < 100, f"type column too wide: {w_type}"
         assert w_bits < 140, f"bits column too wide: {w_bits}"
@@ -67,10 +69,7 @@ def test_option_bytes_columns() -> None:
         w_bits_wide = header.sectionSize(2)
         w_field_wide = header.sectionSize(0)
         w_value_wide = header.sectionSize(3)
-        print(
-            "1300px widths:",
-            [header.sectionSize(i) for i in range(5)],
-        )
+        print("1300px widths:", [header.sectionSize(i) for i in range(5)])
 
         assert w_desc_wide > w_desc, (w_desc, w_desc_wide)
         assert w_type_wide <= w_type + 4, (w_type, w_type_wide)

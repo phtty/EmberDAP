@@ -19,8 +19,6 @@
   "length_bytes": 12
  },
  "ap": 0,
- "address": "0x1FFFF800",
- "mask": "FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF",
  "option_bytes": [
   {
    "name": "FAP",
@@ -348,13 +346,13 @@
    "stores_complement": true,
    "fields": [
     {
-     "name": "QSPIKEY",
+     "name": "QSPIKEY0",
      "type": "integer",
      "bit_range": [
       7,
       0
      ],
-     "default": "0xFFFF",
+     "default": "0xFF",
      "choices": [
       {
        "value": "0xFF",
@@ -372,13 +370,13 @@
    "stores_complement": true,
    "fields": [
     {
-     "name": "QSPIKEY",
+     "name": "QSPIKEY1",
      "type": "integer",
      "bit_range": [
       7,
       0
      ],
-     "default": "0xFFFF",
+     "default": "0xFF",
      "choices": [
       {
        "value": "0xFF",
@@ -396,13 +394,13 @@
    "stores_complement": true,
    "fields": [
     {
-     "name": "QSPIKEY",
+     "name": "QSPIKEY2",
      "type": "integer",
      "bit_range": [
       7,
       0
      ],
-     "default": "0xFFFF",
+     "default": "0xFF",
      "choices": [
       {
        "value": "0xFF",
@@ -420,13 +418,13 @@
    "stores_complement": true,
    "fields": [
     {
-     "name": "QSPIKEY",
+     "name": "QSPIKEY3",
      "type": "integer",
      "bit_range": [
       7,
       0
      ],
-     "default": "0xFFFF",
+     "default": "0xFF",
      "choices": [
       {
        "value": "0xFF",

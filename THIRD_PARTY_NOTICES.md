@@ -1,7 +1,7 @@
 # EmberDAP 第三方组件与许可声明
 
-EmberDAP 自身源代码采用 **GNU General Public License v3.0 only（GPL-3.0-only）** 发布，
-完整条款见项目根目录的 `LICENSE`。
+EmberDAP 自身源代码与项目自有素材（含 Logo/图标）采用
+**GNU General Public License v3.0 only（GPL-3.0-only）** 发布，完整条款见项目根目录的 `LICENSE`。
 
 运行包中包含以下第三方组件，它们分别适用各自的许可证。完整许可证文本位于
 `licenses/` 目录，发布二进制时请将该目录与 `LICENSE`、本文件一起放在可执行文件旁。
@@ -31,12 +31,15 @@ EmberDAP 自身源代码采用 **GNU General Public License v3.0 only（GPL-3.0-
 - 对应源码可从上述 Qt / PySide6 官方仓库获取；许可证文本见 `licenses/LGPL-3.0.txt`。
 - libusb 动态库的许可证文本见 `licenses/LGPL-2.1.txt`，对应源码见 libusb 官方仓库。
 
-## 关于芯片数据库与烧录算法等 assets 的特别说明
+## 项目 Logo 与界面素材
 
-`assets/` 中的芯片数据库、FLM 烧录算法、选项字节 JSON 等资源是在兼容性研究中从
-参考软件还原/提取的历史数据。它们的版权与再分发条款不一定适用本项目代码的
-GPL-3.0 许可，也不一定属于 pyOCD 的 Apache-2.0 覆盖范围（FLM 还可能来自
-Keil CMSIS-Pack / 各芯片厂商的授权包）。
+`logo.svg`、`logo.png`、`assets/branding/logo.svg`、`assets/branding/logo-app.svg`、
+`assets/branding/logo.ico` 以及界面图标为 EmberDAP 项目自有原创素材，随项目源代码以
+GPL-3.0-only 提供，不包含第三方商标或受限制的参考软件资源。
 
-如果要将本项目及这些资源公开再分发，请先确认已获得原软件作者及相关芯片厂商的授权，
-或者替换为你有权分发的独立数据源（例如由用户自行从官方 CMSIS-Pack 导入）。
+## 芯片支持包与烧录算法
+
+EmberDAP 程序本身不内置或再分发任何厂商 CMSIS-Pack、芯片数据库或 FLM 烧录算法。
+用户通过 GUI/CLI 从芯片厂商官方渠道获取 `.pack` 并在本地导入，其版权与许可条款由
+各芯片厂商及 ARM/Keil CMSIS-Pack 的相应许可决定。测试夹具 `tests/fixtures/` 中的
+最小 FLM 与 `.pack` 仅用于本地自动化测试。

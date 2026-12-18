@@ -3,17 +3,13 @@
 """GUI tests for multi-select and pack removal in SupportPacksDialog."""
 from __future__ import annotations
 
-import os
 import sys
-import tempfile
 from pathlib import Path
 from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tests" / "gui"))
-from _common import ROOT as GUI_ROOT  # noqa: E402
-
-os.environ.setdefault("EMBERDAP_LEGACY_ASSETS", "1")
+from _common import fixture_home  # noqa: E402
 
 sys.path.insert(0, str(ROOT / "src"))
 from PySide6.QtCore import QItemSelection, QItemSelectionModel  # noqa: E402
@@ -103,12 +99,8 @@ def _select_rows(table, rows: list[int]) -> None:
 def main() -> None:
     app = QApplication.instance() or QApplication(sys.argv)
     app.setQuitOnLastWindowClosed(False)
-    old_home = os.environ.get("EMBERDAP_HOME")
-    old_legacy = os.environ.get("EMBERDAP_LEGACY_ASSETS")
-    with tempfile.TemporaryDirectory(prefix="emberdap_support_remove_") as td:
-        os.environ["EMBERDAP_HOME"] = str(Path(td) / "home")
-        os.environ["EMBERDAP_LEGACY_ASSETS"] = "1"
-        manager = _StubManager(Path(td) / "packs")
+    with fixture_home(with_pack=False, isolate_qsettings=False) as home:
+        manager = _StubManager(home / "packs")
         paths = [manager.add_pack(*spec) for spec in PACK_SPECS]
 
         dlg = SupportPacksDialog(None, manager=manager)
@@ -144,7 +136,7 @@ def main() -> None:
         app.processEvents()
         assert dlg.btn_remove.isEnabled()
         assert dlg._selected_paths() == [paths[1]]
-        assert dlg._selected_path() == paths[1]
+        assert not hasattr(dlg, "_selected_path")
 
         # Ctrl/Shift-style multi-row selection (rows ordered by index).
         _select_rows(dlg.table, [2, 0])
@@ -250,14 +242,6 @@ def main() -> None:
         dlg.close()
         app.processEvents()
         print("support packs remove test OK")
-    if old_home is None:
-        os.environ.pop("EMBERDAP_HOME", None)
-    else:
-        os.environ["EMBERDAP_HOME"] = old_home
-    if old_legacy is None:
-        os.environ.pop("EMBERDAP_LEGACY_ASSETS", None)
-    else:
-        os.environ["EMBERDAP_LEGACY_ASSETS"] = old_legacy
     print("SUPPORT PACKS REMOVE TEST OK")
 
 

@@ -21,7 +21,6 @@
  },
  "ap": 0,
  "address": "0x1FFFC000",
- "mask": "ED FF FF 7F",
  "option_bytes": [
   {
    "name": "RDP_USER",

@@ -3,7 +3,6 @@
 """GPL-3.0 and third-party license viewer dialog."""
 from __future__ import annotations
 
-import sys
 from pathlib import Path
 
 from PySide6.QtCore import Qt
@@ -13,30 +12,15 @@ from PySide6.QtWidgets import (
 
 from ..branding import APP_NAME, APP_VERSION
 from .logo import make_app_icon
+from .resources import resource_roots
 
 
-def _candidate_roots(assets_dir=None) -> list[Path]:
-    roots: list[Path] = []
-    if assets_dir:
-        p = Path(assets_dir).resolve()
-        roots.extend([p.parent, p])
-    roots.append(Path(__file__).resolve().parents[3])
-    if getattr(sys, "frozen", False):
-        roots.append(Path(sys.executable).resolve().parent)
-        meipass = getattr(sys, "_MEIPASS", None)
-        if meipass:
-            roots.append(Path(meipass))
-    seen: set[Path] = set()
-    out: list[Path] = []
-    for r in roots:
-        if r not in seen and r.exists():
-            seen.add(r)
-            out.append(r)
-    return out
+def _candidate_roots() -> list[Path]:
+    return resource_roots()
 
 
-def _find_license_file(name: str, assets_dir=None) -> Path | None:
-    for root in _candidate_roots(assets_dir):
+def _find_license_file(name: str) -> Path | None:
+    for root in _candidate_roots():
         for rel in (Path(name), Path("licenses") / name):
             p = root / rel
             if p.is_file():
@@ -45,9 +29,8 @@ def _find_license_file(name: str, assets_dir=None) -> Path | None:
 
 
 class LicenseDialog(QDialog):
-    def __init__(self, parent=None, assets_dir=None):
+    def __init__(self, parent=None):
         super().__init__(parent)
-        self.assets_dir = assets_dir
         self.setWindowTitle(f"开源许可 - {APP_NAME}")
         self.setWindowIcon(make_app_icon())
         self.resize(820, 600)
@@ -109,11 +92,8 @@ class LicenseDialog(QDialog):
             "  - PyInstaller 6.22.3：GPLv2 + bootloader exception（构建工具）",
             "",
             "完整第三方清单见 THIRD_PARTY_NOTICES.md 及 licenses/ 目录。",
-            "",
-            "注意：assets/ 中从参考软件还原的芯片数据库、FLM 算法、选项字节 JSON 等资源，",
-            "其授权情况可能不适用于本项目 GPL-3.0 许可，公开再分发前请确认授权或替换数据源。",
         ]
-        notices = _find_license_file("THIRD_PARTY_NOTICES.md", self.assets_dir)
+        notices = _find_license_file("THIRD_PARTY_NOTICES.md")
         if notices is not None:
             lines.extend(["", "=== THIRD_PARTY_NOTICES.md ===", notices.read_text(encoding="utf-8", errors="replace")])
         return "\n".join(lines)
@@ -124,7 +104,7 @@ class LicenseDialog(QDialog):
             self.btn_toggle.setText("查看 GPL-3.0 全文")
             self._showing_gpl = False
             return
-        lic = _find_license_file("LICENSE", self.assets_dir) or _find_license_file("GPL-3.0.txt", self.assets_dir)
+        lic = _find_license_file("LICENSE") or _find_license_file("GPL-3.0.txt")
         if lic is not None:
             self.text.setPlainText(lic.read_text(encoding="utf-8", errors="replace"))
         else:

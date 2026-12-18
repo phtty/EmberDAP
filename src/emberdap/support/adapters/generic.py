@@ -26,22 +26,12 @@ from typing import Any
 from ...chips import ChipInfo
 from ...option_bytes import OptionConfig
 from ..interfaces import OptionByteResult, OptionByteTransport
+from ..utils import to_int
 from .base import BaseOptionByteAdapter, wait_until
 
 
-def _int(value: Any, default: int = 0) -> int:
-    if isinstance(value, int):
-        return value
-    if value is None:
-        return default
-    try:
-        return int(str(value), 0)
-    except (TypeError, ValueError):
-        return default
-
-
 def _mask(value: Any, default: int = 0xFFFFFFFF) -> int:
-    return _int(value, default) & 0xFFFFFFFF
+    return to_int(value, default) & 0xFFFFFFFF
 
 
 class SafeExprError(ValueError):
@@ -50,7 +40,7 @@ class SafeExprError(ValueError):
 
 def _safe_read_reg(target: OptionByteTransport):
     def read_reg(addr: Any) -> int:
-        a = _int(addr)
+        a = to_int(addr)
         if a <= 0 or a > 0xFFFFFFFF:
             raise SafeExprError(f"read_reg 地址无效: {addr!r}")
         return target.read_memory(a) & 0xFFFFFFFF
@@ -58,9 +48,9 @@ def _safe_read_reg(target: OptionByteTransport):
 
 
 def _safe_range(start: Any, stop: Any | None = None, step: Any = 1) -> list[int]:
-    s = _int(start)
-    e = _int(stop) if stop is not None else 0
-    st = _int(step, 1) or 1
+    s = to_int(start)
+    e = to_int(stop) if stop is not None else 0
+    st = to_int(step, 1) or 1
     if stop is None:
         s, e = 0, s
     if st == 0:
@@ -307,7 +297,7 @@ class StepContext:
                 return default
             if s.startswith("="):
                 return self.eval(s[1:].strip())
-            return _int(s, default)
+            return to_int(s, default)
         return value
 
     def resolve_int(self, value: Any, default: int = 0) -> int:
@@ -356,13 +346,16 @@ def run_steps(steps: list[dict[str, Any]] | None, ctx: StepContext,
         ctx.steps_executed += 1
         if ctx.steps_executed > ctx.max_steps:
             raise RuntimeError("Profile 操作步骤数超过限制（可能循环过多）")
-        if not ctx.check_expr_conditions(step):
-            continue
-        if "when_register" in step and not _condition_ok(ctx, step["when_register"]):
-            continue
-        if "unless_register" in step and _condition_ok(ctx, step["unless_register"]):
-            continue
         op = str(step.get("op") or "").lower()
+        # For `if`, the condition keys select the then/else branch; for all
+        # other ops they act as step guards (skip the step when false).
+        if op != "if":
+            if not ctx.check_expr_conditions(step):
+                continue
+            if "when_register" in step and not _condition_ok(ctx, step["when_register"]):
+                continue
+            if "unless_register" in step and _condition_ok(ctx, step["unless_register"]):
+                continue
         addr = ctx.resolve_int(step.get("address"), 0)
         if op == "nop":
             continue
@@ -388,13 +381,15 @@ def run_steps(steps: list[dict[str, Any]] | None, ctx: StepContext,
             continue
         if op == "if":
             ok = True
-            if "when_expression" in step:
-                ok = bool(ctx.eval(str(step["when_expression"])))
-            elif "when_register" in step:
-                ok = _condition_ok(ctx, step["when_register"])
+            if "when_expression" in step and not bool(ctx.eval(str(step["when_expression"]))):
+                ok = False
+            if "when_register" in step and not _condition_ok(ctx, step["when_register"]):
+                ok = False
+            # Keep expression and register conditions independent so both take
+            # effect when supplied together.
             if "unless_expression" in step and bool(ctx.eval(str(step["unless_expression"]))):
                 ok = False
-            elif "unless_register" in step and _condition_ok(ctx, step["unless_register"]):
+            if "unless_register" in step and _condition_ok(ctx, step["unless_register"]):
                 ok = False
             run_steps(step.get("then") if ok else step.get("else"), ctx, default_timeout)
             continue
@@ -428,7 +423,7 @@ def run_steps(steps: list[dict[str, Any]] | None, ctx: StepContext,
         if op == "write":
             target.write_memory(addr, ctx.resolve_int(step.get("value")) & 0xFFFFFFFF)
         elif op == "write_word":
-            wi = int(step.get("word_index", 0))
+            wi = to_int(step.get("word_index", 0))
             word_cfg = ctx.registers[wi] if 0 <= wi < len(ctx.registers) else {}
             if word_cfg.get("skip"):
                 continue
@@ -495,7 +490,7 @@ def run_guards(target: OptionByteTransport, profile: OptionConfig,
         message = str(guard.get("message") or "Profile 安全检查拒绝写入选项字节")
         if gkind == "field":
             name = str(guard.get("field") or "")
-            values = {_int(v) for v in (guard.get("values") or [])}
+            values = {to_int(v) for v in (guard.get("values") or [])}
             source = str(guard.get("source") or "both").lower()
             decoded_sets: list[list[dict[str, int]]] = []
             if source in ("old", "both"):
@@ -507,9 +502,9 @@ def run_guards(target: OptionByteTransport, profile: OptionConfig,
                     if name in item and item[name] in values:
                         raise RuntimeError(message)
         elif gkind == "register_bits":
-            addr = _int(guard.get("address"))
-            mask = _int(guard.get("mask"), 0xFFFFFFFF)
-            value = _int(guard.get("value"))
+            addr = to_int(guard.get("address"))
+            mask = to_int(guard.get("mask"), 0xFFFFFFFF)
+            value = to_int(guard.get("value"))
             if (target.read_memory(addr) & mask) == (value & mask):
                 raise RuntimeError(message)
         else:
@@ -526,43 +521,41 @@ def _layout_offsets(profile: OptionConfig) -> list[int]:
     for ob in profile.option_bytes:
         if ob.offset is not None:
             offsets.append(ob.offset)
-            cursor = ob.offset + (2 if (ob.requires_inverse and ob.size <= 8)
-                                  else max(1, ob.size // 8))
+            cursor = ob.offset + _footprint_bytes(ob)
         else:
             offsets.append(cursor)
-            cursor += 2 if (ob.requires_inverse and ob.size <= 8) else max(1, ob.size // 8)
+            cursor += _footprint_bytes(ob)
     return offsets
 
 
-def _memory_storage_size(profile: OptionConfig, config: dict[str, Any]) -> int:
-    if config.get("size_bytes") is not None:
-        return _int(config.get("size_bytes"))
-    if profile.mask:
-        return len(profile.mask)
-    end = 0
-    for ob, off in zip(profile.option_bytes, _layout_offsets(profile)):
-        width = 2 if (ob.requires_inverse and ob.size <= 8) else max(1, ob.size // 8)
-        end = max(end, off + width)
-    return ((end + 3) // 4) * 4 if end else 0
+def _footprint_bytes(ob) -> int:
+    """Bytes occupied by one option byte in a memory-mapped image."""
+    if ob.stores_complement and ob.width_bits <= 8:
+        return 2
+    return max(1, ob.width_bits // 8)
+
+
+def _memory_storage_size(config: dict[str, Any]) -> int:
+    return to_int(config.get("size_bytes"))
 
 
 def _logical_words(profile: OptionConfig, raw: bytes) -> list[int]:
     words: list[int] = []
     for ob, off in zip(profile.option_bytes, _layout_offsets(profile)):
-        if ob.requires_inverse and ob.size <= 8:
+        if ob.stores_complement and ob.width_bits <= 8:
             val = raw[off] if off < len(raw) else 0xFF
         else:
-            width = max(1, min(8, (ob.size or 16) // 8))
+            width = _footprint_bytes(ob)
             chunk = raw[off:off + width]
             val = int.from_bytes(chunk.ljust(width, b"\xff"), "little")
-        words.append(val & ((1 << max(1, min(64, ob.size or 16))) - 1))
+        words.append(val & ((1 << ob.width_bits) - 1))
     return words
 
 
 def _apply_words(profile: OptionConfig, image: bytearray, words: list[int]) -> None:
     for i, (ob, off) in enumerate(zip(profile.option_bytes, _layout_offsets(profile))):
         val = int(words[i]) if i < len(words) else 0
-        if ob.requires_inverse and ob.size <= 8:
+        if ob.stores_complement and ob.width_bits <= 8:
             b = val & 0xFF
             if off < len(image):
                 # Keep the erased-state exception pair (FF FF) intact when the
@@ -573,7 +566,7 @@ def _apply_words(profile: OptionConfig, image: bytearray, words: list[int]) -> N
             if off + 1 < len(image):
                 image[off + 1] = (~b) & 0xFF
         else:
-            width = max(1, min(8, (ob.size or 16) // 8))
+            width = _footprint_bytes(ob)
             chunk = (val & ((1 << (width * 8)) - 1)).to_bytes(width, "little")
             image[off:off + width] = chunk
 
@@ -585,17 +578,32 @@ class GenericMemoryOptionAdapter(BaseOptionByteAdapter):
     display_name = "Profile 内存映射选项字节"
 
     def _config(self, profile: OptionConfig) -> dict[str, Any]:
-        cfg = profile.extra.get("memory_mapped")
+        cfg = profile.memory_mapped
         return cfg if isinstance(cfg, dict) else {}
 
-    def _base(self, profile: OptionConfig, cfg: dict[str, Any]) -> int:
-        return _int(cfg.get("base_address")) or profile.address
+    def supports(self, chip: ChipInfo, profile: OptionConfig) -> bool:
+        if not super().supports(chip, profile):
+            return False
+        cfg = self._config(profile)
+        if not profile.option_bytes or not isinstance(profile.memory_mapped, dict):
+            return False
+        if "base_address" not in cfg or "size_bytes" not in cfg:
+            return False
+        return to_int(cfg.get("base_address")) > 0 and to_int(cfg.get("size_bytes")) > 0
+
+    def _base(self, cfg: dict[str, Any]) -> int:
+        base = to_int(cfg.get("base_address"))
+        if base <= 0:
+            raise RuntimeError("memory_mapped Profile 缺少有效的 base_address 配置")
+        return base
 
     def read(self, target: OptionByteTransport, chip: ChipInfo,
              profile: OptionConfig) -> OptionByteResult:
         cfg = self._config(profile)
-        base = self._base(profile, cfg)
-        size = _memory_storage_size(profile, cfg)
+        base = self._base(cfg)
+        size = _memory_storage_size(cfg)
+        if size <= 0:
+            raise RuntimeError("memory_mapped Profile 缺少有效的 size_bytes 配置")
         raw = target.read_memory_block8(base, size)
         words = _logical_words(profile, raw)
         detail = str(cfg.get("read_source_label") or f"读取来源: 内存映射 @ 0x{base:08X}")
@@ -605,15 +613,16 @@ class GenericMemoryOptionAdapter(BaseOptionByteAdapter):
               profile: OptionConfig, words: list[int], *,
               flm_path: Path | None = None, reset_after: bool = True) -> OptionByteResult:
         cfg = self._config(profile)
-        base = self._base(profile, cfg)
-        size = _memory_storage_size(profile, cfg)
+        base = self._base(cfg)
+        size = _memory_storage_size(cfg)
         count = len(profile.option_bytes)
         words = (list(words) + [0] * count)[:count]
         if size <= 0:
-            raise RuntimeError("memory_mapped Profile 缺少有效的区域大小/偏移配置")
+            raise RuntimeError("memory_mapped Profile 缺少有效的 size_bytes 配置")
         try:
             old_raw = target.read_memory_block8(base, size)
         except Exception:
+            # Access-protected targets may block reading; start from erased.
             old_raw = b"\xff" * size
         old_raw = old_raw.ljust(size, b"\xff")[:size]
         old_words = _logical_words(profile, old_raw)
@@ -658,7 +667,7 @@ class GenericMemoryOptionAdapter(BaseOptionByteAdapter):
             else:
                 chunk_set: set[int] = set()
                 for ob, off in zip(profile.option_bytes, _layout_offsets(profile)):
-                    width = 2 if (ob.requires_inverse and ob.size <= 8) else max(1, ob.size // 8)
+                    width = _footprint_bytes(ob)
                     start = off - (off % unit)
                     end = ((off + width + unit - 1) // unit) * unit
                     for wo in range(start, end, unit):
@@ -695,6 +704,13 @@ class GenericMemoryOptionAdapter(BaseOptionByteAdapter):
         if cfg.get("verify_readback", True):
             try:
                 readback = self.read(target, chip, profile)
+            except Exception as exc:
+                allow_expr = cfg.get("ignore_verify_read_error_expression")
+                if allow_expr and bool(ctx.eval(str(allow_expr))):
+                    detail += "（无法回读校验，已按 ignore_verify_read_error_expression 跳过）"
+                else:
+                    raise RuntimeError(f"内存映射选项字节回读失败: {exc}") from exc
+            else:
                 for i in range(count):
                     if int(readback.words[i]) != int(expected[i]):
                         raise RuntimeError(
@@ -702,19 +718,12 @@ class GenericMemoryOptionAdapter(BaseOptionByteAdapter):
                             f"读 0x{readback.words[i]:X}, 期望 0x{expected[i]:X}"
                         )
                 expected = readback.words
-            except RuntimeError:
-                raise
-            except Exception as exc:
-                if cfg.get("allow_verify_read_error"):
-                    detail += "（无法回读校验）"
-                else:
-                    raise RuntimeError(f"内存映射选项字节回读失败: {exc}") from exc
         return OptionByteResult(words=expected, raw=bytes(image), detail=detail)
 
     def read_source(self, chip: ChipInfo, profile: OptionConfig) -> str:
         cfg = self._config(profile)
         return str(cfg.get("read_source_label")
-                   or f"Profile 内存映射 @ 0x{self._base(profile, cfg):08X}")
+                   or f"Profile 内存映射 @ 0x{self._base(cfg):08X}")
 
 
 class GenericRegisterOptionAdapter(BaseOptionByteAdapter):
@@ -724,7 +733,7 @@ class GenericRegisterOptionAdapter(BaseOptionByteAdapter):
     display_name = "Profile 寄存器序列"
 
     def _config(self, profile: OptionConfig) -> dict[str, Any]:
-        cfg = profile.extra.get("register_sequence")
+        cfg = profile.register_sequence
         return cfg if isinstance(cfg, dict) else {}
 
     def _word_defs(self, profile: OptionConfig) -> list[dict[str, Any]]:
@@ -770,17 +779,17 @@ class GenericRegisterOptionAdapter(BaseOptionByteAdapter):
             if not self._word_active(target, profile, chip, cfg, old_words, new_words):
                 words.append(0)
                 continue
-            addr = _int(cfg.get("read_address"))
+            addr = to_int(cfg.get("read_address"))
             if not addr:
                 words.append(0)
                 continue
             val = target.read_memory(addr) & 0xFFFFFFFF
             shift = cfg.get("read_shift")
             if shift is not None:
-                val >>= _int(shift)
+                val >>= to_int(shift)
             rmask = cfg.get("read_mask")
             if rmask is not None:
-                val &= _int(rmask) & 0xFFFFFFFF
+                val &= to_int(rmask) & 0xFFFFFFFF
             words.append(val)
         return words
 

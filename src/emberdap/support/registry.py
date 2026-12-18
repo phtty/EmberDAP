@@ -7,22 +7,67 @@ from dataclasses import replace
 from pathlib import Path
 
 from ..chips import ChipInfo
-from ..option_bytes import OptionConfig, iter_profile_files, load_option_config
+from ..option_bytes import (
+    OptionConfig,
+    ProfileError,
+    iter_profile_files,
+    load_option_config,
+)
 from .interfaces import LoadedPack, OptionByteAdapter, SupportPackLoader
 
 
 def _profile_specificity(profile: OptionConfig) -> tuple[int, int, int]:
+    """Return (models, families, vendors) pattern counts for canonical match keys."""
     match = profile.match or {}
-    devices = match.get("models") or match.get("devices") or match.get("device") or []
-    families = match.get("families") or match.get("family") or match.get("series") or []
-    vendors = match.get("vendors") or match.get("vendor") or []
-    if isinstance(devices, str):
-        devices = [devices]
-    if isinstance(families, str):
-        families = [families]
-    if isinstance(vendors, str):
-        vendors = [vendors]
-    return (len(devices), len(families), len(vendors))
+    models = match.get("models", [])
+    families = match.get("families", [])
+    vendors = match.get("vendors", [])
+    return (len(models), len(families), len(vendors))
+
+
+def _scan_profiles(
+    profile_dirs: list[Path],
+) -> tuple[list[OptionConfig], list[tuple[str, str]]]:
+    """Load profiles from directories in precedence order.
+
+    Later directories override earlier ones when they define the same profile
+    ``id`` (``user_profiles_dir()`` is always last, so user profiles override
+    built-ins).  Two files with the same ``id`` inside one directory are a
+    conflict and are recorded in the returned error list.
+    """
+    errors: list[tuple[str, str]] = []
+    by_id: dict[str, OptionConfig] = {}
+    source_tier: dict[str, int] = {}
+    seen_paths: set[Path] = set()
+    for tier, root in enumerate(profile_dirs):
+        root = Path(root)
+        if not root.is_dir():
+            continue
+        for path in iter_profile_files(root):
+            resolved = path.resolve()
+            if resolved in seen_paths:
+                continue
+            seen_paths.add(resolved)
+            try:
+                cfg = load_option_config(path)
+            except ProfileError as exc:
+                errors.append((str(path), exc.reason))
+                continue
+            except Exception as exc:  # noqa: BLE001
+                errors.append((str(path), f"{type(exc).__name__}: {exc}"))
+                continue
+            existing = by_id.get(cfg.id)
+            if existing is not None:
+                if source_tier[cfg.id] == tier:
+                    errors.append((
+                        str(path),
+                        f"重复的 Profile id '{cfg.id}'（已由 {existing.path} 定义）",
+                    ))
+                    continue
+                # Later directory tier overrides earlier definition.
+            by_id[cfg.id] = cfg
+            source_tier[cfg.id] = tier
+    return list(by_id.values()), errors
 
 
 class SupportRegistry:
@@ -43,11 +88,19 @@ class SupportRegistry:
         self.cache_dir = Path(cache_dir)
         self.cache_dir.mkdir(parents=True, exist_ok=True)
         self.loaded_packs: list[LoadedPack] = []
-        self._profile_by_name: dict[str, OptionConfig] = {}
+        self._profile_by_id: dict[str, OptionConfig] = {}
         for prof in self.profiles:
-            self._profile_by_name[prof.path.name] = prof
+            if not prof.id:
+                raise ValueError(f"Profile 缺少必填 id: {prof.path}")
+            if prof.id in self._profile_by_id:
+                other = self._profile_by_id[prof.id]
+                raise ValueError(
+                    f"重复的 Profile id '{prof.id}': {other.path} 与 {prof.path}"
+                )
+            self._profile_by_id[prof.id] = prof
         self._adapter_by_id = {a.adapter_id: a for a in self.adapters}
         self._devices: list[ChipInfo] | None = None
+        # (path, reason) pairs for profile and pack loading failures.
         self.errors: list[tuple[str, str]] = []
         self.plugin_errors: list[str] = []
 
@@ -60,25 +113,13 @@ class SupportRegistry:
         pack_paths: list[Path],
         cache_dir: Path,
     ) -> "SupportRegistry":
-        profiles: list[OptionConfig] = []
-        seen: set[Path] = set()
-        for root in profile_dirs:
-            root = Path(root)
-            if not root.is_dir():
-                continue
-            for path in iter_profile_files(root):
-                rp = path.resolve()
-                if rp in seen:
-                    continue
-                seen.add(rp)
-                cfg = load_option_config(path)
-                if cfg is not None and cfg.match:
-                    profiles.append(cfg)
+        profiles, profile_errors = _scan_profiles(list(profile_dirs))
         reg = cls(loaders, adapters, profiles, cache_dir)
+        reg.errors.extend(profile_errors)
         for path in pack_paths:
             try:
                 reg.load_pack(path)
-            except Exception as exc:
+            except Exception as exc:  # noqa: BLE001
                 # Keep going: one broken user pack must not block others.
                 reg.errors.append((str(path), str(exc)))
         return reg
@@ -118,12 +159,14 @@ class SupportRegistry:
             return None
         return adapter
 
-    def profile_path(self, name: str) -> Path | None:
-        prof = self._profile_by_name.get(Path(name).name)
-        return prof.path if prof is not None else None
+    def profile_by_id(self, profile_id: str) -> OptionConfig | None:
+        if not profile_id:
+            return None
+        return self._profile_by_id.get(profile_id)
 
-    def profile_by_path_name(self, name: str) -> OptionConfig | None:
-        return self._profile_by_name.get(Path(name).name)
+    def profile_path(self, profile_id: str) -> Path | None:
+        prof = self.profile_by_id(profile_id)
+        return prof.path if prof is not None else None
 
     def flm_path(self, algorithm: str) -> Path | None:
         if not algorithm:
@@ -159,11 +202,11 @@ class SupportRegistry:
                         adapter = candidate
                 new_chip = replace(
                     chip,
-                    obconfig=profile.path.name,
+                    obconfig=profile.id,
                     adapter_id=adapter.adapter_id if adapter is not None else "",
-                    profile_id=profile.id or profile.path.stem,
-                    uid_addr=chip.uid_addr or profile.uid_addr,
-                    uid_size=chip.uid_size or profile.uid_size,
+                    profile_id=profile.id,
+                    uid_addr=chip.uid_addr or profile.uid_address,
+                    uid_size=chip.uid_size or profile.uid_length_bytes,
                     ap=chip.ap or profile.ap,
                     extra={
                         **(chip.extra or {}),
@@ -182,20 +225,23 @@ class SupportRegistry:
     # --- extension API -----------------------------------------------------
     def register_adapter(self, adapter: OptionByteAdapter) -> None:
         """Register an additional option-byte adapter at runtime."""
+        if any(a.adapter_id == adapter.adapter_id for a in self.adapters):
+            self.adapters = [
+                a for a in self.adapters if a.adapter_id != adapter.adapter_id
+            ]
         self.adapters.append(adapter)
         self._adapter_by_id[adapter.adapter_id] = adapter
         self._devices = None
 
     def register_profile(self, profile: OptionConfig) -> None:
-        """Register an additional sidecar profile at runtime."""
-        # Re-registering the same profile file (e.g. after editing it) replaces
-        # the previous copy instead of leaving an earlier, lower-specificity one.
+        """Register an additional sidecar profile (or replace by path/id)."""
+        if not profile.id:
+            raise ValueError(f"Profile 缺少必填 id: {profile.path}")
         self.profiles = [
             p for p in self.profiles
-            if p.path != profile.path
-            and not (profile.id and p.id == profile.id)
+            if p.path != profile.path and p.id != profile.id
         ]
         self.profiles.append(profile)
         self.profiles.sort(key=_profile_specificity, reverse=True)
-        self._profile_by_name[profile.path.name] = profile
+        self._profile_by_id[profile.id] = profile
         self._devices = None

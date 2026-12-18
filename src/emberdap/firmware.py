@@ -3,7 +3,7 @@
 """Firmware image handling: Intel HEX / BIN / ELF / AXF load, merge, and sector planning."""
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from pathlib import Path
 
 from intelhex import IntelHex
@@ -192,19 +192,34 @@ class FirmwareImage:
         return sorted(needed, key=lambda x: x.start)
 
     def page_chunks(self, page_size: int) -> list[tuple[int, bytes]]:
-        """Split segments into (page_aligned_addr, data) chunks padded to page size."""
-        chunks: list[tuple[int, bytes]] = []
-        for s in self.segments:
+        """Merge all segments into full, sorted, page-aligned chunks.
+
+        Every touched page is emitted exactly once with ``page_size`` bytes;
+        uncovered bytes (including the last page tail) are padded with 0xFF.
+        Multiple segments in the same page are merged by address, so a page
+        containing disjoint segments is not written twice (which would erase
+        earlier data with 0xFF padding).
+        """
+        if page_size <= 0:
+            raise ValueError(f"page_size must be positive: {page_size}")
+        pages: dict[int, bytearray] = {}
+        for s in sorted(self.segments, key=lambda seg: seg.address):
+            if not s.data:
+                continue
+            if s.address < 0:
+                raise ValueError(f"negative segment address: {s.address}")
+            data = bytes(s.data)
             addr = s.address
             pos = 0
-            while pos < len(s.data):
+            while pos < len(data):
                 page_addr = addr - (addr % page_size)
                 offset = addr - page_addr
-                n = min(page_size - offset, len(s.data) - pos)
-                chunk = s.data[pos:pos + n]
-                # pad head/tail with 0xFF to full page
-                full = b"\xff" * offset + chunk + b"\xff" * (page_size - offset - n)
-                chunks.append((page_addr, full))
+                n = min(page_size - offset, len(data) - pos)
+                page = pages.get(page_addr)
+                if page is None:
+                    page = bytearray(b"\xff" * page_size)
+                    pages[page_addr] = page
+                page[offset:offset + n] = data[pos:pos + n]
                 pos += n
                 addr += n
-        return chunks
+        return [(addr, bytes(pages[addr])) for addr in sorted(pages)]

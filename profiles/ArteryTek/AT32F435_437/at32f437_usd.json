@@ -20,8 +20,6 @@
   "length_bytes": 12
  },
  "ap": 0,
- "address": "0x1FFFC000",
- "mask": "FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF",
  "option_bytes": [
   {
    "name": "FAP",
@@ -182,7 +180,7 @@
    "stores_complement": true,
    "fields": [
     {
-     "name": "nWPR",
+     "name": "DATA0",
      "type": "integer",
      "bit_range": [
       7,
@@ -206,7 +204,7 @@
    "stores_complement": true,
    "fields": [
     {
-     "name": "nWPR",
+     "name": "DATA1",
      "type": "integer",
      "bit_range": [
       7,
@@ -367,7 +365,7 @@
    ]
   },
   {
-   "name": "保留",
+   "name": "RESERVED_12",
    "description": "保留",
    "width_bits": 16,
    "offset": "0x12",
@@ -375,7 +373,7 @@
    "reserved": "保留字（固定值 0xFFFF）",
    "fields": [
     {
-     "name": "保留",
+     "name": "RESERVED_12",
      "type": "enum",
      "bit_range": [
       15,
@@ -488,7 +486,7 @@
    ]
   },
   {
-   "name": "保留",
+   "name": "RESERVED_1C",
    "description": "保留",
    "width_bits": 32,
    "offset": "0x1c",
@@ -496,7 +494,7 @@
    "reserved": "保留字（固定值 0xFFFFFFFF）",
    "fields": [
     {
-     "name": "保留",
+     "name": "RESERVED_1C",
      "type": "enum",
      "bit_range": [
       31,
@@ -513,7 +511,7 @@
    ]
   },
   {
-   "name": "保留",
+   "name": "RESERVED_20",
    "description": "保留",
    "width_bits": 32,
    "offset": "0x20",
@@ -521,7 +519,7 @@
    "reserved": "保留字（固定值 0xFFFFFFFF）",
    "fields": [
     {
-     "name": "保留",
+     "name": "RESERVED_20",
      "type": "enum",
      "bit_range": [
       31,
@@ -538,7 +536,7 @@
    ]
   },
   {
-   "name": "保留",
+   "name": "RESERVED_24",
    "description": "保留",
    "width_bits": 32,
    "offset": "0x24",
@@ -546,7 +544,7 @@
    "reserved": "保留字（固定值 0xFFFFFFFF）",
    "fields": [
     {
-     "name": "保留",
+     "name": "RESERVED_24",
      "type": "enum",
      "bit_range": [
       31,
@@ -563,7 +561,7 @@
    ]
   },
   {
-   "name": "保留",
+   "name": "RESERVED_28",
    "description": "保留",
    "width_bits": 32,
    "offset": "0x28",
@@ -571,7 +569,7 @@
    "reserved": "保留字（固定值 0xFFFFFFFF）",
    "fields": [
     {
-     "name": "保留",
+     "name": "RESERVED_28",
      "type": "enum",
      "bit_range": [
       31,
@@ -588,7 +586,7 @@
    ]
   },
   {
-   "name": "保留",
+   "name": "RESERVED_2C",
    "description": "保留",
    "width_bits": 32,
    "offset": "0x2c",
@@ -596,7 +594,7 @@
    "reserved": "保留字（固定值 0xFFFFFFFF）",
    "fields": [
     {
-     "name": "保留",
+     "name": "RESERVED_2C",
      "type": "enum",
      "bit_range": [
       31,
@@ -613,7 +611,7 @@
    ]
   },
   {
-   "name": "保留",
+   "name": "RESERVED_30",
    "description": "保留",
    "width_bits": 32,
    "offset": "0x30",
@@ -621,7 +619,7 @@
    "reserved": "保留字（固定值 0xFFFFFFFF）",
    "fields": [
     {
-     "name": "保留",
+     "name": "RESERVED_30",
      "type": "enum",
      "bit_range": [
       31,
@@ -645,13 +643,13 @@
    "stores_complement": true,
    "fields": [
     {
-     "name": "QSPIKEY",
+     "name": "QSPIKEY0",
      "type": "integer",
      "bit_range": [
       7,
       0
      ],
-     "default": "0xFFFF",
+     "default": "0xFF",
      "choices": [
       {
        "value": "0xFF",
@@ -669,13 +667,13 @@
    "stores_complement": true,
    "fields": [
     {
-     "name": "QSPIKEY",
+     "name": "QSPIKEY1",
      "type": "integer",
      "bit_range": [
       7,
       0
      ],
-     "default": "0xFFFF",
+     "default": "0xFF",
      "choices": [
       {
        "value": "0xFF",
@@ -693,13 +691,13 @@
    "stores_complement": true,
    "fields": [
     {
-     "name": "QSPIKEY",
+     "name": "QSPIKEY2",
      "type": "integer",
      "bit_range": [
       7,
       0
      ],
-     "default": "0xFFFF",
+     "default": "0xFF",
      "choices": [
       {
        "value": "0xFF",
@@ -717,13 +715,13 @@
    "stores_complement": true,
    "fields": [
     {
-     "name": "QSPIKEY",
+     "name": "QSPIKEY3",
      "type": "integer",
      "bit_range": [
       7,
       0
      ],
-     "default": "0xFFFF",
+     "default": "0xFF",
      "choices": [
       {
        "value": "0xFF",
@@ -741,13 +739,13 @@
    "stores_complement": true,
    "fields": [
     {
-     "name": "QSPIKEY",
+     "name": "QSPIKEY4",
      "type": "integer",
      "bit_range": [
       7,
       0
      ],
-     "default": "0xFFFF",
+     "default": "0xFF",
      "choices": [
       {
        "value": "0xFF",
@@ -765,13 +763,13 @@
    "stores_complement": true,
    "fields": [
     {
-     "name": "QSPIKEY",
+     "name": "QSPIKEY5",
      "type": "integer",
      "bit_range": [
       7,
       0
      ],
-     "default": "0xFFFF",
+     "default": "0xFF",
      "choices": [
       {
        "value": "0xFF",
@@ -789,13 +787,13 @@
    "stores_complement": true,
    "fields": [
     {
-     "name": "QSPIKEY",
+     "name": "QSPIKEY6",
      "type": "integer",
      "bit_range": [
       7,
       0
      ],
-     "default": "0xFFFF",
+     "default": "0xFF",
      "choices": [
       {
        "value": "0xFF",
@@ -813,13 +811,13 @@
    "stores_complement": true,
    "fields": [
     {
-     "name": "QSPIKEY",
+     "name": "QSPIKEY7",
      "type": "integer",
      "bit_range": [
       7,
       0
      ],
-     "default": "0xFFFF",
+     "default": "0xFF",
      "choices": [
       {
        "value": "0xFF",

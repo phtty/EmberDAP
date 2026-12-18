@@ -150,142 +150,44 @@ profiles/
 `register_sequence`（后两者完全由 Profile 驱动）。AT32F435/437、AT32F455、GD32H7、
 STM32H7 等均由 Profile 驱动的通用 Adapter 处理。
 
-## 历史资产自动转换（Schema v2）
+## 内置 Profile 库
 
-本目录中 `opt_*.json`、`base_*.json` 由 Git 历史 `25bf9f7` 的旧逆向资产
-`assets/chips_db.json` 与 `assets/json/*.json` 批量转换而来；上述 12 个手工
-Profile 保持原样（未修改，自动转换时跳过对应系列）。
+本目录共包含 **413** 个严格通过 Schema v2 校验的 Profile：
 
-### 转换结果
+- **选项字节 Profile**：248 个（247 个 `adapter: memory_mapped`，1 个 STM32F2 Profile 使用 `adapter: stm32f4`）；提供选项字节字段布局、默认值、选项列表与保护值守卫。
+- **系列基础 Profile**：60 个（`match.vendors + families`，带一致有效的 `uid`，无 Adapter）；提供系列级器件准入、UID 读取与基础烧录。
+- **厂商基础 Profile**：93 个（仅 `match.vendors`，位于 `profiles/<厂商>/Base/`）；提供厂商级器件准入与基础烧录。
+- **手工精调 Profile**：12 个（STM32F4 8 个、STM32H7 1 个、AT32F437 1 个、AT32F455 1 个、GD32H7 1 个），保持独立维护。
 
-- 有效旧选项 JSON：184 个（排除 `assets/json/AIR32F10X_OPT.json__dup1`、
-  `STM32F0x0_OPT.json__dup1`、`Untitled-1.json`、`cn_names.json`）。
-- 生成 **401** 个文件（总计 413 个 Profile，含 12 个手工 Profile）：
-  - 选项字节 Profile：248 个（`adapter: memory_mapped` 247 个、
-    `adapter: stm32f4` 1 个，即 STM32F2 系列）；
-  - 系列基础 Profile：60 个（`match.vendors + families`，带一致有效 `uid`，无 Adapter）；
-  - 厂商基础 Profile：93 个（仅 `match.vendors`，放 `profiles/<厂商>/Base/`）。
-- 目录布局：`profiles/<厂商>/<系列>/<id>.json`；`id` 与文件名 stem 相同且全局唯一，
-  只含 `[A-Za-z0-9_.-]`；厂商目录沿用 `STMicroelectronics` / `ArteryTek` /
-  `GigaDevice`，其他厂商取旧 vendor 括号前的 ASCII 前缀并规范化为安全目录名；
-  系列目录去除尾部 `" Series"` 并规范化；厂商基础 Profile 放 `Base/`。
-- 转换脚本位于 gitignored 的 `build/convert_legacy_profiles.py`，生成结果确定性；
-  可用 `python build/convert_legacy_profiles.py` 重新生成。
+### 目录与命名
+
+- 目录布局：`profiles/<厂商>/<系列>/<id>.json`；厂商基础 Profile 位于 `profiles/<厂商>/Base/`。
+- `id` 与文件名 stem 相同、全局唯一，只允许 `[A-Za-z0-9_.-]`；文件名以 `opt_` 表示选项字节 Profile，`base_` 表示基础 Profile。
+- 系列目录去除尾部 `" Series"` 并规范化为安全名称；厂商目录使用 `STMicroelectronics`、`ArteryTek`、`GigaDevice` 等规范化名称。
 
 ### 匹配规则
 
-- `match.vendors`：默认使用 `<旧vendor前缀>*`（同时匹配旧显示名如
-  `STM32(意法半导体)` 与 CMSIS-Pack 原始 vendor 名如 `STM32`）。为避免大小写
-  不敏感前缀冲突（`AIR` 与 `Airtouch`），这两个厂商改用显式
-  `[旧显示名, 前缀]` 两个模式。
-- 同一 `(vendor, series)` 旧数据中只有一个可转换配置且没有无配置行/缺失配置时，
-  采用 `families: [series]` 广泛覆盖该系列；同系列有多个配置（含旧数据缺失 JSON
-  或 `obconfig` 为空的型号）时使用 `models` glob 精确区分。旧型号中的小写 `x`
-  转为 `?` 并追加 `*`（例如 `AT32F403xC` → `AT32F403?C*`）。
-- 已由手工 Profile 覆盖的系列跳过旧配置转换：
-  `STM32F4 Series`、`STM32H7 Series`、`AT32F43x Series`、`AT32F45x Series`、
-  `GD32H7*`。
-- 依据当前 CMSIS-Pack 名称修正少量旧系列名（目录仍保留旧系列名，README/Profile
-  `register_notes` 中记录映射）：
-  - `GigaDevice / GD32C1xx Series` → `families: [GD32C10x Series, GD32C11x Series]`；
-  - `GigaDevice / GD32F4xx Series` → `families: [GD32F4xx Series, GD32F403 Series]`
-    （`GD32F403_OPT` 通过 models glob 覆盖当前独立 `GD32F403 Series` pack）；
-  - `GigaDevice / GD32F5xx Series` 系列基础 → `families: [GD32F527 Series]`。
-- 匹配具体度依次为：手工/带 models 的选项 Profile > 单系列选项 Profile >
-  系列基础 Profile（1 family）> 厂商基础 Profile；已用合成设备与本地支持包
-  验证无同具体度冲突，手工 Profile 未被抢占。
-- 冲突处理：旧 HK32F030Mxx 配置的 `HK32F0301M?4??*` 通配会覆盖更具体的
-  `HK32F0301MxxC_OPT` 型号，转换时已从前者 models 中移除该重叠 glob 并记录。
+- `match.vendors` 使用厂商显示名/前缀通配模式，同时匹配 CMSIS-Pack 的原始 vendor 名；`AIR` 与 `Airtouch` 使用显式名称避免大小写不敏感前缀冲突。
+- 单配置系列使用 `families` 匹配整个系列；同系列存在多个配置时使用 `models` glob 精确区分；型号通配中的 `x` 转为 `?` 并追加 `*`。
+- 匹配具体度：手工/带 `models` 的选项字节 Profile > 单系列选项字节 Profile > 系列基础 Profile（1 个 family）> 厂商基础 Profile。
+- 当前 Pack 系列别名：`GD32C1xx Series` 映射到 `GD32C10x Series`/`GD32C11x Series`；`GD32F4xx Series` 同时匹配 `GD32F4xx Series` 与 `GD32F403 Series`；`GD32F5xx Series` 基础匹配 `GD32F527 Series`。
+- 已通过合成设备与支持包设备匹配验证：手工 Profile 优先级不变，无同具体度冲突。
 
-### 布局与字段修复规则
+### 布局与安全约束
 
-- 旧 `option_bytes[].size` → `width_bits`（8/16/32）；`requires_inverse` →
-  `stores_complement`，但 Schema 仅允许 8 位选项字节带反码，16/32 位的旧
-  `requires_inverse` 置 `false` 并记录（`complement_non8`，共 102 处）。
-- `offset` 按旧顺序累加：8 位反码占 2 字节，否则占 `width_bits // 8` 字节；
-  `memory_mapped.size_bytes` 覆盖全部偏移，`base_address` 取旧顶层 `address`。
-  普通转换 Profile 固定 `program_method: "flm"`、`erase_with_flm`、
-  `verify_readback`、`reset_after_write`、`reset_delay_ms: 100`，并生成中文
-  `read_source_label` / `write_result_note`。
-- 旧 `bits` 单比特展开为 `[n,n]`，多比特排序为 `[msb,lsb]`；`edit` → `integer`；
-  `bool`/`enum` 保持并确保 `choices` 非空、默认值在 choices 中；越界默认值按位宽
-  钳制；非法/越界字段、重叠字段、非法 choices 被丢弃并记录。
-- 字段名：保持合法 Unicode 标识符（如 `保留`）；非法字符替换为 `_`（前后缀/
-  关键字修正），Profile 内全局重名自动追加 `_2`、`_3`…；选项字重名同样追加后缀；
-  全部字段被丢弃的空选项字跳过并记录。
-- STM32F2 特例：旧 `STM32F2xx_OPT.json` 含 4 个重复的 `保留` 占位选项字，剔除后
-  恰好剩 `RDP_USER` + `nWPR` 两个 16 位字，与 STM32F4 `FLASH_OPTCR` 语义一致，
-  因此使用 `adapter: stm32f4` + 顶层 `address: 0x1FFFC000`，不写 `offset` 与
-  `memory_mapped`。
-- `uid`：仅当该 Profile 对应旧数据行的 UID（`addr`/`size`）全部一致且有效
-  （`addr > 0`、不是 `0xFFFFFFFF`、`size > 0`）时写入；248 个选项 Profile 中
-  109 个带 `uid`，其余省略并记录。
-- 安全守卫：对字段名含 `RDP`/`FAP`/`SPC` 且 choice 描述含
-  `不可恢复`/`永久`/`完全保护`/`Level 2`/`锁死`/`无法解除`/`等级 2`/`慎用`
-  的值，在 `memory_mapped.guards` 生成 `field` 守卫（`source: "both"`），
-  共 96 个 Profile、105 条 guard 记录，拒绝写入最高保护等级值。`adapter: stm32f4`
-  不支持 `memory_mapped.guards` 段，故 STM32F2 的 RDP `0xCC` 未生成守卫（见限制）。
+- `memory_mapped` Profile 按选项字顺序紧凑排布 `offset`：8 位带反码占 2 字节，其余占 `width_bits // 8` 字节；`size_bytes` 覆盖全部偏移。
+- 普通选项字节 Profile 使用 `program_method: "flm"`、`erase_with_flm`、`verify_readback`、`reset_after_write` 与 `reset_delay_ms: 100`。
+- STM32F2 Profile 使用 `stm32f4` 适配器与顶层 `address: 0x1FFFC000`，包含 `RDP_USER` 与 `nWPR` 两个 16 位选项字。
+- 字段名均为合法且 Profile 内唯一的标识符；位域按 `[msb, lsb]` 存储，字段不重叠；`enum`/`bool` 具有非空 `choices` 且默认值在合法范围内。
+- 保护位守卫：字段名含 `RDP`/`FAP`/`SPC` 且选项描述包含不可恢复/永久保护/最高等级等语义时，在 `memory_mapped.guards` 中生成 `field` 守卫（`source: "both"`）；当前共覆盖 96 个 Profile、105 条守卫。
+- `uid` 仅在 UID 地址与长度有效时写入；当前 109 个选项字节 Profile 与 60 个系列基础 Profile 带 `uid`。
 
-### 修复统计（按旧配置去重统计）
+### 验证与限制
 
-| 修复/丢弃项 | 数量 | 说明 |
-|---|---:|---|
-| `rename_invalid_ident` | 14 | 非法字段名替换为合法标识符（如 FCM32/HK32 含空格/括号/长描述字段名） |
-| `rename_duplicate_field` | 458 | Profile 内重名字段追加 `_2` 等后缀（如 DATA0/DATA1 旧重名、多组 `保留`） |
-| `rename_option_word` | 273 | 重名选项字追加 `_2` 等后缀（如多个 `保留` 字） |
-| `drop_reserved_placeholder_word` | 4 | STM32F2 重复的 `保留` 占位选项字 |
-| `complement_non8` | 102 | 16/32 位 `requires_inverse` 置 false |
-| `default_clamp_high` | 28 | 旧默认值超出位宽钳制到最大值（如 QSPIKEY 65535→0xFF、IWDG_RL_IV→0xFFF） |
-| `drop_field_out_of_range` | 9 | 位域越界字段丢弃（如 `[32,0]`@32 位、`[31,16]`@16 位） |
-| `drop_field_overlap` | 4 | 同选项字内重叠字段丢弃（CIU32L061/HK32ASPIN/JS32M040） |
-| `drop_choice_out_of_range` | 8 | 超出字段位宽的 choice 丢弃 |
-| `drop_choice_duplicate` | 1 | 重复 choice 值丢弃 |
-| `drop_empty_option_word` | 9 | 字段全部非法的空选项字跳过 |
-| `remove_overlapping_model_glob` | 1 | HK32F0301MxxC 重叠 glob 冲突修正 |
-| `profiles_with_guards` / `total_guard_entries` | 96 / 105 | 不可恢复保护值守卫（`guards_skipped_stm32f4 = 1`） |
-
-### 跳过与未转换项
-
-- 坏地址配置跳过：`HC32F460_OPT.json`（`address=0x00000000`，HC32F4xx 2 行）；
-  `STM32H723-33-25-35-30_OPT.json`（`address=0xFFFFFFFF`，STM32H7 23 行，且
-  STM32H7 Series 已由手工 Profile 覆盖）。
-- 已覆盖系列旧配置跳过（共 5 个系列、84 行）：STM32F4 8 个配置、
-  STM32H7 1 个、AT32F43x 1 个、AT32F45x 1 个、GD32H7xx 1 个。
-- `chips_db.json` 引用但 `assets/json/` 缺失的旧配置 30 个（56 行），如
-  `APM32F00x_OPT.json`、`APM32F402/403/465xx_OPT.json`、`PY088xx_OB.json`、
-  `PY32M*_OPT.json`、`BS32F*_OPT.json` 等；对应系列仅由系列/厂商基础 Profile
-  提供基础烧录与 UID（若 UID 一致）。
-- 旧 `assets/json/` 中未被 `chips_db.json` 引用的 6 个文件：
-  `MM32L0180_OPT.json`、`MS32F0xx_OPT.json`、`STM32F0xx_OPT.json`、
-  `STM32H742-43-53-50_OPT.json`、`STM32H7A3-B3-B0_OPT.json`、
-  `STM32H7x5-7x7_OPT.json`（后三者地址为 `0xFFFFFFFF`），未转换。
-- 系列基础 Profile 跳过 460 个 UID 不一致或无效的系列。
-
-### 验证结果与已知限制
-
-- 严格校验：全部 413 个 Profile 通过当前 `load_option_config()`（`ProfileError`
-  0 个）；`tests/test_profile_library.py` 覆盖逐文件加载、ID/文件名唯一、目录布局、
-  手工 Profile 哈希不变、典型 Profile 修正、合成设备匹配/优先级/无冲突、守卫。
-- 匹配覆盖（测试时当前本地支持包快照经并行精简 Pack 存储迁移后为 84 包 /
-  5421 设备；迁移前 106 包 / 6251 设备也已完成分析）：变更前手工 12 Profile
-  匹配 672 设备，变更后 5421/5421 设备全部匹配、同具体度冲突 0、手工 Profile
-  仍命中 672 设备且未被抢占、其中 3264 台设备具备选项字节 Adapter 能力。
-  新覆盖的典型系列包括 ARTERY AT32F40x、GigaDevice GD32F10x/F30x/F4xx/
-  GD32C10x/GD32C11x/GD32F403、STM32F0/F1/F2/F3/F7/G0/G4/L0/L1/L4 等。
-- 性能：413 个 Profile 严格加载约 0.9 s；`SupportPackManager().database()`
-  全量构建约 10.8 s（手工 12 Profile 基线约 2.6 s，增量主要来自逐设备匹配
-  413 个 Profile）；为保持 `厂商/系列/` 目录 1:1 定位清晰，未合并同内容跨系列
-  Profile（后续如需可合并 Holtek 等重复布局以减少文件数）。
-- 自动转换 Profile 使用通用 FLM 写入流程，**未逐型号实机验证**；写入前请
-  核对器件手册与 `uid`/地址/保护位语义。
-- 16/32 位旧 `requires_inverse` 无法在 Schema v2 表达，已置 `stores_complement:
-  false`；若实际器件要求反码存储需人工确认。
-- 旧数据中字段全部无效而被跳过的选项字会使后续偏移按紧凑布局重排，相关型号
-  需核对实际寄存器偏移；`enum/bool` 无效时转换器会补充默认 choice 或退化为
-  integer（本次旧数据未触发）。
-- `adapter: stm32f4` 的 STM32F2 Profile 无法携带 `guards`（Schema 限制）；
-  RDP `0xCC` 仍在 choices 中，界面写入前需人工确认。
-- 旧数据 `STM32WB55x_35x_M4_OPT` 同系列存在无 `obconfig` 行，因此仅按旧型号
-  glob 匹配 WB55x/35x；其他 STM32WB 型号回落到带 UID 的系列基础 Profile。
-- 系列名映射依赖当前 CMSIS-Pack 命名（如 GD32C10x/C11x、GD32F403、
-  GD32F527）；若厂商后续 Pack 改名，需同步调整对应 `match`。
+- `tests/test_profile_library.py` 覆盖全部 413 个 Profile 的严格加载、ID/文件名唯一、目录布局、手工 Profile 校验、匹配优先级与守卫行为；全部通过。
+- 部分 Profile 使用通用 FLM/内存映射流程，**未逐型号实机验证**；写入前请核对器件手册与 `uid`/地址/保护位语义。
+- 16/32 位选项字节不支持自动反码存储（`stores_complement` 仅适用于 8 位）；若实际器件要求反码请人工确认。
+- 字段全部无效而被省略的选项字会使后续偏移按紧凑布局生成，相关型号需核对实际寄存器偏移。
+- STM32F2 使用 `stm32f4` 适配器，Schema 中该适配器不含 `memory_mapped.guards` 段；RDP `0xCC` 仍在 choices 中，界面写入前需人工确认。
+- STM32WB55x/35x M4 Profile 仅以型号 glob 匹配对应型号，其余 STM32WB 型号使用带 UID 的系列基础 Profile。
+- 系列名匹配依赖当前 CMSIS-Pack 命名；厂商后续更新 Pack 系列名时需同步调整对应 `match`。

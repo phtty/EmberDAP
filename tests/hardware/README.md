@@ -5,7 +5,7 @@
 
 所有脚本均使用 **Pack 模式**：通过 `SupportPackManager().database()` 读取用户
 已导入的 CMSIS-Pack，并依据匹配的 Profile / Adapter 解析芯片、FLM 与选项字节
-能力；不依赖仓库内任何旧资产目录或开发机绝对路径。运行前请先在 GUI 的
+能力；不依赖仓库内内置芯片数据库或开发机绝对路径。运行前请先在 GUI 的
 “设置 → 芯片支持包”中导入对应厂商的 `.pack`（例如 `Keil.STM32F4xx_DFP`）。
 
 包含的脚本：

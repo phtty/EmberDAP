@@ -18,9 +18,9 @@ EmberDAP 从标准 **CMSIS-Pack（`.pack`）** 提取厂商/系列/型号、内�
 | ArteryTek | AT32F455 | `profiles/ArteryTek/AT32F45x/at32f455_usd.json` | `ArteryTek.AT32F45x_DFP` | `memory_mapped` |
 | GigaDevice | GD32H7 | `profiles/GigaDevice/GD32H7/gd32h7_opt.json` | `GigaDevice.GD32H7xx_DFP`、`GigaDevice.GD32H73x_75x_DFP`、`GigaDevice.GD32H75E_DFP`、`GigaDevice.GD32H77x_78x_DFP` | `register_sequence` |
 
-此外内置 Profile 库包含由历史逆向数据自动转换的 Profile（共 413 个 Profile：12 个手工
-Profile + 248 个选项字节 Profile + 60 个系列基础 Profile + 93 个厂商基础 Profile），
-覆盖 93 个厂商的器件准入与大量选项字节布局；自动转换部分尚未逐型号实机验证，
+此外内置 Profile 库共包含 413 个 Profile（12 个手工 Profile + 248 个选项字节
+Profile + 60 个系列基础 Profile + 93 个厂商基础 Profile），覆盖 93 个厂商的器件
+准入与大量选项字节布局；部分 Profile 尚未逐型号实机验证，
 详见 [`profiles/README.md`](../profiles/README.md)。设备匹配到 Profile 后才会进入可选
 芯片列表，选项字节能力进一步取决于匹配的 Adapter。
 
@@ -159,7 +159,7 @@ Profile + 248 个选项字节 Profile + 60 个系列基础 Profile + 93 个厂�
    （Windows `%LOCALAPPDATA%\EmberDAP\packs`，Linux `~/.config/emberdap/packs`，
    macOS `~/Library/Application Support/EmberDAP/packs`）。不复制原始 `.pack`。
    已有 `.pack` 原样副本会在首次访问时自动迁移为精简目录，成功校验后删除原 `.pack`；
-   失败保留原包并记录错误；更旧版本不会覆盖已存在的更新版本。
+   失败保留原包并记录错误；源版本不高于现有版本时不会覆盖已存在的更新版本。
 4. 未导入支持包或没有匹配 Profile 时界面不显示任何芯片/厂商/型号。
 5. 用户可直接把自定义 Profile JSON/JSONC 放入用户目录 `profiles/`
    （`%LOCALAPPDATA%\EmberDAP\profiles` 等）即时生效；同 `id` 覆盖内置 Profile。
@@ -172,7 +172,7 @@ Profile + 248 个选项字节 Profile + 60 个系列基础 Profile + 93 个厂�
 - **丢弃**：原始 `.pack` 压缩包本身；未被任何设备引用的 FLM；SVD 文件；设备头文件/
   SDK；示例、文档与其他 pack 资源；原始 PDSC XML。
 - 效果：本机 106 个支持包（约 226 MiB）精简为约 7.8 MiB（约 3.3%），并避免重复
-  保存原始压缩包；同一个厂商+包名的更新版本会原子替换旧精简目录。
+保存原始压缩包；同一个厂商+包名的更新版本会原子替换现有精简目录。
 
 ### 自定义 FLM 算法
 
@@ -195,7 +195,7 @@ src/emberdap/
     ├── interfaces.py            # ChipProvider / SupportPackLoader / OptionByteAdapter
     ├── container.py             # 轻量集合容器（集合注册 + resolve_all + metadata）
     ├── utils.py                 # 共用整数解析 helper
-    ├── pack_store.py            # .pack 解析提取、精简 manifest + 引用 FLM 持久化、旧包迁移/版本保护
+    ├── pack_store.py            # .pack 解析提取、精简 manifest + 引用 FLM 持久化、已有包迁移/版本保护
     ├── cmsis_pack.py            # SlimPackLoader（精简目录）与 CmsisPackLoader（源 .pack 解析）
     ├── registry.py              # 支持包 + Profile(id) + Adapter 注册/匹配/错误记录
     ├── chip_catalog.py          # PackChipDatabase（查询/搜索/能力/设备列表）

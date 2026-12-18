@@ -38,18 +38,18 @@ PROFILES_DIR = ROOT / "profiles"
 ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]*$")
 
 MANUAL_PROFILE_HASHES = {
-    "ArteryTek/AT32F435_437/at32f437_usd.json": "8658fd9859dc0f63c52f70772fbbe191079c16a6b6fd518caaa74426da9b287a",
-    "ArteryTek/AT32F45x/at32f455_usd.json": "194d22cb2fe56e696392b3cc7ba852e85f0c37264ee9bd9dc794c11093a58a15",
-    "GigaDevice/GD32H7/gd32h7_opt.json": "28732166e148efb5bb442c7c1be338646cb613a38d48608db662c193d80969b9",
-    "STMicroelectronics/STM32F4/stm32f4_STM32F401xx_OPT.json": "b608143ab1b4d1bce2b957b5793e4a6c03cb99a8f1a4974a08bdc60e7e74a5fc",
-    "STMicroelectronics/STM32F4/stm32f4_STM32F40xxx_41xxx_OPT.json": "3a84f2de6162712cdfe51f345fc0c3db4813d21aac4f05dbecbb7f98ffd45334",
-    "STMicroelectronics/STM32F4/stm32f4_STM32F410xx_412xx_OPT.json": "8dd597e06f438b8f8baa9b178258b28d3e8cfc0ca162bb1720824069200ddc1c",
-    "STMicroelectronics/STM32F4/stm32f4_STM32F411xx_OPT.json": "01a9fa51d115f4f1275d55b57c1d507e4dcab39049400d33a29bb871581db193",
-    "STMicroelectronics/STM32F4/stm32f4_STM32F413xx_423xx_OPT.json": "26a2ba9a023c349f2cc63c6d5bdfe5b88661b9d4d225adb15111f9af691209c9",
-    "STMicroelectronics/STM32F4/stm32f4_STM32F42xxx_43xxx_OPT.json": "a0dbeca73ef2d60735acc9397e81c4153b9f9e25f617d014fb4636a7681b4489",
-    "STMicroelectronics/STM32F4/stm32f4_STM32F446xx_OPT.json": "39c01421793e390349cff5f8cc022068415b96b850b4d441744804e6f479a64b",
-    "STMicroelectronics/STM32F4/stm32f4_STM32F469xx_479xx_OPT.json": "a0f8f5ead95f6394c409c17d79d382c583bfdb98add27102fa8e5f058647a4cc",
-    "STMicroelectronics/STM32H7/stm32h7_opt.json": "df497327b5389e52c4663dc46c6e2b8c4ed2ee78e380bccda58e08feb623102a",
+    "ArteryTek/AT32F435_437/at32f437_usd.json": "ca9dfaa92bb71405a041200a2c134f1e0b80ff0870043a45fb16bfd8f6d3455a",
+    "ArteryTek/AT32F45x/at32f455_usd.json": "7051c22b9defe6253947afb2f3aa592db03794e2c285368c7850c212ca5f91a8",
+    "GigaDevice/GD32H7/gd32h7_opt.json": "c06a8ba3a259b119d39074e120255e27d5965ffc070bbf1c5b78c79b3ca265b3",
+    "STMicroelectronics/STM32F4/stm32f4_STM32F401xx_OPT.json": "2eee3438f7e697525c2b6f8ca73d576569aec3b2eef789bbbb46c34cb937f24b",
+    "STMicroelectronics/STM32F4/stm32f4_STM32F40xxx_41xxx_OPT.json": "9169ba74909b85cbe68b66733d4124bafb658e5b311b9e60ebdaefa9e5e0af8a",
+    "STMicroelectronics/STM32F4/stm32f4_STM32F410xx_412xx_OPT.json": "7906e1c8ea598848b2c3185b7257807fa53eb2a884adac7a2a778fd8e7c6bc4f",
+    "STMicroelectronics/STM32F4/stm32f4_STM32F411xx_OPT.json": "7c15cff245f2dfa2b4e1aec9651569baff56a26bf8421b340a54c1c04f78f091",
+    "STMicroelectronics/STM32F4/stm32f4_STM32F413xx_423xx_OPT.json": "b4c4ec55abbe8eb609c892c134cd74d1cb2fd8815a370f801d162da6961e0c76",
+    "STMicroelectronics/STM32F4/stm32f4_STM32F42xxx_43xxx_OPT.json": "e8e001450ba47a9a9c5b4139884682c03761631fc95fc035ba1b0b5240c28a14",
+    "STMicroelectronics/STM32F4/stm32f4_STM32F446xx_OPT.json": "343ed8b6437d96a9e49160a3d8b1beaba02e9d202ecd6f280d21cdc48bb8de39",
+    "STMicroelectronics/STM32F4/stm32f4_STM32F469xx_479xx_OPT.json": "4cc262e8a12c2cf3fa43901d42bf7b12c07e8d65627a7a27a80536b21bf9e09a",
+    "STMicroelectronics/STM32H7/stm32h7_opt.json": "5bea71ae67df0bf0c15397a18e30432fa2ff293540508f2ad66025b71dd7d025",
 }
 
 
@@ -128,7 +128,8 @@ class ProfileLibraryLayoutTests(unittest.TestCase):
         self.assertEqual(actual_manual, set(MANUAL_PROFILE_HASHES))
         self.assertEqual(len(actual_manual), 12)
         for rel, expected_hash in MANUAL_PROFILE_HASHES.items():
-            data = (PROFILES_DIR / rel).read_bytes()
+            # Hash canonical LF content so Windows/Linux checkouts agree.
+            data = (PROFILES_DIR / rel).read_bytes().replace(b"\r\n", b"\n")
             self.assertEqual(hashlib.sha256(data).hexdigest(), expected_hash, rel)
         # Curated IDs and adapters are intact.
         expected = {

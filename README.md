@@ -3,7 +3,14 @@
 EmberDAP 是面向 Windows + Linux 的通用 CMSIS-DAP 烧录与调试上位机，
 支持多文件标签页十六进制查看、Flash 烧录/校验/擦除、选项字节与读保护配置、RTT/JScope 等功能。
 芯片数据来自用户导入的标准 **CMSIS-Pack（`.pack`，导入时提取为精简支持包）** 与
-**Option Profile**（严格 Schema v2）；不内置旧版运行时资产。
+**Option Profile**（严格 Schema v2）。
+
+## 下载与发布
+
+- 最新发布包见 [GitHub Releases](https://github.com/phtty/EmberDAP/releases/latest)：
+  - Windows：`EmberDAP-<version>-windows-x64.zip`（解压后运行 `EmberDAP/EmberDAP.exe`）
+  - Linux：`EmberDAP-<version>-linux-x86_64.tar.gz`
+- 当前版本 **1.0.0**；完整更新记录见 [CHANGELOG.md](CHANGELOG.md)。
 
 ## 功能概览
 
@@ -13,13 +20,59 @@ EmberDAP 是面向 Windows + Linux 的通用 CMSIS-DAP 烧录与调试上位机�
 - FLM 烧录算法解析与执行：扇区擦除、整片擦除、编程、校验、读取、烧录；`FlashProgrammer` 自动清除 SCB->CCR 缓存位并在通信失败时自动重连、回滚重放当前扇区页
 - 支持为当前选中芯片加载**自定义 FLM 算法**（适用于 Bootloader + 外部 Flash 地址映射等场景），并可随时恢复 Pack 默认算法
 - 基于 Profile 的选项字节读取/编程与读保护解锁：读取来源/解锁序列由选项适配器定义，支持预置 RDP/FAP/SPC 解锁值
-- 内置 / 兼容 Profile 库：手工精调 Profile + 由历史逆向数据自动转换的 Profile 共 **413** 个（覆盖 93 个厂商、184 个旧选项字节配置），按 `厂商/系列/` 存放
+- 内置 Profile 库：**413** 个严格 Schema v2 Profile，覆盖 93 个厂商，支持选项字节配置、基础烧录与 UID 读取，按 `厂商/系列/` 存放
 - 芯片型号搜索（支持 `x` 通配符，如 `F407ZG` 匹配 `STM32F407xG`）与实时候选列表
 - RTT 控制台、JScope 波形、量产多路烧录窗口（多探针 UID 唯一性校验与按行状态）
 - 蓝色浅色主题 / 橙黑深色主题，界面字体与控件自适应高 DPI 和小分辨率屏幕
 - “设置 → 烧录完成后自动复位”可切换烧录/量产完成后是否复位目标（默认开启，持久化到 `flash/auto_reset`）
 - 矢量 Logo（SVG）应用图标与标题栏 Logo，内嵌“帮助 → 开源许可”页面
-- 精简 CMSIS-Pack 管理：导入 `.pack`（单文件/目录）时只提取器件/算法元数据与被引用的 FLM，不保存原始 `.pack`；支持多选移除、刷新、错误展示与已支持型号统计，并自动迁移已有 `.pack`
+- 精简 CMSIS-Pack 管理：导入 `.pack`（单文件/目录）时精简存储器件/算法元数据与被引用的 FLM，支持多选移除、刷新、错误展示与已支持型号统计
+
+## 芯片支持与新增适配
+
+EmberDAP 通过两种数据描述芯片支持：**CMSIS-Pack** 提供器件、内存与 FLM 算法，
+**Option Profile**（严格 Schema v2）定义器件匹配、UID/AP 与可选的选项字节能力。
+实际可选型号取决于用户导入的官方 CMSIS-Pack 与内置/用户 Profile 的匹配结果。
+
+### 当前支持情况
+
+- **手工精调并经过实机/仿真验证**：STM32F4（8 个系列选项配置）、STM32H7、AT32F435/437、
+  AT32F455、GD32H7；支持主 Flash 烧录/读取/校验与选项字节配置。
+- **内置 Profile 库**：共 **413** 个 Profile（248 个选项字节、60 个系列基础、93 个厂商基础、
+  12 个手工精调），覆盖 93 个厂商；已覆盖常见系列如 STM32F0/F1/F2/F3/F7/G0/G4/L0/L1/L4、
+  AT32F40x/F41x/F42x/F49x、GD32F10x/F30x/F4xx/C10x/C11x/F403/F50x 等。
+- **基础支持**：匹配到系列/厂商基础 Profile 的器件支持基础烧录、擦除、校验、读取与 UID/AP；
+  提供选项字节 Profile 的系列额外支持选项字节读写与保护位守卫。
+- **自定义 FLM**：任意已选中芯片均可通过“加载自定义 FLM...”使用自己的 FLM 算法，
+  适合 Bootloader 或外部 Flash 地址映射等场景。
+- 部分 Profile 使用通用 FLM/内存映射流程，未逐型号实机验证；写入前请对照芯片手册并备份，
+  详细限制见 [`profiles/README.md`](profiles/README.md)。
+
+### 新增芯片支持
+
+1. 获取目标芯片的官方 CMSIS-Pack（`.pack`），确认其中包含器件描述与主 Flash FLM
+   （需要选项字节时还需确认 `*_OPT.FLM`/`*_USD.FLM` 或寄存器资料）。请勿直接提交厂商
+   原始 `.pack` 或不具备分发许可的 FLM 文件。
+2. 在 `profiles/<厂商>/<系列>/` 下新建 Profile JSON/JSONC，参考
+   [`profiles/_template.jsonc`](profiles/_template.jsonc)、
+   [`profiles/README.md`](profiles/README.md) 与
+   [`docs/support-packs.md`](docs/support-packs.md)：
+   - **仅基础烧录/UID**：最小 Profile 只需填写 `schema_version`、`id`、
+     `match`（`vendors`/`families`/`models`）、`uid`、`ap`，无需 `adapter`；
+   - **需要选项字节**：优先使用内置通用适配器 `memory_mapped` 或 `register_sequence`，
+     在 Profile 中声明 `option_bytes` 与对应配置段；保护位通过 `guards` 限制危险值；
+   - **专用协议**：在 `src/emberdap/support/adapters/` 实现 `OptionByteAdapter` 并在
+     `support/bootstrap.py` 注册，或通过插件机制提供。
+3. 为新增 Profile/Adapter 补充测试（`tests/test_profile_library.py`、
+   `tests/test_support.py` 等），运行现有测试确认严格 Schema v2 校验通过、ID/文件名唯一、
+   匹配优先级无冲突。
+4. 若进行实机验证，先读取并备份主 Flash 与选项字节，验证 FLM 烧录/擦除/校验、UID 读取与
+   选项字节读回/恢复，并记录芯片型号、探针型号、时钟与结果。
+5. 提交 PR：从 fork 创建分支，按 [`.github/PULL_REQUEST_TEMPLATE.md`](.github/PULL_REQUEST_TEMPLATE.md)
+   填写目标厂商/系列/型号、CMSIS-Pack 名称与版本、支持级别、测试与实机验证摘要及已知限制。
+
+也欢迎社区为各类芯片补充 Profile、通用/专用 Adapter、FLM 兼容性验证与文档，提交 PR 一起
+完善 EmberDAP 的芯片支持。
 
 ## 工程结构
 
@@ -48,7 +101,7 @@ EmberDAP/
 │   │   ├── bootstrap.py        # 组合根（loader/adapters/registry/database）
 │   │   ├── chip_catalog.py     # PackChipDatabase（查询、能力、Profile/Adapter 解析）
 │   │   ├── cmsis_pack.py       # 精简包 / 直接 .pack 加载（SlimPackLoader/CmsisPackLoader）
-│   │   ├── pack_store.py       # .pack 提取、精简 manifest + 引用 FLM 存储、旧包迁移
+│   │   ├── pack_store.py       # .pack 提取、精简 manifest + 引用 FLM 存储、已有包迁移
 │   │   ├── pack_manager.py     # 用户支持包目录管理、导入/移除/迁移与数据库缓存
 │   │   ├── paths.py            # 用户目录/内置 Profile 路径解析
 │   │   └── registry.py         # 支持包/Profile/Adapter 注册与匹配
@@ -66,11 +119,11 @@ EmberDAP/
 │       └── *_dialog.py         # 选项字节、RTT、JScope、量产、支持包对话框
 ├── profiles/                   # 内置 Profile 库（Schema v2，按厂商/系列分组，413 个）
 │   ├── _template.jsonc         # Schema v2 JSONC 模板
-│   ├── README.md               # 目录、pack 对应关系、模板用法、历史资产转换规则
+│   ├── README.md               # 目录布局、pack 对应关系、模板用法与 Profile 库说明
 │   ├── STMicroelectronics/     # STM32F4（8 个）、STM32H7
 │   ├── ArteryTek/              # AT32F435_437、AT32F45x
 │   ├── GigaDevice/             # GD32H7
-│   └── <其他厂商>/<系列>/       # 历史资产自动转换的 opt_*/base_* Profile
+│   └── <其他厂商>/<系列>/       # 各厂商/系列的 opt_*/base_* Profile
 ├── packs/                      # 官方 CMSIS-Pack 支持包（仅本地下载测试，不纳入 git）
 ├── tests/
 │   ├── test_core.py            # 核心单元测试（夹具 pack/FLM + canonical Profile + CLI）
@@ -100,7 +153,7 @@ $env:PYTHONPATH = "$PWD\src"
 ```
 
 首次使用请在 GUI 的 **设置 → 芯片支持包(&P)...** 导入官方 CMSIS-Pack；
-未导入支持包时可选器件为空并给出提示，不会回退到旧数据。
+未导入支持包时可选器件为空并给出提示，芯片目录完全由导入的支持包与 Profile 生成。
 
 CLI 示例（与 GUI 共用用户支持包目录）：
 
@@ -137,9 +190,9 @@ CLI 示例（与 GUI 共用用户支持包目录）：
   引用的主 Flash FLM、选项字节 FLM（`*_OPT.FLM`/`*_USD.FLM`），存放在 `flm/`。
 - 丢弃：原始 `.pack`、未被任何设备引用的 FLM、SVD、设备头文件/SDK、示例、文档和其他资源。
 - 存储位置：`<用户数据目录>/packs/<pack_id>/manifest.json` + `flm/*.FLM`；同一厂商+包名
-  重新导入或更新版本时原子替换，不会保留旧版本并存。
-- 已有 `packs/` 目录中的旧 `.pack` 会自动迁移为精简目录（校验成功后删除原 `.pack`；失败则
-  保留原包并记录错误；相同/更旧版本不会覆盖更新版本）。
+  重新导入时原子替换，仅保留较新版本。
+- 直接放置在 `packs/` 目录中的 `.pack` 会自动整理为精简目录（校验成功后删除原 `.pack`；失败则
+  保留原包并记录错误；源版本不高于现有版本时不会覆盖已有更新版本）。
 - 实测本机 106 个支持包（约 226 MiB）精简后约 7.8 MiB（约为原体积 3.3%）。
 
 ## 测试
@@ -205,6 +258,10 @@ GUI 离线回归测试（全部脚本位于 `tests/gui/`，均可直接运行）
   `--icon assets/branding/logo.ico`。
 - 当前打包方式为 onedir，打包脚本会自动裁剪未使用的 Qt 模块/翻译、pyOCD SVD 数据等；
   分发时需整体打包该目录（不能只复制 exe）。
+- GitHub Actions 工作流 [`.github/workflows/release.yml`](.github/workflows/release.yml)
+  会在推送 `v*` tag 时自动运行单元测试、构建 Windows zip 与 Linux tar.gz、生成 SHA-256
+  校验文件并发布到 GitHub Release；也可在 Actions 页面手动运行 `Build and Release`
+  （填写 `release_tag` 可手动发布 Release，留空则仅上传 Actions 产物）。
 
 ## Linux 支持
 
@@ -232,11 +289,12 @@ Windows 下 CMSIS-DAP v2 探针需要 WinUSB 驱动（DAPLink/官方工具通常
 EmberDAP 使用标准 **CMSIS-Pack（`.pack`）** 提供器件/内存/FLM，并通过侧载
 **Option Profile（Schema v2，JSON/JSONC）** 与 **OptionByteAdapter** 扩展选项字节能力：
 
-- 当前支持范围：**STM32F4、STM32H7、AT32F435/437、AT32F455、GD32H7**
+- 当前 Profile 库：**413** 个（12 个手工精调 + 248 个选项字节 + 60 个系列基础 + 93 个厂商基础），覆盖 93 个厂商；
+  手工实机/仿真验证的型号包括 STM32F407、STM32H743、AT32F437、AT32F455、GD32H757 等。
 - 分层能力：Pack 提供器件/内存/FLM；Profile 负责匹配范围、UID/AP 与可选选项字节字段；
   Adapter 负责选项字节硬件读写。新增芯片族做基础烧录时只需导入官方 `.pack` +
   添加匹配 Profile（无需写 Adapter 代码）；选项字节功能再按需提供 Adapter。
-- Schema v2 为**唯一严格格式**：不存在旧字段/旧值别名兼容，非法字段、错误类型或
+- Schema v2 为**唯一严格格式**：不存在字段别名或隐式兼容，非法字段、错误类型或
   不一致的适配器配置会在加载时报 `ProfileError` 并记录到 `registry.errors`。
   规范键包括 `schema_version: 2`、`id`、`packs`、`adapter`、`match`
   （`vendors`/`families`/`models`）、`uid`（`address`/`length_bytes`）、`ap`、
@@ -252,12 +310,11 @@ EmberDAP 使用标准 **CMSIS-Pack（`.pack`）** 提供器件/内存/FLM，并�
 - 入口：**设置 → 芯片支持包(&P)...**，支持导入单个 `.pack`、导入目录与多选移除；
   支持包保存在 `%LOCALAPPDATA%\EmberDAP\packs`（Linux 为 `~/.config/emberdap/packs`），
   每个包为精简目录（`manifest.json` + `flm/`）而非原始 `.pack`。
-- 未导入支持包时可选器件为空并提示导入支持包，**不会回退到旧资产数据**；
+- 未导入支持包时可选器件为空并提示导入支持包，芯片目录完全由导入的支持包与 Profile 生成；
   支持包只提供芯片厂商官方器件/内存/FLM，仓库不携带厂商 Pack；SVD/SDK/文档等不读取不保存。
-- Profile 库：12 个手工验证 Profile + 401 个由历史逆向数据（`chips_db` 与选项字节 JSON）
-  自动转换的 Profile（248 个选项字节 + 60 个系列基础 UID + 93 个厂商基础）。自动转换 Profile
-  使用通用 FLM 写入流程，未逐型号实机验证；详情、修复统计、跳过项与限制见
-  [`profiles/README.md`](profiles/README.md)，使用前请核对芯片手册并做好备份。
+- Profile 库共 413 个：12 个手工精调 + 248 个选项字节 + 60 个系列基础 UID + 93 个厂商基础。
+  部分 Profile 使用通用 FLM/内存映射流程，尚未逐型号实机验证；使用前请核对芯片手册并做好
+  备份，目录与匹配规则见 [`profiles/README.md`](profiles/README.md)。
 - 社区 Adapter 可通过用户目录 `plugins/` 插件（`register(container)`）或
   `emberdap.adapters` entry point 注入；`SupportRegistry` 也提供
   `register_adapter()` / `register_profile()` 运行时扩展入口。

@@ -422,4 +422,34 @@ QPushButton#modeButton:checked { background: #ff8c1a; color: #16120e; border-col
 QPushButton#modeButton:hover:!checked { background: #33261a; }
 """
 
-__all__ = ["LIGHT_QSS", "DARK_QSS", "ensure_theme_assets", "get_qss"]
+__all__ = [
+    "LIGHT_QSS",
+    "DARK_QSS",
+    "ensure_theme_assets",
+    "get_qss",
+    "disable_tooltip_animation",
+]
+
+
+def disable_tooltip_animation(app=None) -> None:
+    """Disable Qt's tooltip show animation (avoids a Windows flash).
+
+    Qt 6.12's ``UI_AnimateTooltip`` effect first shows a temporary tooltip
+    window and then swaps it for the final drop-shadow window, which appears
+    as a flash after the reveal animation.  Showing the final window directly
+    keeps QToolTip styling intact without the flicker.
+    """
+    if app is None:
+        from PySide6.QtWidgets import QApplication
+
+        app = QApplication.instance()
+    if app is None:
+        return
+    for name in ("UI_AnimateTooltip", "UI_FadeTooltip"):
+        effect = getattr(Qt, name, None)
+        if effect is None:
+            continue
+        try:
+            app.setEffectEnabled(effect, False)
+        except Exception:  # noqa: BLE001
+            pass

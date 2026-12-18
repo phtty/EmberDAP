@@ -23,7 +23,7 @@ from ..chips import ChipInfo
 from ..flm import parse_flm, FlashAlgo, FlashSector
 from ..firmware import FirmwareImage, Segment
 from ..dap import CmsisDapProbe
-from .theme import get_qss
+from .theme import disable_tooltip_animation, get_qss
 from .icons import make_icon, set_icon_color
 from .logo import logo_pixmap, make_app_icon
 from .hex_view import HexDocument, HexViewWidget
@@ -97,6 +97,7 @@ class MainWindow(QMainWindow):
         self._plugin_errors: list[str] = []
         self._readme_path = find_resource("README.md")
         self._app_filter_installed = False
+        disable_tooltip_animation()
         from ..support.pack_manager import SupportPackManager
         self._pack_manager = SupportPackManager()
         self.db = self._create_database()
@@ -2147,6 +2148,7 @@ class MainWindow(QMainWindow):
 def run_gui(argv: list[str] | None = None) -> int:
     app = QApplication(argv or sys.argv)
     app.setStyle("Fusion")
+    disable_tooltip_animation(app)
     app.setWindowIcon(make_app_icon())
     app.setFont(QFont("Microsoft YaHei UI", 9))
     win = MainWindow()

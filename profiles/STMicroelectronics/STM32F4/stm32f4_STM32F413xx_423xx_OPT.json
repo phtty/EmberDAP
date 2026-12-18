@@ -67,11 +67,11 @@
      "choices": [
       {
        "value": "1",
-       "description": "IWDG软件开门狗"
+       "description": "IWDG软件看门狗"
       },
       {
        "value": "0",
-       "description": "IWDG硬件开门狗"
+       "description": "IWDG硬件看门狗"
       }
      ]
     },

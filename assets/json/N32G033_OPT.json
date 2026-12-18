@@ -81,11 +81,11 @@
                     "options": [
                         {
                             "data": "0xFFFFFFFF",
-                            "desc": "软件开门狗"
+                            "desc": "软件看门狗"
                         },
                         {
                             "data": "0xA55A5AA5",
-                            "desc": "硬件开门狗"
+                            "desc": "硬件看门狗"
                         }
                     ]
                 }

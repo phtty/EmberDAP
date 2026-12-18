@@ -130,11 +130,11 @@
                     "options": [
                         {
                             "data": "1",
-                            "desc": "IWDG硬件独立开门狗"
+                            "desc": "IWDG硬件独立看门狗"
                         },
                         {
                             "data": "0",
-                            "desc": "IWD软件独立开门狗"
+                            "desc": "IWD软件独立看门狗"
                         }
                     ]
                 },
@@ -184,11 +184,11 @@
                     "options": [
                         {
                             "data": "1",
-                            "desc": "WWDG软件窗口开门狗"
+                            "desc": "WWDG软件窗口看门狗"
                         },
                         {
                             "data": "0",
-                            "desc": "WWDG硬件窗口开门狗"
+                            "desc": "WWDG硬件窗口看门狗"
                         }
                     ]
                 },

@@ -49,11 +49,11 @@
                     "options": [
                         {
                             "data": "1",
-                            "desc": "IWDG软件开门狗"
+                            "desc": "IWDG软件看门狗"
                         },
                         {
                             "data": "0",
-                            "desc": "IWDG硬件开门狗"
+                            "desc": "IWDG硬件看门狗"
                         }
                     ]
                 }

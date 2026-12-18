@@ -92,11 +92,11 @@
      "choices": [
       {
        "value": "1",
-       "description": "IWDG1硬件独立开门狗"
+       "description": "IWDG1硬件独立看门狗"
       },
       {
        "value": "0",
-       "description": "IWDG1软件独立开门狗"
+       "description": "IWDG1软件独立看门狗"
       }
      ]
     },

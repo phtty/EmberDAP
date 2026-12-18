@@ -110,11 +110,11 @@
                     "options": [
                         {
                             "data": "1",
-                            "desc": "独立开门狗在Stop或Deepstop模式下计数器正常运行"
+                            "desc": "独立看门狗在Stop或Deepstop模式下计数器正常运行"
                         },
                         {
                             "data": "0",
-                            "desc": "独立开门狗在Stop或Deepstop模式下计数器停止计数"
+                            "desc": "独立看门狗在Stop或Deepstop模式下计数器停止计数"
                         }
                     ]
                 },

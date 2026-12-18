@@ -45,11 +45,11 @@
                     "options": [
                         {
                             "data": "1",
-                            "desc": "IWDG1硬件独立开门狗"
+                            "desc": "IWDG1硬件独立看门狗"
                         },
                         {
                             "data": "0",
-                            "desc": "IWDG1软件独立开门狗"
+                            "desc": "IWDG1软件独立看门狗"
                         }
                     ]
                 },

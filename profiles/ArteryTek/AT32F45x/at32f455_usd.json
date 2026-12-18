@@ -72,11 +72,11 @@
      "choices": [
       {
        "value": "1",
-       "description": "开门狗自启动关闭"
+       "description": "看门狗自启动关闭"
       },
       {
        "value": "0",
-       "description": "开门狗自启动开启"
+       "description": "看门狗自启动开启"
       }
      ]
     },

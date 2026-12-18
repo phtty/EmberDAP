@@ -8,6 +8,41 @@ from ..option_bytes import OptionConfig
 from .registry import SupportRegistry
 
 
+def _model_rank_upper(m: str, q: str) -> int:
+    """Rank an already-uppercased model against an uppercased query."""
+    if m == q:
+        return 1000
+    lm = len(m)
+    lq = len(q)
+    if "X" not in m and "X" not in q:
+        pos = m.find(q)
+        if pos < 0:
+            return 0
+        return 700 + (lq * 100 // lm) + (60 if pos == 0 else 0)
+    if lm == lq:
+        for i in range(lq):
+            a = m[i]
+            b = q[i]
+            if a != b and a != "X" and b != "X":
+                break
+        else:
+            return 900
+    best = 0
+    if lq <= lm:
+        for start in range(lm - lq + 1):
+            for i in range(lq):
+                a = m[start + i]
+                b = q[i]
+                if a != b and a != "X" and b != "X":
+                    break
+            else:
+                score = 700 + (lq * 100 // lm) + (60 if start == 0 else 0)
+                best = max(best, score)
+    if q in m:
+        best = max(best, 500)
+    return best
+
+
 def _model_rank(model: str, query: str) -> int:
     """Rank how well *model* matches a user model query.
 
@@ -20,23 +55,7 @@ def _model_rank(model: str, query: str) -> int:
     q = query.strip().upper()
     if not q:
         return 0
-    if m == q:
-        return 1000
-
-    def match(a: str, b: str) -> bool:
-        return a == b or a == "X" or b == "X"
-
-    if len(m) == len(q) and all(match(a, b) for a, b in zip(m, q)):
-        return 900
-    best = 0
-    if len(q) <= len(m):
-        for start in range(len(m) - len(q) + 1):
-            if all(match(m[start + i], q[i]) for i in range(len(q))):
-                score = 700 + (len(q) * 100 // len(m)) + (60 if start == 0 else 0)
-                best = max(best, score)
-    if q in m:
-        best = max(best, 500)
-    return best
+    return _model_rank_upper(m, q)
 
 
 class PackChipDatabase:
@@ -48,11 +67,13 @@ class PackChipDatabase:
         self._by_key: dict[tuple[str, str, str], ChipInfo] = {}
         self._by_model: dict[str, list[ChipInfo]] = {}
         self._by_vendor: dict[str, dict[str, dict[str, ChipInfo]]] = {}
+        self._search_models: list[tuple[ChipInfo, str]] = []
         for chip in self._chips:
             key = (chip.vendor, chip.series, chip.model)
             self._by_key[key] = chip
             self._by_model.setdefault(chip.model.lower(), []).append(chip)
             self._by_vendor.setdefault(chip.vendor, {}).setdefault(chip.series, {})[chip.model] = chip
+            self._search_models.append((chip, chip.model.strip().upper()))
 
     # --- queries -----------------------------------------------------------
     def devices(self) -> list[ChipInfo]:
@@ -86,11 +107,12 @@ class PackChipDatabase:
 
     def search_models(self, query: str, limit: int = 60) -> list[ChipInfo]:
         """Wildcard-aware chip model search (used for the live candidate popup)."""
-        if not query.strip():
+        q = query.strip().upper()
+        if not q:
             return []
         ranked: list[tuple[int, ChipInfo]] = []
-        for chip in self._chips:
-            rank = _model_rank(chip.model, query)
+        for chip, model_upper in self._search_models:
+            rank = _model_rank_upper(model_upper, q)
             if rank:
                 ranked.append((rank, chip))
         ranked.sort(key=lambda t: (-t[0], len(t[1].model), t[1].model.upper(), t[1].vendor))

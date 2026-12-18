@@ -160,15 +160,18 @@ def main() -> None:
 
                 # --- sector table checkboxes & selection / erase buttons
                 mark(win.sector_table)
-                for cb in win._sector_checks:
-                    mark(cb)
-                    cb.click()
-                    cb.click()
                 for text, mode in (("全部选中", "all"), ("反向选中", "invert"), ("取消选中", "none"), ("全部选中", "all")):
                     b = next(x for x in win.findChildren(QPushButton) if x.text() == text)
                     mark(b)
                     b.click()
-                    assert all(c.isChecked() for c in win._sector_checks) if mode == "all" else True
+                    assert (
+                        all(
+                            win.sector_table.item(r, 0).checkState() == Qt.Checked
+                            for r in range(win.sector_table.rowCount())
+                        )
+                        if mode == "all"
+                        else True
+                    )
                 for text in ("擦除选中", "擦除范围", "擦除全片"):
                     b = next(x for x in win.findChildren(QPushButton) if x.text() == text)
                     mark(b)
@@ -404,11 +407,10 @@ def main() -> None:
                         items.append((f"QAction:{act.text()}", act))
                     return items
 
-                # re-exercise final sector checkboxes (table may have been rebuilt by search selection)
-                for cb in win._sector_checks:
-                    mark(cb, win.sector_table)
-                    cb.click()
-                    cb.click()
+                # re-exercise final sector selection (table may have been rebuilt by search selection)
+                mark(win.sector_table)
+                win._select_sectors("none")
+                win._select_sectors("all")
                 mark(win.log_view, win.search_edit, win.doc_tabs)
                 main_items = main_inventory()
                 missing_main = [(n, o) for n, o in main_items if id(o) not in covered]

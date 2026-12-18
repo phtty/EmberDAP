@@ -14,7 +14,7 @@ from PySide6.QtWidgets import (
     QApplication, QMainWindow, QWidget, QVBoxLayout, QHBoxLayout, QGroupBox,
     QFormLayout, QGridLayout, QLabel, QComboBox, QPushButton, QToolBar, QListWidget,
     QTableWidget, QTableWidgetItem, QHeaderView, QPlainTextEdit, QListWidgetItem,
-    QLineEdit, QCheckBox, QMessageBox, QFileDialog, QInputDialog,
+    QLineEdit, QMessageBox, QFileDialog, QInputDialog,
     QAbstractItemView, QSizePolicy, QStatusBar, QStackedWidget, QTabWidget,
     QScrollArea, QFrame, QAbstractButton,
 )
@@ -105,11 +105,11 @@ class MainWindow(QMainWindow):
         self.algo_name: str = ""
         self._current_prog = None
         self.firmware: FirmwareImage | None = None
-        self._sector_checks: list[QCheckBox] = []
         self._algo_delta = 0
         self._custom_algo: FlashAlgo | None = None
         self._custom_algo_path: Path | None = None
         self._custom_algo_chip_key: tuple[str, str, str] | None = None
+        self._flm_cache: dict[tuple[str, int, int], FlashAlgo] = {}
         self._algo_list_items: dict[int, tuple[str, int | None]] = {}
         self._erase_scope: str | None = None
         self._busy = False
@@ -688,7 +688,6 @@ class MainWindow(QMainWindow):
                 w.setText(text)
         if hasattr(self, "sector_table"):
             self.sector_table.setRowCount(0)
-        self._sector_checks = []
         self._update_algo_controls_state()
 
     def _reload_database(self) -> None:
@@ -710,10 +709,6 @@ class MainWindow(QMainWindow):
     # ------------------------------------------------------------ DB views
     def _init_db_views(self) -> None:
         vendors = self.db.vendors()
-        self.vendor_combo.blockSignals(True)
-        self.vendor_combo.clear()
-        self.vendor_combo.addItems(vendors)
-        self.vendor_combo.blockSignals(False)
         has_data = bool(vendors)
         for w in (self.vendor_combo, self.series_combo, self.model_combo):
             w.setEnabled(has_data)
@@ -729,27 +724,49 @@ class MainWindow(QMainWindow):
             self.model_combo.blockSignals(False)
             self._clear_chip_selection()
             return
-        # prefer STM32
-        for i, v in enumerate(vendors):
-            if v.startswith("STM32"):
-                self.vendor_combo.setCurrentIndex(i)
-                break
-        self._on_vendor_changed()
-        # prefer STM32F4 Series -> STM32F407xG
-        for i in range(self.series_combo.count()):
-            if self.series_combo.itemText(i).startswith("STM32F4"):
-                self.series_combo.setCurrentIndex(i)
-                break
-        chosen = -1
-        for i in range(self.model_combo.count()):
-            text = self.model_combo.itemText(i)
-            if text == "STM32F407xG":
-                chosen = i
-                break
-            if chosen < 0 and text.startswith("STM32F407"):
-                chosen = i
-        if chosen >= 0:
-            self.model_combo.setCurrentIndex(chosen)
+        # Populate all three combos with signals blocked and activate the final
+        # selection once, so the flash map is not rebuilt at every step.
+        combos = (self.vendor_combo, self.series_combo, self.model_combo)
+        for combo in combos:
+            combo.blockSignals(True)
+        try:
+            self.vendor_combo.clear()
+            self.vendor_combo.addItems(vendors)
+            vendor_index = 0
+            for i, v in enumerate(vendors):
+                if v.startswith("STM32"):
+                    vendor_index = i
+                    break
+            self.vendor_combo.setCurrentIndex(vendor_index)
+            vendor = self.vendor_combo.currentText()
+            series_list = self.db.series(vendor) if vendor else []
+            self.series_combo.clear()
+            self.series_combo.addItems(series_list)
+            series_index = 0
+            for i, s in enumerate(series_list):
+                if s.startswith("STM32F4"):
+                    series_index = i
+                    break
+            if series_list:
+                self.series_combo.setCurrentIndex(series_index)
+            series = self.series_combo.currentText()
+            model_list = (
+                self.db.models(vendor, series) if vendor and series else []
+            )
+            self.model_combo.clear()
+            self.model_combo.addItems(model_list)
+            chosen = -1
+            for i, text in enumerate(model_list):
+                if text == "STM32F407xG":
+                    chosen = i
+                    break
+                if chosen < 0 and text.startswith("STM32F407"):
+                    chosen = i
+            if chosen >= 0:
+                self.model_combo.setCurrentIndex(chosen)
+        finally:
+            for combo in combos:
+                combo.blockSignals(False)
         self._on_model_changed()
 
     def _on_vendor_changed(self) -> None:
@@ -921,14 +938,26 @@ class MainWindow(QMainWindow):
         self.search_edit.blockSignals(True)
         self.search_edit.setText(chip.model)
         self.search_edit.blockSignals(False)
-        for combo, value in ((self.vendor_combo, chip.vendor),
-                             (self.series_combo, chip.series),
-                             (self.model_combo, chip.model)):
-            for i in range(combo.count()):
-                if combo.itemText(i) == value:
-                    if combo.currentIndex() != i:
-                        combo.setCurrentIndex(i)
-                    break
+        combos = (self.vendor_combo, self.series_combo, self.model_combo)
+        for combo in combos:
+            combo.blockSignals(True)
+        try:
+            vi = self.vendor_combo.findText(chip.vendor)
+            if vi >= 0:
+                self.vendor_combo.setCurrentIndex(vi)
+            self.series_combo.clear()
+            self.series_combo.addItems(self.db.series(chip.vendor))
+            si = self.series_combo.findText(chip.series)
+            if si >= 0:
+                self.series_combo.setCurrentIndex(si)
+            self.model_combo.clear()
+            self.model_combo.addItems(self.db.models(chip.vendor, chip.series))
+            mi = self.model_combo.findText(chip.model)
+            if mi >= 0:
+                self.model_combo.setCurrentIndex(mi)
+        finally:
+            for combo in combos:
+                combo.blockSignals(False)
         self._on_model_changed()
         self.log(f"已选择芯片: {chip.vendor} / {chip.series} / {chip.model}")
 
@@ -1086,7 +1115,7 @@ class MainWindow(QMainWindow):
         path = self.db.flm_path(self.algo_name)
         if path is not None:
             try:
-                self.algo = parse_flm(path)
+                self.algo = self._parse_flm_cached(path)
             except Exception as exc:  # noqa: BLE001
                 self.log(f"解析 FLM 失败 {self.algo_name}: {exc}")
         else:
@@ -1094,6 +1123,15 @@ class MainWindow(QMainWindow):
         self._update_algo_tooltip()
         self._populate_flash_map()
         self._update_algo_controls_state()
+
+    def _parse_flm_cached(self, path: Path) -> FlashAlgo:
+        stat = path.stat()
+        key = (str(path), stat.st_mtime_ns, stat.st_size)
+        algo = self._flm_cache.get(key)
+        if algo is None:
+            algo = parse_flm(path)
+            self._flm_cache[key] = algo
+        return algo
 
     def action_load_custom_flm(self) -> None:
         self.load_custom_flm()
@@ -1186,47 +1224,48 @@ class MainWindow(QMainWindow):
 
     def _populate_flash_map(self) -> None:
         chip = self.chip
-        self.sector_table.setRowCount(0)
-        self._sector_checks = []
         self._algo_delta = 0
-        if self._custom_algo is not None:
-            algo = self._custom_algo
-            self._set_flash_labels(
-                f"0x{algo.start:08X}",
-                _format_size(algo.size),
-                _format_size(algo.page_size) if algo.page_size > 0 else "—",
-                str(len(algo.sectors)),
-            )
-            self.sector_table.setRowCount(len(algo.sectors))
-            for r, sector in enumerate(algo.sectors):
-                self._add_sector_row(r, sector.start, sector.size)
-            return
-        if chip is None or not chip.algoprog:
-            self._set_flash_labels("—", "—", "—", "0")
-            return
-        prog = self._current_prog or chip.algoprog[0]
-        algo = self.algo
-        if algo is not None:
-            self._algo_delta = prog.flashbase - algo.start
-            self._set_flash_labels(
-                f"0x{prog.flashbase:08X}",
-                _format_size(algo.size or prog.flashsize),
-                _format_size(algo.page_size) if algo.page_size > 0 else "—",
-                str(len(algo.sectors)),
-            )
-            sectors = [(s.start + self._algo_delta, s.size) for s in algo.sectors]
-            self.sector_table.setRowCount(len(sectors))
-            for r, (addr, size) in enumerate(sectors):
-                self._add_sector_row(r, addr, size)
-        else:
-            self._set_flash_labels(
-                f"0x{prog.flashbase:08X}",
-                _format_size(prog.flashsize),
-                "—",
-                "1",
-            )
-            self.sector_table.setRowCount(1)
-            self._add_sector_row(0, prog.flashbase, prog.flashsize)
+        self.sector_table.setUpdatesEnabled(False)
+        try:
+            self.sector_table.setRowCount(0)
+            if self._custom_algo is not None:
+                algo = self._custom_algo
+                self._set_flash_labels(
+                    f"0x{algo.start:08X}",
+                    _format_size(algo.size),
+                    _format_size(algo.page_size) if algo.page_size > 0 else "—",
+                    str(len(algo.sectors)),
+                )
+                self._set_sector_rows(
+                    [(sector.start, sector.size) for sector in algo.sectors]
+                )
+                return
+            if chip is None or not chip.algoprog:
+                self._set_flash_labels("—", "—", "—", "0")
+                return
+            prog = self._current_prog or chip.algoprog[0]
+            algo = self.algo
+            if algo is not None:
+                self._algo_delta = prog.flashbase - algo.start
+                self._set_flash_labels(
+                    f"0x{prog.flashbase:08X}",
+                    _format_size(algo.size or prog.flashsize),
+                    _format_size(algo.page_size) if algo.page_size > 0 else "—",
+                    str(len(algo.sectors)),
+                )
+                self._set_sector_rows(
+                    [(s.start + self._algo_delta, s.size) for s in algo.sectors]
+                )
+            else:
+                self._set_flash_labels(
+                    f"0x{prog.flashbase:08X}",
+                    _format_size(prog.flashsize),
+                    "—",
+                    "1",
+                )
+                self._set_sector_rows([(prog.flashbase, prog.flashsize)])
+        finally:
+            self.sector_table.setUpdatesEnabled(True)
 
     def _set_flash_labels(self, start: str, size: str, page: str, count: str) -> None:
         self.lbl_flash_start.setText(f"起始地址: {start}")
@@ -1234,19 +1273,20 @@ class MainWindow(QMainWindow):
         self.lbl_page_size.setText(f"编程粒度: {page}")
         self.lbl_sector_cnt.setText(f"扇区数量: {count}")
 
+    def _set_sector_rows(self, sectors: list[tuple[int, int]]) -> None:
+        self.sector_table.setRowCount(len(sectors))
+        for row, (addr, size) in enumerate(sectors):
+            self._add_sector_row(row, addr, size)
+
     def _add_sector_row(self, row: int, addr: int, size: int) -> None:
-        cb = QCheckBox()
-        cb.setFixedSize(20, 20)
-        cb.setChecked(True)
-        cb.setToolTip("选择该扇区")
-        cell = QWidget()
-        cell.setStyleSheet("background: transparent;")
-        lay = QHBoxLayout(cell)
-        lay.setContentsMargins(0, 0, 0, 0)
-        lay.setAlignment(Qt.AlignCenter)
-        lay.addWidget(cb)
-        self.sector_table.setCellWidget(row, 0, cell)
-        self._sector_checks.append(cb)
+        check_item = QTableWidgetItem()
+        check_item.setFlags(
+            Qt.ItemIsUserCheckable | Qt.ItemIsEnabled | Qt.ItemIsSelectable
+        )
+        check_item.setCheckState(Qt.Checked)
+        check_item.setToolTip("选择该扇区")
+        check_item.setData(Qt.UserRole, addr)
+        self.sector_table.setItem(row, 0, check_item)
         addr_item = QTableWidgetItem(f"{addr:08X}")
         addr_item.setData(Qt.UserRole, addr)
         addr_item.setToolTip(f"0x{addr:08X}")
@@ -1257,21 +1297,29 @@ class MainWindow(QMainWindow):
         self.sector_table.setItem(row, 2, size_item)
 
     def _select_sectors(self, mode: str) -> None:
-        for cb in self._sector_checks:
+        table = self.sector_table
+        for row in range(table.rowCount()):
+            item = table.item(row, 0)
+            if item is None:
+                continue
             if mode == "all":
-                cb.setChecked(True)
+                item.setCheckState(Qt.Checked)
             elif mode == "none":
-                cb.setChecked(False)
+                item.setCheckState(Qt.Unchecked)
             else:
-                cb.setChecked(not cb.isChecked())
+                item.setCheckState(
+                    Qt.Unchecked if item.checkState() == Qt.Checked else Qt.Checked
+                )
 
     def _checked_sectors(self) -> list[tuple[int, int]]:
         out: list[tuple[int, int]] = []
-        for r, cb in enumerate(self._sector_checks):
-            if not cb.isChecked():
+        table = self.sector_table
+        for row in range(table.rowCount()):
+            check_item = table.item(row, 0)
+            if check_item is None or check_item.checkState() != Qt.Checked:
                 continue
-            addr_item = self.sector_table.item(r, 1)
-            size_item = self.sector_table.item(r, 2)
+            addr_item = table.item(row, 1)
+            size_item = table.item(row, 2)
             if addr_item is None or size_item is None:
                 continue
             addr = addr_item.data(Qt.UserRole)

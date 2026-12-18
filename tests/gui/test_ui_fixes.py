@@ -11,7 +11,7 @@ from _common import fixture_home  # noqa: E402
 
 from PySide6.QtWidgets import QApplication  # noqa: E402
 from PySide6.QtTest import QTest  # noqa: E402
-from PySide6.QtCore import Qt  # noqa: E402
+from PySide6.QtCore import Qt, QPoint  # noqa: E402
 
 
 def main() -> None:
@@ -23,24 +23,39 @@ def main() -> None:
         try:
             win.show()
             app.processEvents()
-            print("sector checkboxes:", len(win._sector_checks),
-                  "checked initially:", sum(cb.isChecked() for cb in win._sector_checks))
+            table = win.sector_table
+            check_items = [table.item(r, 0) for r in range(table.rowCount())]
+            print("sector checkboxes:", len(check_items),
+                  "checked initially:",
+                  sum(item.checkState() == Qt.Checked for item in check_items))
             print("algo list h:", win.algo_list.height(),
                   "min:", win.algo_list.minimumHeight(),
                   "max:", win.algo_list.maximumHeight())
             # toggle first checkbox via real click
-            cb0 = win._sector_checks[0]
-            QTest.mouseClick(cb0, Qt.LeftButton)
+            item0 = check_items[0]
+            assert table.cellWidget(0, 0) is None
+            rect = table.visualItemRect(item0)
+            QTest.mouseClick(
+                table.viewport(), Qt.LeftButton, Qt.NoModifier,
+                QPoint(rect.left() + rect.height() // 2, rect.center().y()),
+            )
             app.processEvents()
-            print("after click cb0:", cb0.isChecked(),
-                  "checked count:", sum(c.isChecked() for c in win._sector_checks))
-            assert not cb0.isChecked()
+            print("after click item0:", item0.checkState() == Qt.Checked,
+                  "checked count:",
+                  sum(table.item(r, 0).checkState() == Qt.Checked
+                      for r in range(table.rowCount())))
+            assert item0.checkState() == Qt.Unchecked
+            assert len(win._checked_sectors()) == table.rowCount() - 1
             win._select_sectors("all")
-            assert all(c.isChecked() for c in win._sector_checks)
+            assert all(table.item(r, 0).checkState() == Qt.Checked
+                       for r in range(table.rowCount()))
             win._select_sectors("none")
-            assert not any(c.isChecked() for c in win._sector_checks)
+            assert not any(table.item(r, 0).checkState() == Qt.Checked
+                           for r in range(table.rowCount()))
+            assert win._checked_sectors() == []
             win._select_sectors("invert")
-            assert all(c.isChecked() for c in win._sector_checks)
+            assert all(table.item(r, 0).checkState() == Qt.Checked
+                       for r in range(table.rowCount()))
             win._select_sectors("all")
             # help menu check
             mb = win.menuBar()

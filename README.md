@@ -25,7 +25,8 @@ EmberDAP 是面向 Windows + Linux 的通用 CMSIS-DAP 烧录与调试上位机�
 - RTT 控制台、JScope 波形、量产多路烧录窗口（多探针 UID 唯一性校验与按行状态）
 - 蓝色浅色主题 / 橙黑深色主题，界面字体与控件自适应高 DPI 和小分辨率屏幕
 - “设置 → 烧录完成后自动复位”可切换烧录/量产完成后是否复位目标（默认开启，持久化到 `flash/auto_reset`）
-- 矢量 Logo（SVG）应用图标与标题栏 Logo，内嵌“帮助 → 开源许可”页面
+- 手绘风格应用 Logo 与标题栏图标；原徽标作为低对比度背景水印，随主题切换颜色（浅色主题蓝色 / 深色主题橙色）
+- 多语言界面（简体中文 / English）：JSON 语言包 + 运行时切换 + 语言文件热加载，支持用户自定义/新增语言
 - 精简 CMSIS-Pack 管理：导入 `.pack`（单文件/目录）时精简存储器件/算法元数据与被引用的 FLM，支持多选移除、刷新、错误展示与已支持型号统计
 
 ## 芯片支持与新增适配
@@ -82,12 +83,17 @@ EmberDAP/
 ├── THIRD_PARTY_NOTICES.md      # 第三方组件与许可说明
 ├── licenses/                   # 各第三方许可证文本
 ├── pyproject.toml
-├── logo.svg / logo.png         # 项目矢量/位图 Logo 素材
+├── logo.jpg / logo.png         # 原始手绘 Logo 素材 / 透明底 Logo
 ├── assets/
-│   └── branding/               # logo.svg / logo-app.svg / logo.ico（随程序打包）
+│   ├── branding/               # logo.png / logo-app.png / logo.ico / background.svg（随程序打包）
+│   └── lang/                   # 内置语言包 zh-CN.json / en-US.json（随程序打包）
 ├── src/emberdap/
 │   ├── __main__.py             # CLI 入口（仅使用已导入的 CMSIS-Pack / Profile）
 │   ├── branding.py             # 软件名称、版本与标题
+│   ├── i18n/                   # 语言包解析、回退与热加载服务
+│   │   ├── __init__.py         # 对外导出 Translator / tr / LanguagePack 等
+│   │   ├── catalog.py          # LanguagePack / LanguageCatalog / 占位符格式化
+│   │   └── translator.py       # 运行时翻译服务、文件监听与信号
 │   ├── chips.py                # ChipInfo / AlgoProgram / ChipCapabilities 数据模型
 │   ├── dap.py                  # CMSIS-DAP 探针访问与自动重连（基于 pyOCD DAPAccess）
 │   ├── target.py               # Cortex-M 调试/内存/UID/复位
@@ -103,16 +109,17 @@ EmberDAP/
 │   │   ├── cmsis_pack.py       # 精简包 / 直接 .pack 加载（SlimPackLoader/CmsisPackLoader）
 │   │   ├── pack_store.py       # .pack 提取、精简 manifest + 引用 FLM 存储、已有包迁移
 │   │   ├── pack_manager.py     # 用户支持包目录管理、导入/移除/迁移与数据库缓存
-│   │   ├── paths.py            # 用户目录/内置 Profile 路径解析
+│   │   ├── paths.py            # 用户目录/内置 Profile 与语言包路径解析
 │   │   └── registry.py         # 支持包/Profile/Adapter 注册与匹配
 │   └── gui/
 │       ├── main_window.py      # 主窗口（无 assets 参数，按用户支持包构建芯片目录）
 │       ├── hex_view.py         # 十六进制标签页
-│       ├── theme.py            # 浅色/橙黑主题 QSS 与图标资源
+│       ├── theme.py            # 浅色/深色主题 QSS 与图标资源
 │       ├── icons.py            # 矢量风格图标
-│       ├── logo.py             # SVG Logo -> HiDPI QPixmap/QIcon
+│       ├── logo.py             # Logo/应用图标与主题自适应背景水印渲染
 │       ├── custom_flm.py       # 自定义 FLM 校验与提示信息辅助
 │       ├── resources.py        # README/LICENSE/profiles 等随程序资源定位
+│       ├── translations.py     # 控件翻译绑定（WidgetTranslations）与语言菜单
 │       ├── probe_utils.py      # 探针列表与安全关闭辅助
 │       ├── rtt_common.py       # RTT 公共常量/解析辅助
 │       ├── license_dialog.py   # 开源许可对话框
@@ -124,6 +131,9 @@ EmberDAP/
 │   ├── ArteryTek/              # AT32F435_437、AT32F45x
 │   ├── GigaDevice/             # GD32H7
 │   └── <其他厂商>/<系列>/       # 各厂商/系列的 opt_*/base_* Profile
+├── docs/
+│   ├── support-packs.md        # 支持包与 Schema v2 Profile 说明
+│   └── i18n.md                 # 多语言架构、语言包格式与新增语言指南
 ├── packs/                      # 官方 CMSIS-Pack 支持包（仅本地下载测试，不纳入 git）
 ├── tests/
 │   ├── test_core.py            # 核心单元测试（夹具 pack/FLM + canonical Profile + CLI）
@@ -131,15 +141,17 @@ EmberDAP/
 │   ├── test_support.py         # 支持包/Profile/Adapter 单元测试
 │   ├── test_pack_store.py      # 精简 Pack 提取/迁移/移除/版本保护测试
 │   ├── test_profile_library.py # 全部内置 Profile 严格加载/匹配/冲突/守卫测试
+│   ├── test_i18n.py            # 语言包校验、回退、信号与热重载语义测试
 │   ├── support_fixtures.py     # 隔离 EMBERDAP_HOME/QSettings 与夹具 pack 安装
 │   ├── fixtures/
 │   │   ├── sample-a.bin / sample-b.bin
 │   │   ├── flm/                # 最小真实 FLM（STM32F4xx_1024/512、STM32F40xxx_41xxx_OPT）
 │   │   └── packs/              # 最小 CMSIS-Pack 夹具（PDSC + 上述 FLM）
-│   ├── gui/                    # 离线 GUI 回归/覆盖测试（含 test_custom_flm.py，见 README.md）
+│   ├── gui/                    # 离线 GUI 回归/覆盖测试（含 test_i18n_ui.py、test_custom_flm.py，见 README.md）
 │   └── hardware/               # 真实目标板硬件验证脚本（Pack 模式，见 README.md）
 ├── scripts/
-│   ├── build.py                # PyInstaller 打包脚本（仅打包 branding + profiles）
+│   ├── build.py                # PyInstaller 打包脚本（打包 branding + lang + profiles）
+│   ├── check_i18n.py           # 校验语言包、占位符与源码 key 覆盖
 │   └── entry_gui.py            # 打包入口（直接 run_gui()）
 ├── packaging/99-emberdap.rules # Linux udev 规则
 └── dist/EmberDAP/              # 打包输出（不纳入 git）
@@ -166,9 +178,9 @@ CLI 示例（与 GUI 共用用户支持包目录）：
 ```
 
 - 用户数据目录默认是 `%LOCALAPPDATA%\EmberDAP`（Linux 为 `~/.config/emberdap`），
-  可用环境变量 `EMBERDAP_HOME` 覆盖（其中包含 `packs/`、`profiles/`、`cache/`、`plugins/`）。
+  可用环境变量 `EMBERDAP_HOME` 覆盖（其中包含 `packs/`、`profiles/`、`cache/`、`plugins/`、`lang/`）。
 - `EMBERDAP_PROFILES` 可覆盖内置 Profile 目录；用户 `profiles/` 始终最后扫描，同 `id` 覆盖内置定义。
-- 未导入任何 `.pack` 时，CLI 的数据库类命令会输出明确中文提示并返回非零，而不是抛出 traceback。
+- 未导入任何 `.pack` 时，CLI 的数据库类命令会输出明确提示（随语言设置）并返回非零，而不是抛出 traceback。
 
 ### 自定义 FLM 算法
 
@@ -195,6 +207,19 @@ CLI 示例（与 GUI 共用用户支持包目录）：
   保留原包并记录错误；源版本不高于现有版本时不会覆盖已有更新版本）。
 - 实测本机 106 个支持包（约 226 MiB）精简后约 7.8 MiB（约为原体积 3.3%）。
 
+## 多语言与语言包
+
+- GUI 在 **设置 → 语言** 中即时切换 **简体中文 / English**，无需重启；选择保存在 `ui/language`。
+- 界面文案来自 UTF-8 JSON 语言包：内置 `assets/lang/*.json`，用户语言目录为
+  `<用户数据目录>/lang/`；同一 `locale` 的用户文件按 key 合并覆盖内置文案。
+- 语言文件支持热加载：修改当前语言包或向用户语言目录新增 `<locale>.json` 后，已打开界面的
+  文案与语言菜单自动刷新；JSON 损坏时保留旧文案并记录错误，不会破坏界面。
+- 新增语言只需提供 `<locale>.json`（`meta.locale` / `meta.name` / `strings`），无需修改代码；
+  缺省 key 自动回退到 `zh-CN`。`EMBERDAP_LANG` 设置启动/CLI 语言，`EMBERDAP_LANG_DIR`
+  可额外指定语言包目录。
+- 架构、语言包格式、占位符约定与贡献指南见 [`docs/i18n.md`](docs/i18n.md)；可用
+  `.\.venv\Scripts\python.exe scripts\check_i18n.py` 校验语言包与源码 key 覆盖。
+
 ## 测试
 
 设置干净的测试环境（不依赖 `PYTHONPATH`、强制 UTF-8 输出）：
@@ -212,6 +237,7 @@ $env:PYTHONIOENCODING = 'utf-8'
 .\.venv\Scripts\python.exe tests\test_support.py
 .\.venv\Scripts\python.exe tests\test_pack_store.py
 .\.venv\Scripts\python.exe tests\test_profile_library.py
+.\.venv\Scripts\python.exe tests\test_i18n.py
 # 或
 .\.venv\Scripts\python.exe -m unittest tests.test_core -v
 ```
@@ -226,6 +252,7 @@ GUI 离线回归测试（全部脚本位于 `tests/gui/`，均可直接运行）
 .\.venv\Scripts\python.exe tests\gui\test_table_separators.py
 .\.venv\Scripts\python.exe tests\gui\test_support_packs_ui.py
 .\.venv\Scripts\python.exe tests\gui\test_custom_flm.py
+.\.venv\Scripts\python.exe tests\gui\test_i18n_ui.py
 ```
 
 测试夹具完全离线且确定：
@@ -252,9 +279,9 @@ GUI 离线回归测试（全部脚本位于 `tests/gui/`，均可直接运行）
 输出目录 `dist\EmberDAP\`（Windows 为 `EmberDAP.exe`），并会自动复制 `LICENSE`、
 `THIRD_PARTY_NOTICES.md`、`README.md` 与 `licenses/` 到可执行文件旁。
 
-- 仅打包 `assets/branding`（矢量 Logo）与 `profiles/`，不携带芯片数据库、
+- 仅打包 `assets/branding`（Logo 与背景水印）、`assets/lang`（内置语言包）与 `profiles/`，不携带芯片数据库、
   FLM 库或选项字节 JSON 资产，包体显著减小。
-- 保留 PySide6 `QtSvg` 库以渲染矢量 Logo（`gui/logo.py`），Windows 构建使用
+- 保留 PySide6 `QtSvg` 库以渲染背景水印矢量图（`gui/logo.py`），Windows 构建使用
   `--icon assets/branding/logo.ico`。
 - 当前打包方式为 onedir，打包脚本会自动裁剪未使用的 Qt 模块/翻译、pyOCD SVD 数据等；
   分发时需整体打包该目录（不能只复制 exe）。
@@ -279,10 +306,12 @@ Windows 下 CMSIS-DAP v2 探针需要 WinUSB 驱动（DAPLink/官方工具通常
 
 ## Logo 与品牌素材
 
-- 根目录 `logo.svg` / `logo.png` 为项目原始 Logo 素材（GPL-3.0-only）。
-- `assets/branding/` 包含运行时使用的 `logo.svg`（透明矢量 Logo）、`logo-app.svg`
-  （应用图标底图）与 `logo.ico`（Windows 可执行文件图标）；`src/emberdap/gui/logo.py`
-  按主题着色并生成多分辨率 `QPixmap`/`QIcon`，用于窗口图标、标题栏 Logo 与许可对话框。
+- 根目录 `logo.jpg` 为项目原始手绘 Logo 素材，`logo.png` 为去除白底的透明 Logo（GPL-3.0-only）。
+- `assets/branding/` 包含运行时使用的 `logo.png`（透明底 Logo）、`logo-app.png`
+  （圆角浅色底板应用图标）、`logo.ico`（Windows 可执行文件图标）与 `background.svg`
+  （原徽标，用作主窗口低对比度背景水印）；`src/emberdap/gui/logo.py` 生成多分辨率
+  `QPixmap`/`QIcon`，并按主题为背景水印着色（浅色主题蓝色、深色主题橙色），用于窗口图标、
+  标题栏 Logo、许可对话框与主窗口背景。
 
 ## 芯片支持包与选项字节（Schema v2）
 

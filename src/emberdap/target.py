@@ -6,6 +6,7 @@ from __future__ import annotations
 import time
 
 from .dap import CmsisDapProbe
+from .i18n import tr
 
 DHCSR = 0xE000EDF0
 DCRSR = 0xE000EDF4
@@ -75,7 +76,7 @@ class CortexMTarget:
         """Reconnect the underlying probe and invalidate cached AP state."""
         reconnect = getattr(self.probe, "reconnect", None)
         if not callable(reconnect):
-            raise TargetError("current probe transport does not support reconnect")
+            raise TargetError(tr("target.reconnect_unsupported"))
         reconnect()
         self._mem_ap_ready = False
 
@@ -94,7 +95,7 @@ class CortexMTarget:
         if not data:
             return
         if addr < 0:
-            raise ValueError(f"negative memory address: {addr}")
+            raise ValueError(tr("target.negative_address", addr=addr))
         payload = bytes(data)
         start = addr & ~3
         end = (addr + len(payload) + 3) & ~3
@@ -140,7 +141,12 @@ class CortexMTarget:
             return self.probe.mem_read32(addr)
         except Exception as exc:  # noqa: BLE001
             raise TargetError(
-                f"读取 0x{addr:08X} 以保留相邻字节失败: {type(exc).__name__}: {exc}"
+                tr(
+                    "target.rmw_read_failed",
+                    addr=addr,
+                    exc_type=type(exc).__name__,
+                    exc=exc,
+                )
             ) from exc
 
     # ---- debug control ----------------------------------------------------
@@ -157,7 +163,7 @@ class CortexMTarget:
             if self.read_dhcsr() & S_HALT:
                 return
             time.sleep(0.01)
-        raise TargetError("target did not halt")
+        raise TargetError(tr("target.not_halted"))
 
     def resume(self) -> None:
         self._ensure_ap()
@@ -172,11 +178,11 @@ class CortexMTarget:
         while time.monotonic() < deadline:
             dhcsr = self.read_dhcsr()
             if dhcsr & S_LOCKUP:
-                raise TargetError(f"target lockup (DHCSR=0x{dhcsr:08X})")
+                raise TargetError(tr("target.lockup", dhcsr=dhcsr))
             if dhcsr & S_HALT:
                 return dhcsr
             time.sleep(0.005)
-        raise TargetError("timeout waiting for target halt")
+        raise TargetError(tr("target.wait_halt_timeout"))
 
     def read_core_reg(self, name: str) -> int:
         sel = REG_SEL[name]

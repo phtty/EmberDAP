@@ -5,6 +5,8 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+from ..i18n import tr
+
 RTT_MAGIC = b"SEGGER RTT\x00\x00\x00\x00\x00\x00"
 MAX_BUFFER_SIZE = 16 * 1024
 UP_CHANNEL_OFFSET = 24
@@ -44,7 +46,14 @@ def read_up_channel(target, cb_addr: int, index: int = 0) -> RttUpChannel:
     # sName, pBuffer, SizeOfBuffer, WrOff, RdOff, Flags
     pbuf, size, wr, rd = words[1], words[2], words[3], words[4]
     if size == 0 or size > MAX_BUFFER_SIZE or pbuf == 0:
-        raise RuntimeError(f"RTT UP{index} 无效: pBuffer=0x{pbuf:08X} size={size}")
+        raise RuntimeError(
+            tr(
+                "rtt.invalid_up_channel",
+                index=index,
+                pbuf=pbuf,
+                size=size,
+            )
+        )
     return RttUpChannel(buffer=pbuf, size=size, wr_off=wr, rd_off=rd)
 
 

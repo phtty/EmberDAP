@@ -24,6 +24,7 @@ from pathlib import Path
 from typing import Any
 
 from ...chips import ChipInfo
+from ...i18n import tr
 from ...option_bytes import OptionConfig
 from ..interfaces import OptionByteResult, OptionByteTransport
 from ..utils import to_int
@@ -42,7 +43,9 @@ def _safe_read_reg(target: OptionByteTransport):
     def read_reg(addr: Any) -> int:
         a = to_int(addr)
         if a <= 0 or a > 0xFFFFFFFF:
-            raise SafeExprError(f"read_reg 地址无效: {addr!r}")
+            raise SafeExprError(
+                tr("support.generic.read_reg_invalid_address", address=addr)
+            )
         return target.read_memory(a) & 0xFFFFFFFF
     return read_reg
 
@@ -54,10 +57,10 @@ def _safe_range(start: Any, stop: Any | None = None, step: Any = 1) -> list[int]
     if stop is None:
         s, e = 0, s
     if st == 0:
-        raise SafeExprError("range 步长不能为 0")
+        raise SafeExprError(tr("support.generic.range_zero_step"))
     count = len(range(s, e, st))
     if count < 0 or count > 1024:
-        raise SafeExprError("range 长度超过 1024 限制")
+        raise SafeExprError(tr("support.generic.range_length_limit"))
     return list(range(s, e, st))
 
 
@@ -69,28 +72,46 @@ class _SafeExprEvaluator:
 
     def eval(self, expr: str) -> Any:
         if not isinstance(expr, str) or len(expr) > 1024:
-            raise SafeExprError("表达式必须为不超过 1024 字符的字符串")
+            raise SafeExprError(tr("support.generic.expression_too_long"))
         try:
             tree = ast.parse(expr, mode="eval")
         except SyntaxError as exc:
-            raise SafeExprError(f"表达式语法错误: {expr!r}: {exc.msg}") from exc
+            raise SafeExprError(
+                tr(
+                    "support.generic.expression_syntax_error",
+                    expression=expr,
+                    message=exc.msg,
+                )
+            ) from exc
         return self._node(tree.body)
 
     def _node(self, node: ast.AST) -> Any:
         method = getattr(self, f"_n_{type(node).__name__}", None)
         if method is None:
-            raise SafeExprError(f"不支持的表达式语法: {type(node).__name__}")
+            raise SafeExprError(
+                tr(
+                    "support.generic.unsupported_expression_syntax",
+                    syntax=type(node).__name__,
+                )
+            )
         return method(node)
 
     def _n_Constant(self, node: ast.Constant) -> Any:
         if isinstance(node.value, (int, bool, str, type(None), float)):
             return node.value
-        raise SafeExprError(f"不支持的常量类型: {type(node.value).__name__}")
+        raise SafeExprError(
+            tr(
+                "support.generic.unsupported_constant_type",
+                type_name=type(node.value).__name__,
+            )
+        )
 
     def _n_Name(self, node: ast.Name) -> Any:
         name = node.id
         if name.startswith("__") or name not in self.env:
-            raise SafeExprError(f"未知变量或禁止访问的名称: {name}")
+            raise SafeExprError(
+                tr("support.generic.unknown_variable", name=name)
+            )
         return self.env[name]
 
     def _n_UnaryOp(self, node: ast.UnaryOp) -> Any:
@@ -103,7 +124,7 @@ class _SafeExprEvaluator:
             return ~int(val)
         if isinstance(node.op, ast.Not):
             return not val
-        raise SafeExprError("不支持的一元运算符")
+        raise SafeExprError(tr("support.generic.unsupported_unary_operator"))
 
     def _n_BinOp(self, node: ast.BinOp) -> Any:
         left = self._node(node.left)
@@ -115,19 +136,19 @@ class _SafeExprEvaluator:
             return left - right
         if isinstance(op, ast.Mult):
             if not isinstance(left, (int, float)) or not isinstance(right, (int, float)):
-                raise SafeExprError("乘法只支持数值")
+                raise SafeExprError(tr("support.generic.multiply_numeric_only"))
             return left * right
         if isinstance(op, ast.FloorDiv):
             if right == 0:
-                raise SafeExprError("除数为 0")
+                raise SafeExprError(tr("support.generic.division_by_zero"))
             return left // right
         if isinstance(op, ast.Mod):
             if right == 0:
-                raise SafeExprError("除数为 0")
+                raise SafeExprError(tr("support.generic.division_by_zero"))
             return left % right
         if isinstance(op, (ast.LShift, ast.RShift)):
             if not isinstance(right, int) or right < 0 or right > 64:
-                raise SafeExprError("位移位数必须在 0..64 之间")
+                raise SafeExprError(tr("support.generic.shift_range"))
             return (int(left) << right) if isinstance(op, ast.LShift) else (int(left) >> right)
         if isinstance(op, ast.BitAnd):
             return int(left) & int(right)
@@ -135,7 +156,12 @@ class _SafeExprEvaluator:
             return int(left) | int(right)
         if isinstance(op, ast.BitXor):
             return int(left) ^ int(right)
-        raise SafeExprError(f"不支持的二元运算符: {type(op).__name__}")
+        raise SafeExprError(
+            tr(
+                "support.generic.unsupported_binary_operator",
+                operator=type(op).__name__,
+            )
+        )
 
     def _n_BoolOp(self, node: ast.BoolOp) -> bool:
         if isinstance(node.op, ast.And):
@@ -148,7 +174,7 @@ class _SafeExprEvaluator:
                 if self._node(value):
                     return True
             return False
-        raise SafeExprError("不支持的逻辑运算符")
+        raise SafeExprError(tr("support.generic.unsupported_boolean_operator"))
 
     def _n_Compare(self, node: ast.Compare) -> bool:
         left = self._node(node.left)
@@ -171,7 +197,12 @@ class _SafeExprEvaluator:
             elif isinstance(op, ast.NotIn):
                 ok = left not in right
             else:
-                raise SafeExprError(f"不支持的比较运算符: {type(op).__name__}")
+                raise SafeExprError(
+                    tr(
+                        "support.generic.unsupported_compare_operator",
+                        operator=type(op).__name__,
+                    )
+                )
             if not ok:
                 return False
             left = right
@@ -182,13 +213,15 @@ class _SafeExprEvaluator:
 
     def _n_Subscript(self, node: ast.Subscript) -> Any:
         if isinstance(node.slice, ast.Slice):
-            raise SafeExprError("不支持切片语法")
+            raise SafeExprError(tr("support.generic.slice_unsupported"))
         value = self._node(node.value)
         index = self._node(node.slice)
         try:
             return value[index]
         except Exception as exc:  # noqa: BLE001
-            raise SafeExprError(f"下标访问失败: {exc}") from exc
+            raise SafeExprError(
+                tr("support.generic.subscript_failed", error=exc)
+            ) from exc
 
     def _n_List(self, node: ast.List) -> list[Any]:
         return [self._node(x) for x in node.elts]
@@ -201,12 +234,16 @@ class _SafeExprEvaluator:
 
     def _n_Call(self, node: ast.Call) -> Any:
         if not isinstance(node.func, ast.Name):
-            raise SafeExprError("只允许调用白名单函数")
+            raise SafeExprError(tr("support.generic.whitelist_calls_only"))
         name = node.func.id
         if name not in self.env or not callable(self.env[name]):
-            raise SafeExprError(f"禁止调用函数: {name}")
+            raise SafeExprError(
+                tr("support.generic.forbidden_function_call", name=name)
+            )
         if node.keywords:
-            raise SafeExprError("表达式函数调用不支持关键字参数")
+            raise SafeExprError(
+                tr("support.generic.keyword_arguments_unsupported")
+            )
         args = [self._node(a) for a in node.args]
         return self.env[name](*args)
 
@@ -308,7 +345,13 @@ class StepContext:
             return resolved
         if isinstance(resolved, float) and resolved.is_integer():
             return int(resolved)
-        raise SafeExprError(f"表达式结果不是整数: {value!r} -> {resolved!r}")
+        raise SafeExprError(
+            tr(
+                "support.generic.expression_not_integer",
+                value=value,
+                resolved=resolved,
+            )
+        )
 
     def check_expr_conditions(self, step: dict[str, Any]) -> bool:
         if "when_expression" in step and not bool(self.eval(str(step["when_expression"]))):
@@ -325,7 +368,9 @@ def _condition_ok(ctx: StepContext, cond: Any) -> bool:
     if isinstance(cond, list):
         return all(_condition_ok(ctx, item) for item in cond)
     if not isinstance(cond, dict):
-        raise ValueError(f"invalid condition: {cond!r}")
+        raise ValueError(
+            tr("support.generic.invalid_condition", condition=cond)
+        )
     address = ctx.resolve_int(cond.get("address"))
     mask = ctx.resolve_int(cond.get("mask"), 0xFFFFFFFF)
     value = ctx.resolve_int(cond.get("value"))
@@ -341,11 +386,17 @@ def run_steps(steps: list[dict[str, Any]] | None, ctx: StepContext,
     target = ctx.target
     for idx, raw_step in enumerate(steps or []):
         if not isinstance(raw_step, dict):
-            raise ValueError(f"invalid step #{idx}: {raw_step!r}")
+            raise ValueError(
+                tr(
+                    "support.generic.invalid_step",
+                    index=idx,
+                    step=raw_step,
+                )
+            )
         step = raw_step
         ctx.steps_executed += 1
         if ctx.steps_executed > ctx.max_steps:
-            raise RuntimeError("Profile 操作步骤数超过限制（可能循环过多）")
+            raise RuntimeError(tr("support.generic.too_many_steps"))
         op = str(step.get("op") or "").lower()
         # For `if`, the condition keys select the then/else branch; for all
         # other ops they act as step guards (skip the step when false).
@@ -360,12 +411,19 @@ def run_steps(steps: list[dict[str, Any]] | None, ctx: StepContext,
         if op == "nop":
             continue
         if op == "fail":
-            raise RuntimeError(str(step.get("message") or "Profile 检查失败"))
+            raise RuntimeError(
+                str(step.get("message") or tr("support.generic.profile_check_failed"))
+            )
         if op == "set":
             name = str(step.get("name") or "")
             if not name.isidentifier() or name.startswith("_") or name in _base_env(
                     target, ctx.profile, ctx.chip):
-                raise SafeExprError(f"无效或保留的变量名: {name!r}")
+                raise SafeExprError(
+                    tr(
+                        "support.generic.invalid_variable_name",
+                        name=name,
+                    )
+                )
             if "value_expression" in step:
                 value = ctx.eval(str(step["value_expression"]))
             else:
@@ -376,7 +434,12 @@ def run_steps(steps: list[dict[str, Any]] | None, ctx: StepContext,
             name = str(step.get("name") or "")
             if not name.isidentifier() or name.startswith("_") or name in _base_env(
                     target, ctx.profile, ctx.chip):
-                raise SafeExprError(f"无效或保留的变量名: {name!r}")
+                raise SafeExprError(
+                    tr(
+                        "support.generic.invalid_variable_name",
+                        name=name,
+                    )
+                )
             ctx.variables[name] = target.read_memory(ctx.resolve_int(step.get("address"))) & 0xFFFFFFFF
             continue
         if op == "if":
@@ -397,7 +460,9 @@ def run_steps(steps: list[dict[str, Any]] | None, ctx: StepContext,
             if op == "repeat":
                 count = ctx.resolve_int(step.get("count", 0), 0)
                 if count < 0 or count > 1024:
-                    raise SafeExprError("repeat 次数必须在 0..1024 之间")
+                    raise SafeExprError(
+                        tr("support.generic.repeat_count_range")
+                    )
                 items = list(range(count))
             else:
                 raw_items = step.get("items", [])
@@ -408,10 +473,14 @@ def run_steps(steps: list[dict[str, Any]] | None, ctx: StepContext,
                 else:
                     items = raw_items
                 if not isinstance(items, (list, tuple, range)):
-                    raise SafeExprError("for_each items 必须为列表/元组/range")
+                    raise SafeExprError(
+                        tr("support.generic.for_each_items_type")
+                    )
                 items = list(items)
                 if len(items) > 1024:
-                    raise SafeExprError("for_each 迭代次数超过 1024 限制")
+                    raise SafeExprError(
+                        tr("support.generic.for_each_iteration_limit")
+                    )
             var = str(step.get("var") or "i")
             idx_var = step.get("index_var")
             for i, item in enumerate(items):
@@ -447,7 +516,10 @@ def run_steps(steps: list[dict[str, Any]] | None, ctx: StepContext,
             mask = ctx.resolve_int(step.get("mask"), 0xFFFFFFFF) & 0xFFFFFFFF
             expect = ctx.resolve_int(step.get("value")) & mask
             timeout = float(step.get("timeout_seconds", default_timeout))
-            msg = str(step.get("message") or f"等待寄存器 0x{addr:08X} 超时")
+            msg = str(
+                step.get("message")
+                or tr("support.generic.wait_register_timeout", address=addr)
+            )
             wait_until(lambda: (target.read_memory(addr) & mask) == expect,
                        timeout=timeout, what=msg)
         elif op == "delay":
@@ -459,12 +531,30 @@ def run_steps(steps: list[dict[str, Any]] | None, ctx: StepContext,
             expect = ctx.resolve_int(step.get("value")) & mask
             actual = target.read_memory(addr)
             if (actual & mask) != expect:
-                msg = str(step.get("message") or f"寄存器 0x{addr:08X} 检查失败")
+                msg = str(
+                    step.get("message")
+                    or tr(
+                        "support.generic.register_check_failed",
+                        address=addr,
+                    )
+                )
                 raise RuntimeError(
-                    f"{msg}: 读 0x{actual:08X}, 期望 (值 & 0x{mask:08X}) = 0x{expect:08X}"
+                    tr(
+                        "support.generic.register_check_failed_detail",
+                        message=msg,
+                        actual=actual,
+                        mask=mask,
+                        expected=expect,
+                    )
                 )
         else:
-            raise ValueError(f"unsupported profile step op: {op!r} (step #{idx})")
+            raise ValueError(
+                tr(
+                    "support.generic.unsupported_step_op",
+                    op=op,
+                    index=idx,
+                )
+            )
 
 
 def apply_profile_variables(ctx: StepContext, cfg: dict[str, Any]) -> None:
@@ -475,7 +565,12 @@ def apply_profile_variables(ctx: StepContext, cfg: dict[str, Any]) -> None:
     reserved = _base_env(ctx.target, ctx.profile, ctx.chip)
     for name, expr in variables.items():
         if not str(name).isidentifier() or str(name).startswith("_") or name in reserved:
-            raise SafeExprError(f"无效或保留的 Profile 变量名: {name!r}")
+            raise SafeExprError(
+                tr(
+                    "support.generic.invalid_profile_variable_name",
+                    name=name,
+                )
+            )
         ctx.variables[str(name)] = ctx.eval(str(expr))
 
 
@@ -487,7 +582,9 @@ def run_guards(target: OptionByteTransport, profile: OptionConfig,
         if not isinstance(guard, dict):
             continue
         gkind = str(guard.get("kind") or "field").lower()
-        message = str(guard.get("message") or "Profile 安全检查拒绝写入选项字节")
+        message = str(
+            guard.get("message") or tr("support.generic.guard_refused")
+        )
         if gkind == "field":
             name = str(guard.get("field") or "")
             values = {to_int(v) for v in (guard.get("values") or [])}
@@ -508,7 +605,9 @@ def run_guards(target: OptionByteTransport, profile: OptionConfig,
             if (target.read_memory(addr) & mask) == (value & mask):
                 raise RuntimeError(message)
         else:
-            raise ValueError(f"unsupported profile guard kind: {gkind!r}")
+            raise ValueError(
+                tr("support.generic.unsupported_guard_kind", kind=gkind)
+            )
 
 
 # ---------------------------------------------------------------------------
@@ -575,7 +674,10 @@ class GenericMemoryOptionAdapter(BaseOptionByteAdapter):
     """Profile-driven adapter for memory-mapped option bytes."""
 
     adapter_id = "memory_mapped"
-    display_name = "Profile 内存映射选项字节"
+
+    @property
+    def display_name(self) -> str:
+        return tr("support.generic.memory_adapter.display_name")
 
     def _config(self, profile: OptionConfig) -> dict[str, Any]:
         cfg = profile.memory_mapped
@@ -594,7 +696,7 @@ class GenericMemoryOptionAdapter(BaseOptionByteAdapter):
     def _base(self, cfg: dict[str, Any]) -> int:
         base = to_int(cfg.get("base_address"))
         if base <= 0:
-            raise RuntimeError("memory_mapped Profile 缺少有效的 base_address 配置")
+            raise RuntimeError(tr("support.generic.memory_base_address_missing"))
         return base
 
     def read(self, target: OptionByteTransport, chip: ChipInfo,
@@ -603,10 +705,13 @@ class GenericMemoryOptionAdapter(BaseOptionByteAdapter):
         base = self._base(cfg)
         size = _memory_storage_size(cfg)
         if size <= 0:
-            raise RuntimeError("memory_mapped Profile 缺少有效的 size_bytes 配置")
+            raise RuntimeError(tr("support.generic.memory_size_bytes_missing"))
         raw = target.read_memory_block8(base, size)
         words = _logical_words(profile, raw)
-        detail = str(cfg.get("read_source_label") or f"读取来源: 内存映射 @ 0x{base:08X}")
+        detail = str(
+            cfg.get("read_source_label")
+            or tr("support.generic.memory_read_source_detail", address=base)
+        )
         return OptionByteResult(words=words, raw=raw, detail=detail)
 
     def write(self, target: OptionByteTransport, chip: ChipInfo,
@@ -618,7 +723,7 @@ class GenericMemoryOptionAdapter(BaseOptionByteAdapter):
         count = len(profile.option_bytes)
         words = (list(words) + [0] * count)[:count]
         if size <= 0:
-            raise RuntimeError("memory_mapped Profile 缺少有效的 size_bytes 配置")
+            raise RuntimeError(tr("support.generic.memory_size_bytes_missing"))
         try:
             old_raw = target.read_memory_block8(base, size)
         except Exception:
@@ -641,9 +746,7 @@ class GenericMemoryOptionAdapter(BaseOptionByteAdapter):
         run_steps(steps.get("unlock"), ctx)
         if mode == "flm":
             if flm_path is None:
-                raise RuntimeError(
-                    "memory_mapped FLM 模式需要 Pack 中的选项算法 FLM（*_OPT.FLM / *_USD.FLM）"
-                )
+                raise RuntimeError(tr("support.generic.memory_flm_required"))
             from ...flash_runner import FlashProgrammer
             from ...flm import parse_flm
 
@@ -661,7 +764,9 @@ class GenericMemoryOptionAdapter(BaseOptionByteAdapter):
             run_steps(steps.get("before_programming"), ctx)
             unit = int(cfg.get("write_width_bytes", 4))
             if unit not in (1, 2, 4):
-                raise ValueError(f"unsupported memory_mapped write_width_bytes: {unit}")
+                raise ValueError(
+                    tr("support.generic.unsupported_write_width", unit=unit)
+                )
             if cfg.get("write_scope", "option_bytes") == "all":
                 chunk_offsets = list(range(0, size, unit))
             else:
@@ -700,37 +805,58 @@ class GenericMemoryOptionAdapter(BaseOptionByteAdapter):
             if delay_ms > 0:
                 time.sleep(delay_ms / 1000.0)
         expected = _logical_words(profile, bytes(image))
-        detail = str(cfg.get("write_result_note") or "Profile 内存映射写入并校验。")
+        detail = str(
+            cfg.get("write_result_note")
+            or tr("support.generic.memory_write_result_note")
+        )
         if cfg.get("verify_readback", True):
             try:
                 readback = self.read(target, chip, profile)
             except Exception as exc:
                 allow_expr = cfg.get("ignore_verify_read_error_expression")
                 if allow_expr and bool(ctx.eval(str(allow_expr))):
-                    detail += "（无法回读校验，已按 ignore_verify_read_error_expression 跳过）"
+                    detail = tr(
+                        "support.generic.memory_verify_read_skipped",
+                        detail=detail,
+                    )
                 else:
-                    raise RuntimeError(f"内存映射选项字节回读失败: {exc}") from exc
+                    raise RuntimeError(
+                        tr("support.generic.memory_readback_failed", error=exc)
+                    ) from exc
             else:
                 for i in range(count):
                     if int(readback.words[i]) != int(expected[i]):
                         raise RuntimeError(
-                            f"内存映射选项字节回读不一致 [{i}] {profile.option_bytes[i].name}: "
-                            f"读 0x{readback.words[i]:X}, 期望 0x{expected[i]:X}"
+                            tr(
+                                "support.generic.memory_readback_mismatch",
+                                index=i,
+                                field=profile.option_bytes[i].name,
+                                actual=readback.words[i],
+                                expected=expected[i],
+                            )
                         )
                 expected = readback.words
         return OptionByteResult(words=expected, raw=bytes(image), detail=detail)
 
     def read_source(self, chip: ChipInfo, profile: OptionConfig) -> str:
         cfg = self._config(profile)
-        return str(cfg.get("read_source_label")
-                   or f"Profile 内存映射 @ 0x{self._base(cfg):08X}")
+        return str(
+            cfg.get("read_source_label")
+            or tr(
+                "support.generic.memory_read_source",
+                address=self._base(cfg),
+            )
+        )
 
 
 class GenericRegisterOptionAdapter(BaseOptionByteAdapter):
     """Profile-driven adapter for register-mapped option words."""
 
     adapter_id = "register_sequence"
-    display_name = "Profile 寄存器序列"
+
+    @property
+    def display_name(self) -> str:
+        return tr("support.generic.register_adapter.display_name")
 
     def _config(self, profile: OptionConfig) -> dict[str, Any]:
         cfg = profile.register_sequence
@@ -798,7 +924,13 @@ class GenericRegisterOptionAdapter(BaseOptionByteAdapter):
         words = self._read_words(target, profile, chip)
         raw = b"".join((w & 0xFFFFFFFF).to_bytes(4, "little") for w in words)
         cfg = self._config(profile)
-        detail = str(cfg.get("read_source_label") or f"读取来源: Profile 寄存器序列 ({profile.path.name})")
+        detail = str(
+            cfg.get("read_source_label")
+            or tr(
+                "support.generic.register_read_source_detail",
+                filename=profile.path.name,
+            )
+        )
         return OptionByteResult(words=words, raw=raw, detail=detail)
 
     def write(self, target: OptionByteTransport, chip: ChipInfo,
@@ -807,7 +939,7 @@ class GenericRegisterOptionAdapter(BaseOptionByteAdapter):
         cfg = self._config(profile)
         defs = self._word_defs(profile)
         if not defs:
-            raise RuntimeError("register_sequence Profile 缺少 words 寄存器映射")
+            raise RuntimeError(tr("support.generic.register_words_missing"))
         count = len(profile.option_bytes)
         words = (list(words) + [0] * count)[:count]
         old_words = self._read_words(target, profile, chip)
@@ -827,17 +959,25 @@ class GenericRegisterOptionAdapter(BaseOptionByteAdapter):
             if delay_ms > 0:
                 time.sleep(delay_ms / 1000.0)
         expected = list(words)
-        detail = str(cfg.get("write_result_note") or "Profile 寄存器序列写入并校验。")
+        detail = str(
+            cfg.get("write_result_note")
+            or tr("support.generic.register_write_result_note")
+        )
         if cfg.get("verify_readback", True):
             try:
                 readback = self._read_words(target, profile, chip, old_words, words)
             except Exception as exc:
                 allow_expr = cfg.get("ignore_verify_read_error_expression")
                 if allow_expr and bool(ctx.eval(str(allow_expr))):
-                    detail += "（复位后无法回读，已跳过校验）"
+                    detail = tr(
+                        "support.generic.register_verify_read_skipped",
+                        detail=detail,
+                    )
                     readback = None
                 else:
-                    raise RuntimeError(f"寄存器选项字节回读失败: {exc}") from exc
+                    raise RuntimeError(
+                        tr("support.generic.register_readback_failed", error=exc)
+                    ) from exc
             if readback is not None:
                 for i, word_cfg in enumerate(defs):
                     if word_cfg.get("verify_readback") is False:
@@ -849,8 +989,12 @@ class GenericRegisterOptionAdapter(BaseOptionByteAdapter):
                     exp = expected[i] & mask
                     if (readback[i] & vmask) != (exp & vmask):
                         raise RuntimeError(
-                            f"寄存器选项字节回读不一致 word{i}: "
-                            f"读 0x{readback[i]:08X}, 期望 0x{exp:08X}"
+                            tr(
+                                "support.generic.register_readback_mismatch",
+                                index=i,
+                                actual=readback[i],
+                                expected=exp,
+                            )
                         )
                 expected = readback
         raw = b"".join((w & 0xFFFFFFFF).to_bytes(4, "little") for w in expected)
@@ -858,4 +1002,10 @@ class GenericRegisterOptionAdapter(BaseOptionByteAdapter):
 
     def read_source(self, chip: ChipInfo, profile: OptionConfig) -> str:
         cfg = self._config(profile)
-        return str(cfg.get("read_source_label") or f"Profile 寄存器序列 ({profile.path.name})")
+        return str(
+            cfg.get("read_source_label")
+            or tr(
+                "support.generic.register_read_source",
+                filename=profile.path.name,
+            )
+        )

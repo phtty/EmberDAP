@@ -23,7 +23,7 @@ TRIM_PATHS = [
     # Software OpenGL fallback (~20 MB) - widgets use the native paint engine.
     "_internal/PySide6/opengl32sw.dll",
     # Qt modules not imported by EmberDAP (Core/Gui/Widgets and QtSvg for the
-    # vector logo are used; Qt6Svg.dll is intentionally kept).
+    # background watermark are used; Qt6Svg.dll is intentionally kept).
     "_internal/PySide6/Qt6Quick.dll",
     "_internal/PySide6/Qt6Qml.dll",
     "_internal/PySide6/Qt6QmlModels.dll",
@@ -34,7 +34,7 @@ TRIM_PATHS = [
     "_internal/PySide6/Qt6Network.dll",
     "_internal/PySide6/Qt6VirtualKeyboard.dll",
     "_internal/PySide6/QtNetwork.pyd",
-    # Qt translations (~7 MB): UI strings are Chinese/English in source.
+    # Qt translations (~7 MB): EmberDAP ships its own JSON language packs.
     "_internal/PySide6/translations",
     # Unneeded Qt plugins (image formats, TLS, network info, SVG icons,
     # virtual keyboard, alternate platform plugins).
@@ -81,9 +81,19 @@ def main() -> int:
         print("PyInstaller is not installed: run `pip install pyinstaller` first")
         return 2
     branding = ROOT / "assets" / "branding"
+    lang_dir = ROOT / "assets" / "lang"
     profiles = ROOT / "profiles"
-    if not (branding / "logo.svg").is_file():
-        print(f"missing branding assets: {branding / 'logo.svg'}")
+    if not (branding / "logo.png").is_file():
+        print(f"missing branding assets: {branding / 'logo.png'}")
+        return 2
+    if not (branding / "logo-app.png").is_file():
+        print(f"missing branding assets: {branding / 'logo-app.png'}")
+        return 2
+    if not (branding / "background.svg").is_file():
+        print(f"missing branding assets: {branding / 'background.svg'}")
+        return 2
+    if not list(lang_dir.glob("*.json")):
+        print(f"missing language packs: {lang_dir}")
         return 2
     if not profiles.is_dir():
         print(f"missing profiles directory: {profiles}")
@@ -95,6 +105,7 @@ def main() -> int:
         "--paths", str(ROOT / "src"),
         # Only the branding assets are shipped with the application.
         "--add-data", f"{branding}{sep}assets/branding",
+        "--add-data", f"{lang_dir}{sep}assets/lang",
         "--add-data", f"{profiles}{sep}profiles",
         "--collect-all", "libusb_package",
         "--collect-all", "hidapi",

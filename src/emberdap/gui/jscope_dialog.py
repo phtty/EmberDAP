@@ -19,13 +19,16 @@ from .probe_utils import close_probe_safe
 from .rtt_common import (
     poll_up_channel, read_up_channel, scan_rtt_control_block,
 )
+from .translations import WidgetTranslations
 
 
 class WaveformWidget(QWidget):
     def __init__(self, parent=None):
         super().__init__(parent)
+        self._i18n = WidgetTranslations(self)
         self.samples: deque[float] = deque(maxlen=2000)
         self.setMinimumHeight(260)
+        self._i18n.bind_call(self.update)
 
     def add_samples(self, values: list[float]) -> None:
         self.samples.extend(values)
@@ -52,7 +55,7 @@ class WaveformWidget(QWidget):
             if len(self.samples) < 2:
                 p.setPen(QColor("#7fa3ad"))
                 p.setFont(QFont("Arial", 10))
-                p.drawText(r, Qt.AlignCenter, "等待数据...（RTT UP0 输入 16/32 位采样）")
+                p.drawText(r, Qt.AlignCenter, self._i18n.tr("dialog.jscope.waiting_data"))
                 return
             vals = list(self.samples)
             vmin, vmax = min(vals), max(vals)
@@ -81,18 +84,24 @@ class WaveformWidget(QWidget):
 class JScopeDialog(QDialog):
     def __init__(self, parent, chip, probe_id: str, clock: int, port: str):
         super().__init__(parent)
-        self.setWindowTitle(f"JScope 波形 - {chip.model}")
-        self.resize(820, 560)
+        self._i18n = WidgetTranslations(self)
         self.chip = chip
         self.probe_id = probe_id
         self.clock = clock
         self.port = port
+        self._i18n.bind_window_title(
+            self, "dialog.jscope.window_title", model=chip.model
+        )
+        self.resize(820, 560)
         self.probe: CmsisDapProbe | None = None
         self.target: CortexMTarget | None = None
         self.cb_addr: int | None = None
         self.up_buffer = 0
         self.up_size = 0
         self._buf = bytearray()
+        self._status_key: str | None = "dialog.jscope.status.idle"
+        self._status_params: dict[str, object] = {}
+        self._status_text = ""
         self._timer = QTimer(self)
         self._timer.setInterval(120)
         self._timer.timeout.connect(self._poll)
@@ -101,25 +110,32 @@ class JScopeDialog(QDialog):
     def _build(self) -> None:
         v = QVBoxLayout(self)
         row = QHBoxLayout()
-        self.lbl_status = QLabel("未启动")
+        self.lbl_status = QLabel()
+        self._i18n.bind_call(self._apply_status)
         row.addWidget(self.lbl_status, 1)
         self.fmt_combo = QComboBox()
         self.fmt_combo.addItems(["int16", "int32"])
         self.fmt_combo.currentIndexChanged.connect(self._on_format_changed)
-        row.addWidget(QLabel("采样格式:"))
+        lbl_format = QLabel()
+        self._i18n.bind_text(lbl_format, "dialog.jscope.sample_format")
+        row.addWidget(lbl_format)
         row.addWidget(self.fmt_combo)
         v.addLayout(row)
         self.wave = WaveformWidget()
         v.addWidget(self.wave, 1)
         row2 = QHBoxLayout()
-        self.btn_start = QPushButton("开始采集")
+        self.btn_start = QPushButton()
+        self._i18n.bind_text(self.btn_start, "dialog.jscope.start")
         self.btn_start.clicked.connect(self.start_scope)
-        self.btn_stop = QPushButton("停止")
+        self.btn_stop = QPushButton()
+        self._i18n.bind_text(self.btn_stop, "dialog.jscope.stop")
         self.btn_stop.setEnabled(False)
         self.btn_stop.clicked.connect(self.stop_scope)
-        self.btn_clear = QPushButton("清空")
+        self.btn_clear = QPushButton()
+        self._i18n.bind_text(self.btn_clear, "dialog.jscope.clear")
         self.btn_clear.clicked.connect(self.wave.clear)
-        self.btn_close = QPushButton("关闭")
+        self.btn_close = QPushButton()
+        self._i18n.bind_text(self.btn_close, "dialog.jscope.close")
         self.btn_close.clicked.connect(self.close)
         row2.addWidget(self.btn_start); row2.addWidget(self.btn_stop); row2.addWidget(self.btn_clear)
         row2.addStretch(1)
@@ -128,6 +144,25 @@ class JScopeDialog(QDialog):
 
     def _on_format_changed(self, _index: int) -> None:
         self._buf.clear()
+
+    def _apply_status(self) -> None:
+        if self._status_key is not None:
+            self.lbl_status.setText(
+                self._i18n.tr(self._status_key, **self._status_params)
+            )
+        else:
+            self.lbl_status.setText(self._status_text)
+
+    def _set_status(self, key: str, **params: object) -> None:
+        self._status_key = key
+        self._status_params = params
+        self._apply_status()
+
+    def _set_status_text(self, text: str) -> None:
+        self._status_key = None
+        self._status_params = {}
+        self._status_text = text
+        self._apply_status()
 
     def start_scope(self) -> None:
         self.cb_addr = None
@@ -140,21 +175,32 @@ class JScopeDialog(QDialog):
             start, size = self.chip.rambase, self.chip.ramsize
             found = scan_rtt_control_block(self.target, start, size)
             if found is None:
-                self.lbl_status.setText("未找到 RTT 控制块（JScope 需要目标程序初始化 RTT）")
+                self._set_status("dialog.jscope.status.not_found")
                 self._cleanup()
                 return
             self.cb_addr = found
             channel = read_up_channel(self.target, found, 0)
             self.up_buffer, self.up_size = channel.buffer, channel.size
-            self.lbl_status.setText(
-                f"采集中: RTT @0x{found:08X} UP0=0x{channel.buffer:08X} size={channel.size}"
+            self._set_status(
+                "dialog.jscope.status.capturing",
+                cb_addr=found,
+                up_buffer=channel.buffer,
+                up_size=channel.size,
             )
             self.btn_start.setEnabled(False)
             self.btn_stop.setEnabled(True)
             self._timer.start()
         except Exception as exc:  # noqa: BLE001
             self._cleanup()
-            QMessageBox.warning(self, "JScope 错误", f"{type(exc).__name__}: {exc}")
+            QMessageBox.warning(
+                self,
+                self._i18n.tr("dialog.jscope.error_title"),
+                self._i18n.tr(
+                    "dialog.jscope.error_message",
+                    error_type=type(exc).__name__,
+                    error=str(exc),
+                ),
+            )
 
     def _poll(self) -> None:
         t = self.target
@@ -173,21 +219,36 @@ class JScopeDialog(QDialog):
                 vals = list(struct.unpack("<" + ("h" if width == 2 else "i") * n, raw))
                 self.wave.add_samples([float(v) for v in vals])
         except Exception as exc:  # noqa: BLE001
-            self.stop_scope(f"采集错误: {exc}")
+            self._stop("dialog.jscope.status.acquire_error", error=str(exc))
 
     def _cleanup(self) -> None:
         close_probe_safe(self.probe)
         self.probe = None
         self.target = None
 
-    def stop_scope(self, message: str | bool | None = None) -> None:
-        if not isinstance(message, str) or not message:
-            message = "已停止"
+    def _stop(
+        self,
+        key: str | None = None,
+        *,
+        text: str | None = None,
+        **params: object,
+    ) -> None:
         self._timer.stop()
         self._cleanup()
         self.btn_start.setEnabled(True)
         self.btn_stop.setEnabled(False)
-        self.lbl_status.setText(message)
+        if key is not None:
+            self._set_status(key, **params)
+        else:
+            self._set_status_text(
+                text or self._i18n.tr("dialog.jscope.status.stopped")
+            )
+
+    def stop_scope(self, message: str | bool | None = None) -> None:
+        if not isinstance(message, str) or not message:
+            self._stop("dialog.jscope.status.stopped")
+        else:
+            self._stop(text=message)
 
     def closeEvent(self, event) -> None:  # noqa: N802
         self._timer.stop()

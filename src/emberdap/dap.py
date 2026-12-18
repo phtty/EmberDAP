@@ -32,6 +32,8 @@ except Exception:  # pragma: no cover - depends on packaging/runtime environment
 from pyocd.probe.pydapaccess.dap_access_cmsis_dap import DAPAccessCMSISDAP
 from pyocd.probe.pydapaccess.dap_access_api import DAPAccessIntf
 
+from .i18n import tr
+
 REG = DAPAccessIntf.REG
 ID = DAPAccessIntf.ID
 PORT = DAPAccessIntf.PORT
@@ -80,7 +82,7 @@ class CmsisDapProbe:
         if unique_id:
             devs = [d for d in devs if _safe_unique_id(d) == unique_id]
         if not devs:
-            raise ProbeError("no CMSIS-DAP probe found")
+            raise ProbeError(tr("dap.no_probe_found"))
         probe = cls(devs[0])
         probe.open()
         return probe
@@ -140,7 +142,7 @@ class CmsisDapProbe:
     def connect(self, port: str = "swd", clock_hz: int = 1_000_000) -> None:
         port_enum = {"swd": PORT.SWD, "jtag": PORT.JTAG}.get(port.lower())
         if port_enum is None:
-            raise ValueError(f"unsupported port: {port}")
+            raise ValueError(tr("dap.unsupported_port", port=port))
         self._dev.set_clock(int(clock_hz))
         if port_enum == PORT.SWD:
             last_exc: Exception | None = None
@@ -191,13 +193,16 @@ class CmsisDapProbe:
             try:
                 devs = self.list_devices()
                 if not devs:
-                    raise ProbeError("no CMSIS-DAP probe found during reconnect")
+                    raise ProbeError(tr("dap.no_probe_found_reconnect"))
                 if uid:
                     dev = next((d for d in devs if _safe_unique_id(d) == uid), None)
                     if dev is None:
                         raise ProbeError(
-                            f"CMSIS-DAP probe {uid} not found during reconnect "
-                            f"({len(devs)} probe(s) available)"
+                            tr(
+                                "dap.probe_not_found_reconnect",
+                                uid=uid,
+                                count=len(devs),
+                            )
                         )
                 else:
                     dev = devs[0]
@@ -214,7 +219,11 @@ class CmsisDapProbe:
                 if attempt + 1 < total:
                     time.sleep(0.2 * (attempt + 1))
         raise ProbeError(
-            f"CMSIS-DAP 重新连接失败: {type(last_exc).__name__}: {last_exc}"
+            tr(
+                "dap.reconnect_failed",
+                exc_type=type(last_exc).__name__,
+                exc=last_exc,
+            )
         ) from last_exc
 
     def _power_up_debug(self, timeout: float = 1.0) -> None:
@@ -230,7 +239,7 @@ class CmsisDapProbe:
             if (stat & 0xA0000000) == 0xA0000000:  # CSYSPWRUPACK|CDBGPWRUPACK
                 return
             time.sleep(0.01)
-        raise ProbeError(f"DEBUG/SYSTEM 电源域未就绪: DP CTRL/STAT=0x{stat:08X}")
+        raise ProbeError(tr("dap.power_domain_not_ready", stat=stat))
 
     def _swj_switch_to_swd(self, clock_hz: int) -> None:
         last_exc: Exception | None = None
@@ -410,12 +419,12 @@ def _safe_unique_id(dev: Any) -> str:
 def _dp_reg(addr: int):
     mapping = {0x0: REG.DP_0x0, 0x4: REG.DP_0x4, 0x8: REG.DP_0x8, 0xC: REG.DP_0xC}
     if addr not in mapping:
-        raise ValueError(f"invalid DP register address 0x{addr:x}")
+        raise ValueError(tr("dap.invalid_dp_register", addr=addr))
     return mapping[addr]
 
 
 def _ap_reg(addr: int):
     mapping = {0x0: REG.AP_0x0, 0x4: REG.AP_0x4, 0x8: REG.AP_0x8, 0xC: REG.AP_0xC}
     if addr not in mapping:
-        raise ValueError(f"invalid AP register address 0x{addr:x}")
+        raise ValueError(tr("dap.invalid_ap_register", addr=addr))
     return mapping[addr]

@@ -22,6 +22,7 @@ from PySide6.QtWidgets import (
 
 from ..firmware import FirmwareImage, Segment
 from .icons import make_icon
+from .translations import WidgetTranslations
 
 HEX_COL_START = 10          # 8 address hex digits + 2 spaces
 ASCII_HEADER = "0123456789ABCDEF"
@@ -72,12 +73,14 @@ class HexViewWidget(QWidget):
 
     def __init__(self, doc: HexDocument, parent=None):
         super().__init__(parent)
+        self._i18n = WidgetTranslations(self)
         self.doc = doc
         self._build()
         if self.doc.firmware is None:
             self.doc.build_firmware()
         self._apply_state()
         self.refresh()
+        self._i18n.bind_call(self._retranslate_view, apply=False)
 
     def _build(self) -> None:
         root = QVBoxLayout(self)
@@ -92,10 +95,11 @@ class HexViewWidget(QWidget):
         bl = QHBoxLayout()
         bl.setSpacing(5)
 
-        self.chk_readonly = QCheckBox("只读")
+        self.chk_readonly = QCheckBox()
         self.chk_readonly.setMinimumHeight(22)
         self.chk_readonly.setChecked(self.doc.read_only)
         self.chk_readonly.toggled.connect(self._on_readonly_toggled)
+        self._i18n.bind_text(self.chk_readonly, "hex.read_only")
         bl.addWidget(self.chk_readonly)
 
         self.base_edit = QLineEdit(f"0x{self.doc.base_addr:08X}")
@@ -105,15 +109,17 @@ class HexViewWidget(QWidget):
         self.base_edit.returnPressed.connect(self.change_base)
         bl.addWidget(self.base_edit)
 
-        self.btn_base = QPushButton("更改基址")
+        self.btn_base = QPushButton()
         self.btn_base.setObjectName("miniButton")
         self.btn_base.clicked.connect(self.change_base)
+        self._i18n.bind_text(self.btn_base, "hex.change_base")
         bl.addWidget(self.btn_base)
 
-        self.chk_big = QCheckBox("大端模式")
+        self.chk_big = QCheckBox()
         self.chk_big.setMinimumHeight(22)
         self.chk_big.setChecked(self.doc.big_endian)
         self.chk_big.toggled.connect(self._on_big_endian_toggled)
+        self._i18n.bind_text(self.chk_big, "hex.big_endian")
         bl.addWidget(self.chk_big)
 
         bl.addStretch(1)
@@ -132,17 +138,20 @@ class HexViewWidget(QWidget):
             bl2.addWidget(b)
 
         bl2.addStretch(1)
-        self.btn_undo = QPushButton("撤销")
+        self.btn_undo = QPushButton()
         self.btn_undo.setObjectName("miniButton")
         self.btn_undo.clicked.connect(self.undo)
-        self.btn_redo = QPushButton("重做")
+        self._i18n.bind_text(self.btn_undo, "hex.undo")
+        self.btn_redo = QPushButton()
         self.btn_redo.setObjectName("miniButton")
         self.btn_redo.clicked.connect(self.redo)
-        self.btn_save = QPushButton(make_icon("save"), "保存文件")
+        self._i18n.bind_text(self.btn_redo, "hex.redo")
+        self.btn_save = QPushButton(make_icon("save"), "")
         self.btn_save.setProperty("icon_name", "save")
         self.btn_save.setObjectName("miniButton")
         self.btn_save.setIconSize(QSize(15, 15))
         self.btn_save.clicked.connect(self.save_file)
+        self._i18n.bind_text(self.btn_save, "hex.save_file")
         bl2.addWidget(self.btn_undo)
         bl2.addWidget(self.btn_redo)
         bl2.addWidget(self.btn_save)
@@ -173,9 +182,9 @@ class HexViewWidget(QWidget):
         self.view.allow_edit = not checked
         self.view.setCursor(Qt.ArrowCursor if checked else Qt.IBeamCursor)
         if not checked:
-            self.message.emit("只读已关闭：双击十六进制单元可编辑字节/字")
+            self.message.emit(self._i18n.tr("hex.message.readonly_off"))
         else:
-            self.message.emit("已切换为只读模式")
+            self.message.emit(self._i18n.tr("hex.message.readonly_on"))
 
     def _on_big_endian_toggled(self, checked: bool) -> None:
         self.doc.big_endian = checked
@@ -216,7 +225,7 @@ class HexViewWidget(QWidget):
             ascii_part = "".join(chr(b) if 32 <= b < 127 else "." for b in chunk)
             lines.append(f"{base + row_start:08X}  {hex_part}  {ascii_part}")
         if not data:
-            lines.append("(空文件)")
+            lines.append(self._i18n.tr("hex.empty_file"))
 
         vbar = self.view.verticalScrollBar()
         hbar = self.view.horizontalScrollBar()
@@ -226,6 +235,10 @@ class HexViewWidget(QWidget):
         hbar.setValue(hpos)
         self.base_edit.setText(f"0x{base:08X}")
         self._apply_state()
+
+    def _retranslate_view(self) -> None:
+        if not self.doc.data:
+            self.refresh()
 
     # ---- editing / base / save --------------------------------------------
     def _push_undo(self) -> None:
@@ -254,8 +267,11 @@ class HexViewWidget(QWidget):
         cur_str = f"{cur_val:0{len(part) * 2}X}"
         addr = self.doc.base_addr + off
         text, ok = QInputDialog.getText(
-            self, "编辑数据",
-            f"地址 0x{addr:08X}（{len(part) * 2} 位 HEX）:",
+            self,
+            self._i18n.tr("hex.dialog.edit.title"),
+            self._i18n.tr(
+                "hex.dialog.edit.prompt", addr=addr, digits=len(part) * 2
+            ),
             text=cur_str,
         )
         if not ok:
@@ -263,10 +279,18 @@ class HexViewWidget(QWidget):
         try:
             new_val = int(text.strip(), 16)
         except Exception:
-            QMessageBox.warning(self, "输入错误", f"无效的十六进制值: {text!r}")
+            QMessageBox.warning(
+                self,
+                self._i18n.tr("hex.dialog.input_error.title"),
+                self._i18n.tr("hex.dialog.input_error.invalid_hex", value=text),
+            )
             return
         if new_val < 0 or new_val >= (1 << (8 * len(part))):
-            QMessageBox.warning(self, "输入错误", "数值超出范围")
+            QMessageBox.warning(
+                self,
+                self._i18n.tr("hex.dialog.input_error.title"),
+                self._i18n.tr("hex.dialog.input_error.out_of_range"),
+            )
             return
         new_bytes = new_val.to_bytes(len(part), "big" if self.doc.big_endian else "little")
         self._push_undo()
@@ -275,7 +299,13 @@ class HexViewWidget(QWidget):
         self.doc.build_firmware()
         self.refresh()
         self.documentChanged.emit()
-        self.message.emit(f"已修改地址 0x{addr:08X} = {new_bytes.hex(' ').upper()}")
+        self.message.emit(
+            self._i18n.tr(
+                "hex.message.modified",
+                addr=addr,
+                data=new_bytes.hex(" ").upper(),
+            )
+        )
 
     def undo(self) -> None:
         if not self.doc.undo_stack:
@@ -286,7 +316,7 @@ class HexViewWidget(QWidget):
         self.doc.build_firmware()
         self.refresh()
         self.documentChanged.emit()
-        self.message.emit("已撤销")
+        self.message.emit(self._i18n.tr("hex.message.undone"))
 
     def redo(self) -> None:
         if not self.doc.redo_stack:
@@ -297,33 +327,43 @@ class HexViewWidget(QWidget):
         self.doc.build_firmware()
         self.refresh()
         self.documentChanged.emit()
-        self.message.emit("已重做")
+        self.message.emit(self._i18n.tr("hex.message.redone"))
 
     def change_base(self) -> None:
         text = self.base_edit.text().strip()
         try:
             base = int(text, 16)  # accepts both "08000000" and "0x08000000"
         except Exception:
-            QMessageBox.warning(self, "基址错误", f"无效的十六进制地址: {text!r}")
+            QMessageBox.warning(
+                self,
+                self._i18n.tr("hex.dialog.base_error.title"),
+                self._i18n.tr("hex.dialog.base_error.invalid_hex", value=text),
+            )
             self.base_edit.setText(f"0x{self.doc.base_addr:08X}")
             return
         if base < 0 or base > 0xFFFFFFFF:
-            QMessageBox.warning(self, "基址错误", "地址超出 32 位范围")
+            QMessageBox.warning(
+                self,
+                self._i18n.tr("hex.dialog.base_error.title"),
+                self._i18n.tr("hex.dialog.base_error.out_of_range"),
+            )
             self.base_edit.setText(f"0x{self.doc.base_addr:08X}")
             return
         self.doc.base_addr = base
         self.doc.build_firmware()
         self.refresh()
         self.documentChanged.emit()
-        self.message.emit(f"基址已更改为 0x{base:08X}")
+        self.message.emit(self._i18n.tr("hex.message.base_changed", base=base))
 
     def save_file(self) -> None:
         path = self.doc.path
         if self.doc.fmt == "elf":
             default = str(path.with_suffix(".hex")) if path is not None else (self.doc.filename + ".hex")
             p, _ = QFileDialog.getSaveFileName(
-                self, "导出 ELF/AXF 内容为", default,
-                "Intel HEX (*.hex);;二进制 BIN (*.bin)",
+                self,
+                self._i18n.tr("hex.dialog.export.title"),
+                default,
+                self._i18n.tr("hex.dialog.export.filter"),
             )
             if not p:
                 return
@@ -335,13 +375,26 @@ class HexViewWidget(QWidget):
                 else:
                     self.doc.firmware.save_hex(p)
                 self.doc.dirty = False
-                self.message.emit(f"已保存: {p}")
+                self.message.emit(self._i18n.tr("hex.message.saved", path=p))
                 self.documentSaved.emit()
             except Exception as exc:  # noqa: BLE001
-                QMessageBox.warning(self, "保存失败", f"{type(exc).__name__}: {exc}")
+                QMessageBox.warning(
+                    self,
+                    self._i18n.tr("hex.dialog.save_failed.title"),
+                    self._i18n.tr(
+                        "hex.dialog.save_failed.detail",
+                        error_type=type(exc).__name__,
+                        error=exc,
+                    ),
+                )
             return
         if path is None:
-            p, _ = QFileDialog.getSaveFileName(self, "保存文件", self.doc.filename, "BIN (*.bin);;HEX (*.hex)")
+            p, _ = QFileDialog.getSaveFileName(
+                self,
+                self._i18n.tr("hex.save_file"),
+                self.doc.filename,
+                self._i18n.tr("hex.dialog.save.filter"),
+            )
             if not p:
                 return
             path = Path(p)
@@ -356,7 +409,15 @@ class HexViewWidget(QWidget):
             else:
                 path.write_bytes(bytes(self.doc.data))
             self.doc.dirty = False
-            self.message.emit(f"已保存: {path}")
+            self.message.emit(self._i18n.tr("hex.message.saved", path=path))
             self.documentSaved.emit()
         except Exception as exc:  # noqa: BLE001
-            QMessageBox.warning(self, "保存失败", f"{type(exc).__name__}: {exc}")
+            QMessageBox.warning(
+                self,
+                self._i18n.tr("hex.dialog.save_failed.title"),
+                self._i18n.tr(
+                    "hex.dialog.save_failed.detail",
+                    error_type=type(exc).__name__,
+                    error=exc,
+                ),
+            )

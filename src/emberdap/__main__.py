@@ -7,10 +7,11 @@ import argparse
 import sys
 from typing import Iterable
 
-_NO_PACKS_HINT = (
-    "未加载任何 CMSIS-Pack 支持包：请先通过 GUI 的“设置 → 芯片支持包”"
-    "导入厂商 .pack 文件，或检查 EMBERDAP_HOME 下的 packs 目录。"
-)
+from .i18n import tr
+
+
+def _no_packs_hint() -> str:
+    return tr("cli.no_packs_hint")
 
 
 def _load_database():
@@ -20,18 +21,22 @@ def _load_database():
 
         manager = SupportPackManager()
         if not manager.pack_files():
-            return None, _NO_PACKS_HINT
+            return None, _no_packs_hint()
         db = manager.database()
         return db, None
     except Exception as exc:  # noqa: BLE001
-        return None, f"加载芯片支持包数据库失败: {type(exc).__name__}: {exc}"
+        return None, tr(
+            "cli.load_db_failed",
+            exc_type=type(exc).__name__,
+            exc=exc,
+        )
 
 
 def _report_db_errors(db) -> None:
     registry = getattr(db, "registry", None)
     errors = list(getattr(registry, "errors", []) or [])
     for path, err in errors[:5]:
-        print(f"支持包解析失败: {path}: {err}", file=sys.stderr)
+        print(tr("cli.pack_parse_failed", path=path, err=err), file=sys.stderr)
 
 
 def _iter_algorithms(db) -> Iterable[str]:
@@ -83,7 +88,7 @@ def main(argv: list[str] | None = None) -> int:
         from .dap import CmsisDapProbe
         devs = CmsisDapProbe.list_devices()
         if not devs:
-            print("no CMSIS-DAP probe found")
+            print(tr("cli.no_probe_found"))
         for d in devs:
             print(f"{d.vendor_name} | {d.product_name} | protocol={d.protocol_version}")
         return 0
@@ -112,7 +117,10 @@ def main(argv: list[str] | None = None) -> int:
                             print(f"0x{addr + 4 * i:08X}: 0x{val:08X}")
                 probe.disconnect()
         except Exception as exc:  # noqa: BLE001
-            print(f"error: {type(exc).__name__}: {exc}", file=sys.stderr)
+            print(
+                tr("cli.error", exc_type=type(exc).__name__, exc=exc),
+                file=sys.stderr,
+            )
             return 1
         return 0
 
@@ -138,7 +146,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.cmd == "info":
         matches = db.find(args.model)
         if not matches:
-            print(f"未找到型号: {args.model}", file=sys.stderr)
+            print(tr("cli.model_not_found", model=args.model), file=sys.stderr)
             return 1
         for chip in matches:
             print(f"vendor : {chip.vendor}")
@@ -167,8 +175,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.cmd == "flm":
         path = db.flm_path(args.name)
         if path is None:
-            print(f"未找到 FLM 算法: {args.name}（已加载的支持包中不包含该文件）",
-                  file=sys.stderr)
+            print(tr("cli.flm_not_found", name=args.name), file=sys.stderr)
             return 1
         from .flm import parse_flm
 
@@ -183,11 +190,11 @@ def main(argv: list[str] | None = None) -> int:
 
         matches = db.find(args.model)
         if not matches:
-            print(f"未找到型号: {args.model}", file=sys.stderr)
+            print(tr("cli.model_not_found", model=args.model), file=sys.stderr)
             return 1
         chip = matches[0]
         if chip.uid_addr == 0 or chip.uid_size == 0:
-            print(f"{chip.model} 的 Profile 未提供 UID 地址/长度", file=sys.stderr)
+            print(tr("cli.uid_missing", model=chip.model), file=sys.stderr)
             return 1
         try:
             with CmsisDapProbe.open_first() as probe:
@@ -201,7 +208,10 @@ def main(argv: list[str] | None = None) -> int:
                       f"{uid.hex(' ').upper()}")
                 probe.disconnect()
         except Exception as exc:  # noqa: BLE001
-            print(f"error: {type(exc).__name__}: {exc}", file=sys.stderr)
+            print(
+                tr("cli.error", exc_type=type(exc).__name__, exc=exc),
+                file=sys.stderr,
+            )
             return 1
         return 0
     return 0

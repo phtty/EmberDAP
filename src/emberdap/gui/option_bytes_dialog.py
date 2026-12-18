@@ -12,13 +12,15 @@ from PySide6.QtWidgets import (
 )
 
 from ..dap import CmsisDapProbe
+from ..i18n import tr
 from ..target import CortexMTarget
 from ..option_bytes import OptionConfig, ProfileError, load_option_config
+from .translations import WidgetTranslations
 
 _UNLOCK_PRESETS = (
-    ("RDP", 0xAA, "RDP Level 0 (0xAA)"),
-    ("FAP", 0xA5, "FAP 解除保护 (0xA5)"),
-    ("SPC", 0xAA, "SPC 无保护 (0xAA)"),
+    ("RDP", 0xAA, "dialog.option_bytes.unlock_preset.rdp"),
+    ("FAP", 0xA5, "dialog.option_bytes.unlock_preset.fap"),
+    ("SPC", 0xAA, "dialog.option_bytes.unlock_preset.spc"),
 )
 
 
@@ -27,9 +29,12 @@ class OptionBytesDialog(QDialog):
                  opt_flm_path: Path | None = None, db=None, preset_rdp_level0: bool = False,
                  adapter=None):
         super().__init__(parent)
-        self.setWindowTitle(f"选项字节配置 - {chip.model}")
+        self._i18n = WidgetTranslations(self)
         self.resize(920, 600)
         self.chip = chip
+        self._i18n.bind_window_title(
+            self, "dialog.option_bytes.window_title", model=self.chip.model
+        )
         self.probe_id = probe_id
         self.clock = clock
         self.port = port
@@ -46,19 +51,20 @@ class OptionBytesDialog(QDialog):
         if self.preset_rdp_level0:
             preset = self._apply_unlock_preset()
             if preset is None:
-                msg = "解锁模式：当前配置中没有可预置的 RDP/FAP/SPC 字段。"
+                msg = self._i18n.tr("dialog.option_bytes.msg.unlock_no_fields")
             else:
                 name, label = preset
-                msg = (
-                    f"解锁模式：已将 {name} 预置为 {label}。请先“从芯片读取”确认其它字段，"
-                    "再点击“编程选项字节”执行擦除+写入（会要求高风险确认）。"
+                msg = self._i18n.tr(
+                    "dialog.option_bytes.msg.unlock_preset_applied",
+                    name=name,
+                    label=label,
                 )
             self.detail.setPlainText(self._with_metadata(msg))
 
     @staticmethod
     def _load_config(cfg_path: Path | None) -> tuple[OptionConfig | None, str]:
         if cfg_path is None:
-            return None, "未提供选项字节 Profile 路径"
+            return None, tr("dialog.option_bytes.error.no_profile_path")
         try:
             return load_option_config(cfg_path), ""
         except ProfileError as exc:
@@ -68,10 +74,16 @@ class OptionBytesDialog(QDialog):
 
     def _unavailable_reason(self) -> str:
         if self.config is None:
-            return self._config_error or "无法加载选项字节配置"
+            return self._config_error or self._i18n.tr(
+                "dialog.option_bytes.error.load_config_failed"
+            )
         if self.adapter is None:
-            adapter_id = self.config.adapter_id or "未配置"
-            return f"没有可用的选项字节适配器（{adapter_id}）"
+            adapter_id = self.config.adapter_id or self._i18n.tr(
+                "dialog.option_bytes.not_configured"
+            )
+            return self._i18n.tr(
+                "dialog.option_bytes.error.no_adapter", adapter=adapter_id
+            )
         return ""
 
     def _usable(self) -> bool:
@@ -83,10 +95,21 @@ class OptionBytesDialog(QDialog):
             return []
         lines: list[str] = []
         if cfg.register_notes:
-            lines.append("配置说明: " + "；".join(cfg.register_notes))
+            separator = self._i18n.tr("dialog.option_bytes.meta.notes_separator")
+            notes = separator.join(cfg.register_notes)
+            lines.append(
+                self._i18n.tr("dialog.option_bytes.meta.config_notes", notes=notes)
+            )
         for wi, ob in enumerate(cfg.option_bytes):
             if ob.reserved:
-                lines.append(f"[{wi}] {ob.name} 保留说明: {ob.reserved}")
+                lines.append(
+                    self._i18n.tr(
+                        "dialog.option_bytes.meta.reserved_note",
+                        wi=wi,
+                        name=ob.name,
+                        reserved=ob.reserved,
+                    )
+                )
         return lines
 
     def _with_metadata(self, text: str) -> str:
@@ -95,30 +118,74 @@ class OptionBytesDialog(QDialog):
             return text
         return (text + "\n" if text else "") + "\n".join(meta)
 
+    def _update_info(self) -> None:
+        cfg = self.config
+        if cfg is None:
+            info = self._i18n.tr(
+                "dialog.option_bytes.info.load_failed", error=self._config_error
+            )
+        elif self.adapter is None:
+            adapter_id = cfg.adapter_id or self._i18n.tr(
+                "dialog.option_bytes.not_configured"
+            )
+            info = self._i18n.tr(
+                "dialog.option_bytes.info.view_only",
+                profile=cfg.path.name,
+                adapter=adapter_id,
+                count=cfg.word_count,
+            )
+        else:
+            info = self._i18n.tr(
+                "dialog.option_bytes.info.ready",
+                profile=cfg.path.name,
+                adapter=self.adapter.display_name,
+                source=self.adapter.read_source(self.chip, cfg),
+                count=cfg.word_count,
+            )
+        self.lbl_info.setText(info)
+
+    def _update_table_headers(self) -> None:
+        self.table.setHorizontalHeaderLabels([
+            self._i18n.tr("dialog.option_bytes.table.field"),
+            self._i18n.tr("dialog.option_bytes.table.type"),
+            self._i18n.tr("dialog.option_bytes.table.bits"),
+            self._i18n.tr("dialog.option_bytes.table.current_value"),
+            self._i18n.tr("dialog.option_bytes.table.description"),
+        ])
+
+    def _update_unlock_texts(self) -> None:
+        if self._unlock_kind == "fap":
+            self.btn_unlock.setText(
+                self._i18n.tr("dialog.option_bytes.button.unlock_fap")
+            )
+            self.btn_unlock.setToolTip(
+                self._i18n.tr("dialog.option_bytes.tooltip.unlock_fap")
+            )
+        elif self._unlock_kind == "spc":
+            self.btn_unlock.setText(
+                self._i18n.tr("dialog.option_bytes.button.unlock_spc")
+            )
+            self.btn_unlock.setToolTip(
+                self._i18n.tr("dialog.option_bytes.tooltip.unlock_spc")
+            )
+        else:
+            self.btn_unlock.setText(
+                self._i18n.tr("dialog.option_bytes.button.unlock_rdp")
+            )
+            self.btn_unlock.setToolTip(
+                self._i18n.tr("dialog.option_bytes.tooltip.unlock_rdp")
+            )
+
     def _build(self) -> None:
         v = QVBoxLayout(self)
         self.lbl_info = QLabel()
         self.lbl_info.setWordWrap(True)
         v.addWidget(self.lbl_info)
+        self._i18n.bind_call(self._update_info)
         cfg = self.config
-        if cfg is None:
-            info = f"无法加载选项字节配置: {self._config_error}"
-        elif self.adapter is None:
-            adapter_id = cfg.adapter_id or "未配置"
-            info = (
-                f"配置: {cfg.path.name}  适配器: 无（{adapter_id}）  "
-                f"选项字节数: {cfg.word_count}  —  仅可查看字段，读取/写入已禁用"
-            )
-        else:
-            info = (
-                f"配置: {cfg.path.name}  适配器: {self.adapter.display_name}  "
-                f"读取来源: {self.adapter.read_source(self.chip, cfg)}  "
-                f"选项字节数: {cfg.word_count}"
-            )
-        self.lbl_info.setText(info)
 
         self.table = QTableWidget(0, 5)
-        self.table.setHorizontalHeaderLabels(["字段", "类型", "位", "当前值", "说明 / 选项"])
+        self._i18n.bind_call(self._update_table_headers)
         header = self.table.horizontalHeader()
         # Content-sized narrow columns for type/bit; interactive fixed defaults
         # for field/value; the description column absorbs all remaining width.
@@ -140,7 +207,7 @@ class OptionBytesDialog(QDialog):
         v.addWidget(self.detail)
 
         row = QHBoxLayout()
-        unlock_text, unlock_tip = "解锁 (RDP=0)", "将 RDP 预置为 Level 0，随后可点击“编程选项字节”执行解除读保护"
+        self._unlock_kind = "rdp"
         has_unlock_field = False
         if cfg is not None:
             field_names = {
@@ -150,20 +217,21 @@ class OptionBytesDialog(QDialog):
                 has_unlock_field = True
             elif "FAP" in field_names:
                 has_unlock_field = True
-                unlock_text = "解锁 (FAP=0xA5)"
-                unlock_tip = "将 FAP 预置为 0xA5（解除访问保护），随后点击“编程选项字节”写入"
+                self._unlock_kind = "fap"
             elif "SPC" in field_names:
                 has_unlock_field = True
-                unlock_text = "解锁 (SPC=0xAA)"
-                unlock_tip = "将 SPC 预置为 0xAA（无保护），随后点击“编程选项字节”写入"
-        self.btn_unlock = QPushButton(unlock_text)
-        self.btn_unlock.setToolTip(unlock_tip)
+                self._unlock_kind = "spc"
+        self.btn_unlock = QPushButton()
+        self._i18n.bind_call(self._update_unlock_texts)
         self.btn_unlock.clicked.connect(self._preset_unlock)
-        self.btn_read = QPushButton("从芯片读取")
+        self.btn_read = QPushButton()
+        self._i18n.bind_text(self.btn_read, "dialog.option_bytes.button.read")
         self.btn_read.clicked.connect(self.read_from_target)
-        self.btn_write = QPushButton("编程选项字节")
+        self.btn_write = QPushButton()
+        self._i18n.bind_text(self.btn_write, "dialog.option_bytes.button.write")
         self.btn_write.clicked.connect(self.write_to_target)
-        self.btn_close = QPushButton("关闭")
+        self.btn_close = QPushButton()
+        self._i18n.bind_text(self.btn_close, "dialog.option_bytes.button.close")
         self.btn_close.clicked.connect(self.accept)
         row.addWidget(self.btn_unlock)
         row.addWidget(self.btn_read)
@@ -178,24 +246,29 @@ class OptionBytesDialog(QDialog):
 
     def _apply_unlock_preset(self) -> tuple[str, str] | None:
         """Pre-select the unlocked value for RDP/FAP/SPC; returns (field, label)."""
-        for target_name, value, label in _UNLOCK_PRESETS:
+        for target_name, value, label_key in _UNLOCK_PRESETS:
             for (_wi, fname), w in self._widgets.items():
                 if fname.upper() == target_name and isinstance(w, QComboBox):
                     idx = w.findData(value)
                     if idx >= 0:
                         w.setCurrentIndex(idx)
-                        return target_name, label
+                        return target_name, self._i18n.tr(label_key)
         return None
 
     def _preset_unlock(self) -> None:
         preset = self._apply_unlock_preset()
         if preset is None:
-            self.detail.appendPlainText("当前芯片的选项字节配置中没有 RDP/FAP/SPC 字段，无法预置解锁。")
+            self.detail.appendPlainText(
+                self._i18n.tr("dialog.option_bytes.msg.unlock_no_field_in_chip")
+            )
             return
         name, label = preset
         self.detail.appendPlainText(
-            f"解锁模式：已将 {name} 预置为 {label}。"
-            "请先“从芯片读取”确认其它字段，再点击“编程选项字节”执行擦除+写入（会要求高风险确认）。"
+            self._i18n.tr(
+                "dialog.option_bytes.msg.unlock_preset_applied",
+                name=name,
+                label=label,
+            )
         )
 
     @staticmethod
@@ -208,14 +281,145 @@ class OptionBytesDialog(QDialog):
         if f.description:
             parts.append(f.description)
         if f.choices:
+            options = "; ".join(
+                self._choice_text(value, text) for value, text in f.choices
+            )
             parts.append(
-                "选项: " + "; ".join(
-                    self._choice_text(value, text) for value, text in f.choices
-                )
+                self._i18n.tr("dialog.option_bytes.field.options", options=options)
             )
         if not parts and ob.description:
             parts.append(ob.description)
         return "  |  ".join(parts)
+
+    def _field_tooltip(self, wi: int, ob, f) -> str:
+        field_tip = [
+            self._i18n.tr(
+                "dialog.option_bytes.tooltip.field_header",
+                name=f.name,
+                wi=wi,
+                option_byte=ob.name,
+            )
+        ]
+        if ob.description:
+            field_tip.append(
+                self._i18n.tr(
+                    "dialog.option_bytes.tooltip.option_byte_description",
+                    description=ob.description,
+                )
+            )
+        if f.description:
+            field_tip.append(
+                self._i18n.tr(
+                    "dialog.option_bytes.tooltip.field_description",
+                    description=f.description,
+                )
+            )
+        field_tip.append(
+            self._i18n.tr(
+                "dialog.option_bytes.tooltip.default_value", default=f.default
+            )
+        )
+        if ob.reserved:
+            field_tip.append(
+                self._i18n.tr(
+                    "dialog.option_bytes.tooltip.reserved_notes",
+                    reserved=ob.reserved,
+                )
+            )
+        return "\n".join(field_tip)
+
+    def _bits_tooltip(self, f) -> str:
+        return self._i18n.tr(
+            "dialog.option_bytes.tooltip.bit_range",
+            bit_range=f.bit_range,
+            msb=f.msb,
+            lsb=f.lsb,
+            width=f.width,
+            mask=f.mask,
+        )
+
+    def _desc_tooltip(self, ob, f, desc_text: str) -> str:
+        desc_tooltip = [desc_text] if desc_text else []
+        if ob.description and ob.description not in desc_tooltip:
+            desc_tooltip.append(
+                self._i18n.tr(
+                    "dialog.option_bytes.tooltip.option_byte_description",
+                    description=ob.description,
+                )
+            )
+        if ob.reserved:
+            desc_tooltip.append(
+                self._i18n.tr(
+                    "dialog.option_bytes.tooltip.reserved_notes",
+                    reserved=ob.reserved,
+                )
+            )
+        if f.choices:
+            options = "\n".join(
+                f"  0x{value:X}: {text}" for value, text in f.choices
+            )
+            desc_tooltip.append(
+                self._i18n.tr(
+                    "dialog.option_bytes.tooltip.all_options", options=options
+                )
+            )
+        return "\n".join(desc_tooltip)
+
+    def _bits_value_text(self, f) -> str:
+        return self._i18n.tr(
+            "dialog.option_bytes.table.bits_value",
+            bit_range=f.bit_range,
+            width=f.width,
+        )
+
+    def _value_item_tooltip(self, f) -> str:
+        return self._i18n.tr(
+            "dialog.option_bytes.tooltip.value_item", default=f.default
+        )
+
+    def _value_widget_tooltip(self, ob, f) -> str:
+        return self._i18n.tr(
+            "dialog.option_bytes.tooltip.value_widget",
+            name=f.name,
+            description=f.description or ob.description or "",
+            default=f.default,
+            bit_range=f.bit_range,
+            width=f.width,
+        ).strip()
+
+    def _retranslate_fields(self) -> None:
+        cfg = self.config
+        if cfg is None:
+            return
+        r = 0
+        for wi, ob in enumerate(cfg.option_bytes):
+            for f in ob.fields:
+                field_item = self.table.item(r, 0)
+                if field_item is not None:
+                    field_item.setToolTip(self._field_tooltip(wi, ob, f))
+                type_item = self.table.item(r, 1)
+                if type_item is not None:
+                    type_item.setToolTip(
+                        self._i18n.tr(
+                            "dialog.option_bytes.tooltip.field_type", type=f.type
+                        )
+                    )
+                bits_item = self.table.item(r, 2)
+                if bits_item is not None:
+                    bits_item.setText(self._bits_value_text(f))
+                    bits_item.setToolTip(self._bits_tooltip(f))
+                value_item = self.table.item(r, 3)
+                if value_item is not None:
+                    value_item.setToolTip(self._value_item_tooltip(f))
+                desc_item = self.table.item(r, 4)
+                if desc_item is not None:
+                    desc_text = self._field_description(ob, f)
+                    desc_item.setText(desc_text)
+                    desc_item.setToolTip(self._desc_tooltip(ob, f, desc_text))
+                widget = self.table.cellWidget(r, 3)
+                if widget is not None:
+                    widget.setToolTip(self._value_widget_tooltip(ob, f))
+                r += 1
 
     def _render_fields(self) -> None:
         cfg = self.config
@@ -231,41 +435,19 @@ class OptionBytesDialog(QDialog):
         for r, (wi, ob, f) in enumerate(rows):
             field_item = QTableWidgetItem(f"{wi}:{ob.name}.{f.name}")
             type_item = QTableWidgetItem(f.type)
-            bits_item = QTableWidgetItem(f"{f.bit_range} ({f.width}位)")
+            bits_item = QTableWidgetItem(self._bits_value_text(f))
             desc_text = self._field_description(ob, f)
             desc_item = QTableWidgetItem(desc_text)
 
-            field_tip = [f"字段 {f.name}（选项字 [{wi}] {ob.name}）"]
-            if ob.description:
-                field_tip.append(f"选项字说明: {ob.description}")
-            if f.description:
-                field_tip.append(f"字段说明: {f.description}")
-            field_tip.append(f"默认值: 0x{f.default:X} ({f.default})")
-            if ob.reserved:
-                field_tip.append(f"保留说明: {ob.reserved}")
-            field_item.setToolTip("\n".join(field_tip))
-
-            type_item.setToolTip(f"字段类型: {f.type}")
-            bits_item.setToolTip(
-                f"bit_range: {f.bit_range}（msb={f.msb}, lsb={f.lsb}）\n"
-                f"位宽: {f.width} 位，掩码: 0x{f.mask:X}"
+            field_item.setToolTip(self._field_tooltip(wi, ob, f))
+            type_item.setToolTip(
+                self._i18n.tr("dialog.option_bytes.tooltip.field_type", type=f.type)
             )
-
-            desc_tooltip = [desc_text] if desc_text else []
-            if ob.description and ob.description not in desc_tooltip:
-                desc_tooltip.append(f"选项字说明: {ob.description}")
-            if ob.reserved:
-                desc_tooltip.append(f"保留说明: {ob.reserved}")
-            if f.choices:
-                desc_tooltip.append(
-                    "全部选项:\n" + "\n".join(
-                        f"  0x{value:X}: {text}" for value, text in f.choices
-                    )
-                )
-            desc_item.setToolTip("\n".join(desc_tooltip))
+            bits_item.setToolTip(self._bits_tooltip(f))
+            desc_item.setToolTip(self._desc_tooltip(ob, f, desc_text))
 
             value_item = QTableWidgetItem("—")
-            value_item.setToolTip(f"默认值: 0x{f.default:X}（读取后显示芯片当前值）")
+            value_item.setToolTip(self._value_item_tooltip(f))
 
             self.table.setItem(r, 0, field_item)
             self.table.setItem(r, 1, type_item)
@@ -273,10 +455,7 @@ class OptionBytesDialog(QDialog):
             self.table.setItem(r, 3, value_item)
             self.table.setItem(r, 4, desc_item)
 
-            value_tip = (
-                f"字段 {f.name}: {f.description or ob.description or ''}\n"
-                f"默认值 0x{f.default:X}，位 {f.bit_range}（{f.width} 位）"
-            ).strip()
+            value_tip = self._value_widget_tooltip(ob, f)
             if f.type in ("enum", "bool") and f.choices:
                 combo = QComboBox()
                 for data, txt in f.choices:
@@ -292,6 +471,7 @@ class OptionBytesDialog(QDialog):
                 edit.setToolTip(value_tip)
                 self.table.setCellWidget(r, 3, edit)
                 self._widgets[(wi, f.name)] = edit
+        self._i18n.bind_call(self._retranslate_fields)
         meta = self._metadata_lines()
         if meta:
             self.detail.setPlainText("\n".join(meta))
@@ -317,13 +497,16 @@ class OptionBytesDialog(QDialog):
             if self.adapter is not None else "—"
         )
         wfmt = "08X" if any(ob.width_bits > 16 for ob in cfg.option_bytes) else "04X"
-        text = (
-            f"读取来源: {src}\n" +
-            "当前原始字: " + " ".join(format(w & 0xFFFFFFFF, wfmt) for w in self.raw_words) + "\n" +
-            "\n".join(
-                f"[{wi}] {ob.name}: " + ", ".join(f"{k}=0x{v:X}" for k, v in decoded[wi].items())
-                for wi, ob in enumerate(cfg.option_bytes)
-            )
+        raw_words = " ".join(format(w & 0xFFFFFFFF, wfmt) for w in self.raw_words)
+        words = "\n".join(
+            f"[{wi}] {ob.name}: " + ", ".join(f"{k}=0x{v:X}" for k, v in decoded[wi].items())
+            for wi, ob in enumerate(cfg.option_bytes)
+        )
+        text = self._i18n.tr(
+            "dialog.option_bytes.detail.read_summary",
+            source=src,
+            raw_words=raw_words,
+            words=words,
         )
         self.detail.setPlainText(self._with_metadata(text))
 
@@ -341,13 +524,25 @@ class OptionBytesDialog(QDialog):
                     try:
                         value = int(w.text().strip(), 0)
                     except Exception:
-                        raise ValueError(f"字段 {f.name} 的值无效: {w.text()!r}")
+                        raise ValueError(
+                            self._i18n.tr(
+                                "dialog.option_bytes.error.invalid_value",
+                                name=f.name,
+                                value=repr(w.text()),
+                            )
+                        )
                 else:
                     value = f.decode(self.raw_words[wi]) if wi < len(self.raw_words) else f.default
                 max_value = (1 << f.width) - 1
                 if value < 0 or value > max_value:
                     raise ValueError(
-                        f"字段 {f.name} 的值 0x{value:X} 超出 {f.width} 位范围 0..0x{max_value:X}"
+                        self._i18n.tr(
+                            "dialog.option_bytes.error.out_of_range",
+                            name=f.name,
+                            value=value,
+                            width=f.width,
+                            max_value=max_value,
+                        )
                     )
                 d[f.name] = value
             vals.append(d)
@@ -358,7 +553,13 @@ class OptionBytesDialog(QDialog):
         cfg = self.config
         if cfg is None or self.adapter is None:
             reason = self._unavailable_reason()
-            QMessageBox.warning(self, "不可读取", reason or "缺少选项字节适配器或配置。")
+            QMessageBox.warning(
+                self,
+                self._i18n.tr("dialog.option_bytes.msg.cannot_read_title"),
+                reason or self._i18n.tr(
+                    "dialog.option_bytes.msg.missing_adapter_or_config"
+                ),
+            )
             return
         try:
             with CmsisDapProbe.open_first(self.probe_id or None) as probe:
@@ -373,40 +574,69 @@ class OptionBytesDialog(QDialog):
                 preset = self._apply_unlock_preset()
                 if preset is not None:
                     name, label = preset
-                    self.detail.appendPlainText(f"解锁模式：已将 {name} 预置为 {label}。")
+                    self.detail.appendPlainText(
+                        self._i18n.tr(
+                            "dialog.option_bytes.msg.unlock_preset_applied_short",
+                            name=name,
+                            label=label,
+                        )
+                    )
+            detail = f"\n{result.detail}" if result.detail else ""
             self.detail.appendPlainText(
-                "读取成功；当前值已回填（修改后点击“编程选项字节”写入）。"
-                + (f"\n{result.detail}" if result.detail else "")
+                self._i18n.tr(
+                    "dialog.option_bytes.msg.read_success", detail=detail
+                )
             )
         except Exception as exc:  # noqa: BLE001
             self._read_done = False
             self.btn_write.setEnabled(False)
-            QMessageBox.warning(self, "读取失败", f"{type(exc).__name__}: {exc}")
+            QMessageBox.warning(
+                self,
+                self._i18n.tr("dialog.option_bytes.msg.read_failed_title"),
+                f"{type(exc).__name__}: {exc}",
+            )
 
     def write_to_target(self) -> None:
         cfg = self.config
         if cfg is None or self.adapter is None:
-            QMessageBox.warning(self, "不可写入", "缺少选项字节适配器或配置。")
+            QMessageBox.warning(
+                self,
+                self._i18n.tr("dialog.option_bytes.msg.cannot_write_title"),
+                self._i18n.tr("dialog.option_bytes.msg.missing_adapter_or_config"),
+            )
             return
         if not self._read_done:
-            QMessageBox.information(self, "提示", "请先点击“从芯片读取”，确认当前配置后再写入。")
+            QMessageBox.information(
+                self,
+                self._i18n.tr("dialog.option_bytes.msg.notice_title"),
+                self._i18n.tr("dialog.option_bytes.msg.read_before_write"),
+            )
             return
         try:
             values = self._collect_values()
             words = cfg.compose(values, self.raw_words)
         except Exception as exc:  # noqa: BLE001
-            QMessageBox.warning(self, "输入错误", str(exc))
+            QMessageBox.warning(
+                self,
+                self._i18n.tr("dialog.option_bytes.msg.input_error_title"),
+                str(exc),
+            )
             return
         source = self.adapter.read_source(self.chip, cfg)
         wfmt = "08X" if any(ob.width_bits > 16 for ob in cfg.option_bytes) else "04X"
-        msg = (
-            "即将编程目标芯片的选项字节！\n"
-            f"来源/地址: {source}\n"
-            f"新值: {' '.join(format(w & 0xFFFFFFFF, wfmt) for w in words)}\n"
-            "\n写选项字节（尤其是 RDP/FAP/SPC 等保护位）可能导致芯片无法继续调试或不可恢复，"
-            "请确认你了解风险并已备份。\n\n是否继续？"
+        words_text = " ".join(format(w & 0xFFFFFFFF, wfmt) for w in words)
+        msg = self._i18n.tr(
+            "dialog.option_bytes.msg.confirm_write",
+            source=source,
+            words=words_text,
         )
-        if QMessageBox.warning(self, "高风险确认", msg, QMessageBox.Yes | QMessageBox.No, QMessageBox.No) != QMessageBox.Yes:
+        if QMessageBox.warning(
+            self,
+            self._i18n.tr("dialog.option_bytes.msg.high_risk_title"),
+            msg,
+            QMessageBox.Yes | QMessageBox.No,
+            QMessageBox.No,
+        ) != QMessageBox.Yes:
             return
         try:
             with CmsisDapProbe.open_first(self.probe_id or None) as probe:
@@ -419,11 +649,23 @@ class OptionBytesDialog(QDialog):
             self.raw_words = list(result.words)
             self._set_widget_values()
             adapter_detail = result.detail or ""
+            detail = f"\n{adapter_detail}" if adapter_detail else ""
             self.detail.appendPlainText(
-                "写入、回读校验并复位成功。"
-                + (f"\n{adapter_detail}" if adapter_detail else "")
+                self._i18n.tr(
+                    "dialog.option_bytes.msg.write_success_log", detail=detail
+                )
             )
             extra = ("\n\n" + adapter_detail) if adapter_detail else ""
-            QMessageBox.information(self, "完成", "选项字节已写入并校验通过（已复位生效）。" + extra)
+            QMessageBox.information(
+                self,
+                self._i18n.tr("dialog.option_bytes.msg.complete_title"),
+                self._i18n.tr(
+                    "dialog.option_bytes.msg.write_complete", detail=extra
+                ),
+            )
         except Exception as exc:  # noqa: BLE001
-            QMessageBox.warning(self, "写入失败", f"{type(exc).__name__}: {exc}")
+            QMessageBox.warning(
+                self,
+                self._i18n.tr("dialog.option_bytes.msg.write_failed_title"),
+                f"{type(exc).__name__}: {exc}",
+            )

@@ -30,6 +30,7 @@ from pathlib import Path
 from typing import Any
 
 from ..chips import AlgoProgram, ChipInfo
+from ..i18n import tr
 from .interfaces import LoadedPack
 from .utils import to_int
 
@@ -167,7 +168,7 @@ def _normalize_source_path(source: Path) -> Path:
     source = Path(source)
     if source.is_file():
         if source.name != MANIFEST_NAME:
-            raise ValueError(f"不支持的芯片支持包: {source}")
+            raise ValueError(tr("support.pack_store.unsupported_pack", source=source))
         return source.parent
     return source
 
@@ -220,12 +221,21 @@ def _resolve_flm_entry(
         try:
             contents[entry.filename] = zf.read(entry)
         except Exception as exc:  # noqa: BLE001
-            raise ValueError(f"读取 FLM 文件失败 '{entry.filename}': {exc}") from exc
+            raise ValueError(
+                tr(
+                    "support.pack_store.read_flm_failed",
+                    path=entry.filename,
+                    error=exc,
+                )
+            ) from exc
     first = next(iter(contents.values()))
     if any(data != first for data in contents.values()):
         raise PackConflictError(
-            f"FLM 文件名冲突: '{name_full}' 匹配多个不同内容的文件: "
-            + ", ".join(sorted(contents))
+            tr(
+                "support.pack_store.flm_name_conflict",
+                name=name_full,
+                files=", ".join(sorted(contents)),
+            )
         )
     return base, selected[0]
 
@@ -252,21 +262,34 @@ def _read_used_algorithms(
             try:
                 contents[info.filename] = zf.read(info)
             except Exception as exc:  # noqa: BLE001
-                raise ValueError(f"读取 FLM 文件失败 '{info.filename}': {exc}") from exc
+                raise ValueError(
+                    tr(
+                        "support.pack_store.read_flm_failed",
+                        path=info.filename,
+                        error=exc,
+                    )
+                ) from exc
         first = next(iter(contents.values()))
         if any(data != first for data in contents.values()):
             raise PackConflictError(
-                f"FLM 文件名冲突: '{base}' 对应多个不同内容的算法文件: "
-                + ", ".join(sorted(contents))
+                tr(
+                    "support.pack_store.flm_algorithm_conflict",
+                    name=base,
+                    files=", ".join(sorted(contents)),
+                )
             )
         if not first:
-            raise ValueError(f"FLM 文件为空: {base}")
+            raise ValueError(tr("support.pack_store.flm_empty", name=base))
         low = base.lower()
         if low in lower_seen:
             prev_base, prev_data = lower_seen[low]
             if prev_base != base:
                 raise PackConflictError(
-                    f"FLM 文件名大小写冲突: '{prev_base}' 与 '{base}'"
+                    tr(
+                        "support.pack_store.flm_case_conflict",
+                        first=prev_base,
+                        second=base,
+                    )
                 )
         lower_seen[low] = (base, first)
         algorithms[base] = first
@@ -330,7 +353,7 @@ def parse_pack_source(source: Path) -> ParsedPack:
     """
     source = Path(source)
     if not source.is_file():
-        raise ValueError(f"不是 CMSIS-Pack 文件: {source}")
+        raise ValueError(tr("support.pack_store.not_cmsis_pack", source=source))
     source_size = source.stat().st_size
     source_sha = _sha256_file(source)
     version = ""
@@ -366,7 +389,12 @@ def parse_pack_source(source: Path) -> ParsedPack:
                 pack = CmsisPack(source)
             except Exception as exc:  # noqa: BLE001
                 raise ValueError(
-                    f"无法解析 CMSIS-Pack '{source.name}': {type(exc).__name__}: {exc}"
+                    tr(
+                        "support.pack_store.parse_cmsis_pack_failed",
+                        name=source.name,
+                        error_type=type(exc).__name__,
+                        error=exc,
+                    )
                 ) from exc
             try:
                 for dev in pack.devices:
@@ -543,11 +571,20 @@ def parse_pack_source(source: Path) -> ParsedPack:
         raise
     except zipfile.BadZipFile as exc:
         raise ValueError(
-            f"无法打开 CMSIS-Pack '{source.name}': {exc}"
+            tr(
+                "support.pack_store.open_cmsis_pack_failed",
+                name=source.name,
+                error=exc,
+            )
         ) from exc
     except Exception as exc:  # noqa: BLE001
         raise ValueError(
-            f"无法解析 CMSIS-Pack '{source.name}': {type(exc).__name__}: {exc}"
+            tr(
+                "support.pack_store.parse_cmsis_pack_failed",
+                name=source.name,
+                error_type=type(exc).__name__,
+                error=exc,
+            )
         ) from exc
 
     name = pdsc_name or source.stem
@@ -590,34 +627,57 @@ def manifest_dict(parsed: ParsedPack) -> dict[str, Any]:
 def _load_manifest(pack_dir: Path) -> dict[str, Any]:
     manifest_path = Path(pack_dir) / MANIFEST_NAME
     if not manifest_path.is_file():
-        raise ValueError(f"{Path(pack_dir).name}: 缺少 {MANIFEST_NAME}")
+        raise ValueError(
+            tr(
+                "support.pack_store.manifest_missing",
+                name=Path(pack_dir).name,
+                manifest=MANIFEST_NAME,
+            )
+        )
     try:
         data = json.loads(manifest_path.read_text(encoding="utf-8"))
     except Exception as exc:  # noqa: BLE001
         raise ValueError(
-            f"{Path(pack_dir).name}: {MANIFEST_NAME} 解析失败: "
-            f"{type(exc).__name__}: {exc}"
+            tr(
+                "support.pack_store.manifest_parse_failed",
+                name=Path(pack_dir).name,
+                manifest=MANIFEST_NAME,
+                error_type=type(exc).__name__,
+                error=exc,
+            )
         ) from exc
     if not isinstance(data, dict):
-        raise ValueError(f"{Path(pack_dir).name}: manifest.json 顶层必须是对象")
+        raise ValueError(
+            tr(
+                "support.pack_store.manifest_root_not_object",
+                name=Path(pack_dir).name,
+            )
+        )
     schema_version = data.get("schema_version")
     if isinstance(schema_version, bool) or schema_version != MANIFEST_SCHEMA_VERSION:
         raise ValueError(
-            f"{Path(pack_dir).name}: 不支持的精简支持包 schema_version: "
-            f"{schema_version!r}"
+            tr(
+                "support.pack_store.manifest_unsupported_schema_version",
+                name=Path(pack_dir).name,
+                version=schema_version,
+            )
         )
     return data
 
 
 def _int_value(value: Any, label: str) -> int:
     if isinstance(value, bool) or not isinstance(value, int):
-        raise ValueError(f"{label} 必须是整数")
+        raise ValueError(
+            tr("support.pack_store.value_must_be_int", label=label)
+        )
     return value
 
 
 def _str_value(value: Any, label: str) -> str:
     if not isinstance(value, str):
-        raise ValueError(f"{label} 必须是字符串")
+        raise ValueError(
+            tr("support.pack_store.value_must_be_str", label=label)
+        )
     return value
 
 
@@ -628,7 +688,9 @@ def _chip_from_record(
     available_algos: set[str],
 ) -> ChipInfo:
     if not isinstance(record, dict):
-        raise ValueError(f"{label} 必须是对象")
+        raise ValueError(
+            tr("support.pack_store.value_must_be_object", label=label)
+        )
     model = _str_value(record.get("model"), f"{label}.model")
     vendor = _str_value(record.get("vendor"), f"{label}.vendor")
     series = _str_value(record.get("series", ""), f"{label}.series")
@@ -642,16 +704,38 @@ def _chip_from_record(
 
     prog_raw = record.get("algoprog", [])
     if not isinstance(prog_raw, list):
-        raise ValueError(f"{label}.algoprog 必须是数组")
+        raise ValueError(
+            tr("support.pack_store.algoprog_must_be_list", label=label)
+        )
     programs: list[AlgoProgram] = []
     for idx, item in enumerate(prog_raw):
         if not isinstance(item, dict):
-            raise ValueError(f"{label}.algoprog[{idx}] 必须是对象")
+            raise ValueError(
+                tr(
+                    "support.pack_store.algoprog_item_must_be_object",
+                    label=label,
+                    index=idx,
+                )
+            )
         algo = _str_value(item.get("algorithm"), f"{label}.algoprog[{idx}].algorithm")
         if not _is_safe_basename(algo):
-            raise ValueError(f"{label}.algoprog[{idx}].algorithm 非法: {algo!r}")
+            raise ValueError(
+                tr(
+                    "support.pack_store.algoprog_algorithm_invalid",
+                    label=label,
+                    index=idx,
+                    algorithm=algo,
+                )
+            )
         if algo not in available_algos:
-            raise ValueError(f"{label}: 设备 {model} 引用了不存在的算法 {algo}")
+            raise ValueError(
+                tr(
+                    "support.pack_store.device_unknown_algorithm",
+                    label=label,
+                    model=model,
+                    algorithm=algo,
+                )
+            )
         programs.append(AlgoProgram(
             algorithm=algo,
             flashbase=_int_value(
@@ -662,17 +746,38 @@ def _chip_from_record(
             ),
         ))
     if algooptb and not _is_safe_basename(algooptb):
-        raise ValueError(f"{label}.algooptb 非法: {algooptb!r}")
+        raise ValueError(
+            tr(
+                "support.pack_store.algooptb_invalid",
+                label=label,
+                algorithm=algooptb,
+            )
+        )
     if algooptb and algooptb not in available_algos:
-        raise ValueError(f"{label}: 设备 {model} 引用了不存在的算法 {algooptb}")
+        raise ValueError(
+            tr(
+                "support.pack_store.device_unknown_algorithm",
+                label=label,
+                model=model,
+                algorithm=algooptb,
+            )
+        )
 
     ranges_raw = record.get("flash_ranges", [])
     if not isinstance(ranges_raw, list):
-        raise ValueError(f"{label}.flash_ranges 必须是数组")
+        raise ValueError(
+            tr("support.pack_store.flash_ranges_must_be_list", label=label)
+        )
     flash_ranges: list[tuple[int, int]] = []
     for idx, pair in enumerate(ranges_raw):
         if not isinstance(pair, (list, tuple)) or len(pair) != 2:
-            raise ValueError(f"{label}.flash_ranges[{idx}] 必须是二元数组")
+            raise ValueError(
+                tr(
+                    "support.pack_store.flash_range_must_be_pair",
+                    label=label,
+                    index=idx,
+                )
+            )
         begin = _int_value(pair[0], f"{label}.flash_ranges[{idx}][0]")
         end = _int_value(pair[1], f"{label}.flash_ranges[{idx}][1]")
         flash_ranges.append((begin, end))
@@ -704,32 +809,68 @@ def load_slim_pack(
     """Load a :class:`LoadedPack` from a slim pack directory."""
     pack_dir = _normalize_source_path(Path(source))
     if not pack_dir.is_dir():
-        raise ValueError(f"精简支持包目录不存在: {pack_dir}")
+        raise ValueError(
+            tr("support.pack_store.slim_pack_dir_missing", path=pack_dir)
+        )
     data = _load_manifest(pack_dir)
     flm_dir = pack_dir / FLM_DIR_NAME
     if not flm_dir.is_dir():
-        raise ValueError(f"{pack_dir.name}: 缺少 {FLM_DIR_NAME}/ 目录")
+        raise ValueError(
+            tr(
+                "support.pack_store.flm_dir_missing",
+                name=pack_dir.name,
+                directory=FLM_DIR_NAME,
+            )
+        )
 
     alg_list = data.get("algorithms", [])
     if not isinstance(alg_list, list):
-        raise ValueError(f"{pack_dir.name}: algorithms 必须是数组")
+        raise ValueError(
+            tr("support.pack_store.algorithms_must_be_list", name=pack_dir.name)
+        )
     algorithms: dict[str, Path] = {}
     for idx, raw_name in enumerate(alg_list):
         name = _str_value(raw_name, f"{pack_dir.name}: algorithms[{idx}]")
         if not _is_safe_basename(name):
-            raise ValueError(f"{pack_dir.name}: 非法算法文件名 {name!r}")
+            raise ValueError(
+                tr(
+                    "support.pack_store.invalid_algorithm_filename",
+                    pack_dir=pack_dir.name,
+                    filename=name,
+                )
+            )
         if name in algorithms:
-            raise ValueError(f"{pack_dir.name}: 重复算法文件名 {name!r}")
+            raise ValueError(
+                tr(
+                    "support.pack_store.duplicate_algorithm_filename",
+                    pack_dir=pack_dir.name,
+                    filename=name,
+                )
+            )
         path = flm_dir / name
         if not path.is_file():
-            raise ValueError(f"{pack_dir.name}: 缺少算法文件 {name}")
+            raise ValueError(
+                tr(
+                    "support.pack_store.missing_algorithm_file",
+                    pack_dir=pack_dir.name,
+                    filename=name,
+                )
+            )
         if path.stat().st_size <= 0:
-            raise ValueError(f"{pack_dir.name}: 算法文件为空 {name}")
+            raise ValueError(
+                tr(
+                    "support.pack_store.empty_algorithm_file",
+                    pack_dir=pack_dir.name,
+                    filename=name,
+                )
+            )
         algorithms[name] = path
 
     devices_raw = data.get("devices", [])
     if not isinstance(devices_raw, list):
-        raise ValueError(f"{pack_dir.name}: devices 必须是数组")
+        raise ValueError(
+            tr("support.pack_store.devices_must_be_list", name=pack_dir.name)
+        )
     available = set(algorithms)
     devices: list[ChipInfo] = []
     for idx, record in enumerate(devices_raw):
@@ -746,7 +887,12 @@ def load_slim_pack(
     vendor_raw = str(data.get("vendor_raw") or "")
     device_errors = data.get("device_errors") or []
     if not isinstance(device_errors, list):
-        raise ValueError(f"{pack_dir.name}: device_errors 必须是数组")
+        raise ValueError(
+            tr(
+                "support.pack_store.device_errors_must_be_list",
+                name=pack_dir.name,
+            )
+        )
     meta: dict[str, Any] = {
         "vendor_raw": vendor_raw,
         "flm_dir": str(flm_dir),
@@ -778,21 +924,51 @@ def _validate_flm_files(pack_dir: Path, algorithms: dict[str, Path]) -> None:
 
     for name, path in sorted(algorithms.items()):
         if not path.is_file():
-            raise ValueError(f"{pack_dir.name}: 缺少算法文件 {name}")
+            raise ValueError(
+                tr(
+                    "support.pack_store.missing_algorithm_file",
+                    pack_dir=pack_dir.name,
+                    filename=name,
+                )
+            )
         if path.stat().st_size <= 0:
-            raise ValueError(f"{pack_dir.name}: 算法文件为空 {name}")
+            raise ValueError(
+                tr(
+                    "support.pack_store.empty_algorithm_file",
+                    pack_dir=pack_dir.name,
+                    filename=name,
+                )
+            )
         try:
             data = path.read_bytes()
         except OSError as exc:
-            raise ValueError(f"{pack_dir.name}: 无法读取算法文件 {name}: {exc}") from exc
+            raise ValueError(
+                tr(
+                    "support.pack_store.read_algorithm_file_failed",
+                    pack_dir=pack_dir.name,
+                    filename=name,
+                    error=exc,
+                )
+            ) from exc
         if not data:
-            raise ValueError(f"{pack_dir.name}: 算法文件为空 {name}")
+            raise ValueError(
+                tr(
+                    "support.pack_store.empty_algorithm_file",
+                    pack_dir=pack_dir.name,
+                    filename=name,
+                )
+            )
         if data[:4] == b"\x7fELF":
             try:
                 parse_flm(path)
             except Exception as exc:  # noqa: BLE001
                 raise ValueError(
-                    f"{pack_dir.name}: 算法文件无效 {name}: {exc}"
+                    tr(
+                        "support.pack_store.invalid_algorithm_file",
+                        pack_dir=pack_dir.name,
+                        filename=name,
+                        error=exc,
+                    )
                 ) from exc
 
 
@@ -835,11 +1011,15 @@ def write_slim_pack_ex(parsed: ParsedPack, packs_dir: Path) -> SlimWriteOutcome:
     packs_dir.mkdir(parents=True, exist_ok=True)
     pack_id = parsed.pack_id
     if not _is_safe_pack_id(pack_id):
-        raise ValueError(f"非法的支持包标识: {pack_id!r}")
+        raise ValueError(
+            tr("support.pack_store.invalid_pack_id", pack_id=pack_id)
+        )
     root = packs_dir.resolve()
     final = packs_dir / pack_id
     if final.parent.resolve() != root:
-        raise ValueError(f"非法的支持包标识: {pack_id!r}")
+        raise ValueError(
+            tr("support.pack_store.invalid_pack_id", pack_id=pack_id)
+        )
 
     existing = _existing_manifest_data(final)
     if existing is not None:
@@ -851,14 +1031,29 @@ def write_slim_pack_ex(parsed: ParsedPack, packs_dir: Path) -> SlimWriteOutcome:
             try:
                 load_slim_pack_checked(final)
             except Exception as exc:  # noqa: BLE001
+                existing_version_label = existing_version or tr(
+                    "support.pack_store.version_unknown"
+                )
+                source_version_label = parsed.version or tr(
+                    "support.pack_store.version_unknown"
+                )
                 raise ValueError(
-                    f"现有精简支持包 {pack_id}"
-                    f"（版本 {existing_version or '未知'}）校验失败，且源版本 "
-                    f"{parsed.version or '未知'} 不高于现有版本，拒绝覆盖: {exc}"
+                    tr(
+                        "support.pack_store.existing_slim_invalid_refused",
+                        pack_id=pack_id,
+                        existing_version=existing_version_label,
+                        source_version=source_version_label,
+                        error=exc,
+                    )
                 ) from exc
-            reason = (
-                f"保留现有版本 {existing_version or '未知'}，"
-                f"源版本 {parsed.version or '未知'} 不高于现有版本"
+            reason = tr(
+                "support.pack_store.keep_existing_version",
+                existing_version=existing_version or tr(
+                    "support.pack_store.version_unknown"
+                ),
+                source_version=parsed.version or tr(
+                    "support.pack_store.version_unknown"
+                ),
             )
             return SlimWriteOutcome(
                 path=final, replaced=False, skipped=True, reason=reason
@@ -873,10 +1068,20 @@ def write_slim_pack_ex(parsed: ParsedPack, packs_dir: Path) -> SlimWriteOutcome:
         flm_root = flm_dir.resolve()
         for name, data in sorted(parsed.algorithms.items()):
             if not _is_safe_basename(name):
-                raise ValueError(f"非法的 FLM 文件名: {name!r}")
+                raise ValueError(
+                    tr(
+                        "support.pack_store.invalid_flm_filename",
+                        filename=name,
+                    )
+                )
             target = flm_dir / name
             if target.resolve().parent != flm_root:
-                raise ValueError(f"非法的 FLM 文件名: {name!r}")
+                raise ValueError(
+                    tr(
+                        "support.pack_store.invalid_flm_filename",
+                        filename=name,
+                    )
+                )
             target.write_bytes(data)
         manifest_text = json.dumps(
             manifest_dict(parsed), ensure_ascii=False, separators=(",", ":")
@@ -1032,6 +1237,10 @@ def migrate_legacy_packs(
         except Exception as exc:  # noqa: BLE001
             errors.append((
                 str(pack_file),
-                f"旧支持包迁移失败: {type(exc).__name__}: {exc}",
+                tr(
+                    "support.pack_store.legacy_migration_failed",
+                    error_type=type(exc).__name__,
+                    error=exc,
+                ),
             ))
     return errors

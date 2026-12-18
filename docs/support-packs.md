@@ -329,6 +329,20 @@ Horco 10 MHz 下完成全链路验证：
 - 512 页（512 KB）全量回写 51.4 s → 复位 → 全片读取 1.9 s，SHA-256 一致
 - 选项字节与 UID 全程保持不变
 
+STM32F407ZG（1024 KB，`STM32F4xx_1024.FLM`，1 KB 页 / 12 扇区（4×16 KB、
+1×64 KB、7×128 KB），RAM 0x20000000/0x20000）在 Horco 10 MHz 下完成全链路验证：
+
+- 全片读取 0x100000 字节 4.1 s，备份 SHA-256：
+  `af3e6aab5608488b141701bffa0b89003f45a6469979de8a53da78b926caec53`
+- 最后 128 KB 扇区 `0x080E0000` 擦除 2.60 s → 编程 128 KB 并校验 7.63 s →
+  再次擦除 2.59 s → 原始扇区恢复 → 全片哈希一致
+- `EraseChip` 全片擦除 15.21 s，整片读取 non-FF = 0
+- 1024 页（1024 KB）全量回写 83.5 s → 复位 → 全片读取 3.7 s，SHA-256 一致
+- 选项字节与 UID 全程保持不变（OPTCR=`0x0FFFAAED`，选项字节 `ed aa ff 0f`）
+
+至此五块开发板均已在 Horco 10 MHz 下完成主 Flash 的读取、扇区擦除/编程/校验/
+恢复、`EraseChip` 及全量备份回写恢复验证。
+
 ## FlashProgrammer 自动重连与分块重试
 
 - `CmsisDapProbe.reconnect()`：保存探针 UID、接口和速率，关闭并重新打开同一探针

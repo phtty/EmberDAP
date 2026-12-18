@@ -1,0 +1,570 @@
+{
+  "schema_version": 2,
+  "id": "opt_ciu32l061_opt",
+  "adapter": "memory_mapped",
+  "match": {
+    "vendors": [
+      "HED*"
+    ],
+    "families": [
+      "CIU32L0 Series"
+    ],
+    "models": [
+      "CIU32L061?8*"
+    ]
+  },
+  "uid": {
+    "address": "0x1FFF0340",
+    "length_bytes": 12
+  },
+  "register_notes": [
+    "由历史资产 assets/json/CIU32L061_OPT.json 自动转换"
+  ],
+  "option_bytes": [
+    {
+      "name": "OPTR1",
+      "description": "选项字节1",
+      "width_bits": 16,
+      "offset": "0x0",
+      "stores_complement": false,
+      "fields": [
+        {
+          "name": "RDP",
+          "type": "enum",
+          "bit_range": [
+            7,
+            0
+          ],
+          "default": "0xAA",
+          "description": "",
+          "choices": [
+            {
+              "value": "0xAA",
+              "description": "Level 0 (无保护)"
+            },
+            {
+              "value": "0xBB",
+              "description": "Level 1 (一级保护，需用ISP才能解除)"
+            },
+            {
+              "value": "0x55",
+              "description": "Level 2 (完全保护，芯片锁死无法解除)"
+            }
+          ]
+        },
+        {
+          "name": "BOR_EN",
+          "type": "bool",
+          "bit_range": [
+            8,
+            8
+          ],
+          "default": "0",
+          "description": "",
+          "choices": [
+            {
+              "value": "0x1",
+              "description": "使能BOR"
+            },
+            {
+              "value": "0x0",
+              "description": "禁能BOR"
+            }
+          ]
+        },
+        {
+          "name": "BOR_LEVEL",
+          "type": "enum",
+          "bit_range": [
+            12,
+            9
+          ],
+          "default": "0",
+          "description": "",
+          "choices": [
+            {
+              "value": "0x0",
+              "description": "level0上升/下降（1.7/1.8V）"
+            },
+            {
+              "value": "0x1",
+              "description": "level1上升/下降（1.9/1.8V）"
+            },
+            {
+              "value": "0x2",
+              "description": "level2上升/下降（2.0/1.9V）"
+            },
+            {
+              "value": "0x3",
+              "description": "level3上升/下降（2.1/2.0V）"
+            },
+            {
+              "value": "0x4",
+              "description": "level3上升/下降（2.2/2.1V）"
+            },
+            {
+              "value": "0x5",
+              "description": "level3上升/下降（2.3/2.2V）"
+            },
+            {
+              "value": "0x6",
+              "description": "level3上升/下降（2.4/2.3V）"
+            },
+            {
+              "value": "0x7",
+              "description": "level3上升/下降（2.5/2.4V）"
+            },
+            {
+              "value": "0x8",
+              "description": "level3上升/下降（2.6/2.5V）"
+            },
+            {
+              "value": "0x9",
+              "description": "level3上升/下降（2.7/2.6V）"
+            },
+            {
+              "value": "0xA",
+              "description": "level3上升/下降（2.8/2.7V）"
+            },
+            {
+              "value": "0xB",
+              "description": "level3上升/下降（2.9/2.8V）"
+            },
+            {
+              "value": "0xC",
+              "description": "level3上升/下降（3.0/2.8V）"
+            },
+            {
+              "value": "0xD",
+              "description": "level3上升/下降（3.1/3.0V）"
+            },
+            {
+              "value": "0xE",
+              "description": "level3上升/下降（3.2/3.1V）"
+            },
+            {
+              "value": "0xF",
+              "description": "level3上升/下降（3.3/3.2V）"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "OPTR2",
+      "description": "选项字节2",
+      "width_bits": 16,
+      "offset": "0x2",
+      "stores_complement": false,
+      "fields": [
+        {
+          "name": "RST_STOP",
+          "type": "bool",
+          "bit_range": [
+            0,
+            0
+          ],
+          "default": "1",
+          "description": "",
+          "choices": [
+            {
+              "value": "0x1",
+              "description": "执行进入Stop模式操作，进入Stop模式"
+            },
+            {
+              "value": "0x0",
+              "description": "执行进入Stop模式操作，产生复位"
+            }
+          ]
+        },
+        {
+          "name": "RST_STANDBY",
+          "type": "bool",
+          "bit_range": [
+            1,
+            1
+          ],
+          "default": "1",
+          "description": "",
+          "choices": [
+            {
+              "value": "0x1",
+              "description": "执行进入Standby模式操作，进入Standby模式"
+            },
+            {
+              "value": "0x0",
+              "description": "执行进入Standby模式操作，产生复位"
+            }
+          ]
+        },
+        {
+          "name": "IWDG_SW",
+          "type": "bool",
+          "bit_range": [
+            4,
+            4
+          ],
+          "default": "1",
+          "description": "",
+          "choices": [
+            {
+              "value": "0x1",
+              "description": "由软件控制使能看门狗"
+            },
+            {
+              "value": "0x0",
+              "description": "由硬件控制使能看门狗（芯片上电时使能）"
+            }
+          ]
+        },
+        {
+          "name": "IWDG_STOP",
+          "type": "bool",
+          "bit_range": [
+            5,
+            5
+          ],
+          "default": "1",
+          "description": "",
+          "choices": [
+            {
+              "value": "0x1",
+              "description": "独立看门狗在Stop下计数器正常运行"
+            },
+            {
+              "value": "0x0",
+              "description": "独立看门狗在Stop下计数器停止计数"
+            }
+          ]
+        },
+        {
+          "name": "BOOT1_SW",
+          "type": "bool",
+          "bit_range": [
+            12,
+            12
+          ],
+          "default": "1",
+          "description": "",
+          "choices": [
+            {
+              "value": "0x1",
+              "description": "高"
+            },
+            {
+              "value": "0x0",
+              "description": "低"
+            }
+          ]
+        },
+        {
+          "name": "BOOT0_SW",
+          "type": "bool",
+          "bit_range": [
+            13,
+            13
+          ],
+          "default": "1",
+          "description": "",
+          "choices": [
+            {
+              "value": "0x1",
+              "description": "高"
+            },
+            {
+              "value": "0x0",
+              "description": "低"
+            }
+          ]
+        },
+        {
+          "name": "BOOT_SEL",
+          "type": "bool",
+          "bit_range": [
+            14,
+            14
+          ],
+          "default": "0",
+          "description": "",
+          "choices": [
+            {
+              "value": "0x1",
+              "description": "高"
+            },
+            {
+              "value": "0x0",
+              "description": "低"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "PCROP1AS",
+      "description": "代码读出保护区1A起始地址寄存器",
+      "width_bits": 16,
+      "offset": "0x4",
+      "stores_complement": false,
+      "fields": [
+        {
+          "name": "PCROP1AS",
+          "type": "integer",
+          "bit_range": [
+            7,
+            0
+          ],
+          "default": "0xFF",
+          "description": "",
+          "choices": [
+            {
+              "value": "0xFF",
+              "description": "地址"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "PCROP1AE",
+      "description": "代码读出保护区1A结束地址寄存器",
+      "width_bits": 16,
+      "offset": "0x6",
+      "stores_complement": false,
+      "fields": [
+        {
+          "name": "PCROP1AE",
+          "type": "integer",
+          "bit_range": [
+            7,
+            0
+          ],
+          "default": "0",
+          "description": "",
+          "choices": [
+            {
+              "value": "0x0",
+              "description": "地址"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "PCROP1BS",
+      "description": "代码读出保护区1B起始地址寄存器",
+      "width_bits": 16,
+      "offset": "0x8",
+      "stores_complement": false,
+      "fields": [
+        {
+          "name": "PCROP1BS",
+          "type": "integer",
+          "bit_range": [
+            7,
+            0
+          ],
+          "default": "0xFF",
+          "description": "",
+          "choices": [
+            {
+              "value": "0xFF",
+              "description": "地址"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "PCROP1BE",
+      "description": "代码读出保护区1B结束地址寄存器",
+      "width_bits": 16,
+      "offset": "0xA",
+      "stores_complement": false,
+      "fields": [
+        {
+          "name": "PCROP1BE",
+          "type": "integer",
+          "bit_range": [
+            7,
+            0
+          ],
+          "default": "0",
+          "description": "",
+          "choices": [
+            {
+              "value": "0x0",
+              "description": "地址"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "WRP1AS",
+      "description": "Flash写保护区A起始地址寄存器",
+      "width_bits": 16,
+      "offset": "0xC",
+      "stores_complement": false,
+      "fields": [
+        {
+          "name": "WRP1AS",
+          "type": "integer",
+          "bit_range": [
+            7,
+            0
+          ],
+          "default": "0xFF",
+          "description": "",
+          "choices": [
+            {
+              "value": "0xFF",
+              "description": "写保护区起始地址"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "WRP1AE",
+      "description": "Flash写保护区A结束地址寄存器",
+      "width_bits": 16,
+      "offset": "0xE",
+      "stores_complement": false,
+      "fields": [
+        {
+          "name": "WRP1AE",
+          "type": "integer",
+          "bit_range": [
+            7,
+            0
+          ],
+          "default": "0",
+          "description": "",
+          "choices": [
+            {
+              "value": "0x0",
+              "description": "写保护区结束地址"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "WRP1BS",
+      "description": "Flash写保护区B起始地址寄存器",
+      "width_bits": 16,
+      "offset": "0x10",
+      "stores_complement": false,
+      "fields": [
+        {
+          "name": "WRP1BS",
+          "type": "integer",
+          "bit_range": [
+            7,
+            0
+          ],
+          "default": "0xFF",
+          "description": "",
+          "choices": [
+            {
+              "value": "0xFF",
+              "description": "写保护区起始地址"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "WRP1BE",
+      "description": "Flash写保护区B结束地址寄存器",
+      "width_bits": 16,
+      "offset": "0x12",
+      "stores_complement": false,
+      "fields": [
+        {
+          "name": "WRP1BE",
+          "type": "integer",
+          "bit_range": [
+            7,
+            0
+          ],
+          "default": "0",
+          "description": "",
+          "choices": [
+            {
+              "value": "0x0",
+              "description": "写保护区结束地址"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "FLASH_SECR",
+      "description": "用户安全配置寄存器",
+      "width_bits": 16,
+      "offset": "0x14",
+      "stores_complement": false,
+      "fields": [
+        {
+          "name": "SEC_SIZE",
+          "type": "integer",
+          "bit_range": [
+            8,
+            0
+          ],
+          "default": "0x1FF",
+          "description": "",
+          "choices": [
+            {
+              "value": "0x1FF",
+              "description": "用户安全区域占用User Flash页的数量"
+            }
+          ]
+        },
+        {
+          "name": "BOOT_LOCK",
+          "type": "bool",
+          "bit_range": [
+            15,
+            15
+          ],
+          "default": "1",
+          "description": "",
+          "choices": [
+            {
+              "value": "0x1",
+              "description": "强制从User Flash区启动"
+            },
+            {
+              "value": "0x0",
+              "description": "根据BOOT_SEL、BOOT0_SW、BOOT1_SW和BOOT0引脚的配置启动"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "memory_mapped": {
+    "base_address": "0x1FFF0000",
+    "size_bytes": 22,
+    "program_method": "flm",
+    "erase_with_flm": true,
+    "verify_readback": true,
+    "reset_after_write": true,
+    "reset_delay_ms": 100,
+    "read_source_label": "HED CIU32L0 Series 选项字节 @ 0x1FFF0000",
+    "write_result_note": "HED CIU32L0 Series 选项字节已通过 FLM 写入并校验。",
+    "guards": [
+      {
+        "kind": "field",
+        "field": "RDP",
+        "source": "both",
+        "values": [
+          "0x55"
+        ],
+        "message": "拒绝写入 RDP 的不可恢复保护值（Level 2/完全保护），该操作可能导致芯片永久锁死"
+      }
+    ]
+  }
+}

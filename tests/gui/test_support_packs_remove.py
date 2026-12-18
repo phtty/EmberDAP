@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import sys
+import shutil
 from pathlib import Path
 from unittest.mock import patch
 
@@ -55,20 +56,30 @@ class _StubManager:
 
     def add_pack(self, filename: str, name: str, vendor: str, version: str,
                  device_count: int, supported_count: int) -> Path:
-        path = self.packs_dir / filename
-        path.write_bytes(b"dummy pack")
+        path = self.packs_dir / Path(filename).stem
+        path.mkdir(parents=True, exist_ok=True)
+        (path / "manifest.json").write_text(
+            '{"schema_version":1,"source_pack":"%s","name":"%s"}'
+            % (filename, name),
+            encoding="utf-8",
+        )
+        (path / "flm").mkdir(exist_ok=True)
         self.details[str(path)] = {
             "path": path,
             "name": name,
             "vendor": vendor,
             "version": version,
+            "source_pack": filename,
             "device_count": device_count,
             "supported_count": supported_count,
         }
         return path
 
     def pack_files(self) -> list[Path]:
-        return sorted(self.packs_dir.glob("*.pack"))
+        return sorted(
+            p for p in self.packs_dir.iterdir()
+            if p.is_dir() and (p / "manifest.json").is_file()
+        )
 
     def database(self) -> _StubDatabase:
         return _StubDatabase(list(self.details.values()))
@@ -79,9 +90,11 @@ class _StubManager:
         if path.name in self.failures:
             raise OSError(f"simulated failure: {path.name}")
         if path.parent.resolve() != self.packs_dir.resolve():
-            raise ValueError("只能移除用户支持包目录中的文件")
+            raise ValueError("只能移除用户支持包目录中的精简支持包")
         if path.exists():
-            path.unlink()
+            if not (path / "manifest.json").is_file():
+                raise ValueError("只能移除用户支持包目录中的精简支持包")
+            shutil.rmtree(path)
 
 
 def _select_rows(table, rows: list[int]) -> None:
@@ -118,6 +131,7 @@ def main() -> None:
         assert dlg.table.selectionBehavior() == QAbstractItemView.SelectRows
         assert dlg.table.rowCount() == 3
         assert dlg.table.item(0, 0).toolTip() == str(paths[0])
+        assert dlg.table.item(0, 0).text() == PACK_SPECS[0][0]
         assert dlg.table.item(0, 4).text() == "10 / 2"
         assert not dlg.btn_remove.isEnabled()
         assert dlg._selected_paths() == []
@@ -214,7 +228,8 @@ def main() -> None:
         assert dlg.btn_remove.isEnabled()
 
         # Partial failure: successful removals still refresh, failures warn.
-        paths[0].write_bytes(b"dummy pack")
+        recreated = manager.add_pack(*PACK_SPECS[0])
+        assert recreated == paths[0]
         dlg.refresh()
         app.processEvents()
         assert dlg.table.rowCount() == 2

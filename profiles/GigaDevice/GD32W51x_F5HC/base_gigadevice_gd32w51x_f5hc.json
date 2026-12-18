@@ -1,0 +1,20 @@
+{
+  "schema_version": 2,
+  "id": "base_gigadevice_gd32w51x_f5hc",
+  "match": {
+    "vendors": [
+      "GigaDevice*"
+    ],
+    "families": [
+      "GD32W51x_F5HC Series"
+    ]
+  },
+  "uid": {
+    "address": "0x4002289C",
+    "length_bytes": 4
+  },
+  "register_notes": [
+    "系列基础 Profile：无选项字节定义，提供 UID/基础烧录支持。",
+    "由历史资产 chips_db.json 的 GigaDevice(兆易创新) / GD32W51x_F5HC Series 自动转换"
+  ]
+}

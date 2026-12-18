@@ -1,0 +1,20 @@
+{
+  "schema_version": 2,
+  "id": "base_cmsemicon_m0",
+  "match": {
+    "vendors": [
+      "Cmsemicon*"
+    ],
+    "families": [
+      "M0 Series"
+    ]
+  },
+  "uid": {
+    "address": "0x18000004",
+    "length_bytes": 12
+  },
+  "register_notes": [
+    "系列基础 Profile：无选项字节定义，提供 UID/基础烧录支持。",
+    "由历史资产 chips_db.json 的 Cmsemicon(中微半导体) / M0 Series 自动转换"
+  ]
+}

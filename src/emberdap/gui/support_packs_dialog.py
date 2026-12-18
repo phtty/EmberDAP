@@ -31,6 +31,8 @@ class SupportPacksDialog(QDialog):
         v = QVBoxLayout(self)
         intro = QLabel(
             "支持导入芯片厂商提供的标准 CMSIS-Pack（*.pack）。\n"
+            "导入时仅提取器件/算法元数据与被引用的 FLM 算法文件，以精简格式保存"
+            "（不保留原始 .pack 副本）。\n"
             "只有匹配当前已注册 Profile/Adapter 的型号会出现在可选器件中；\n"
             "其他型号会保留在支持包列表中但不会出现在可选器件中，"
             "可通过依赖注入注册新的 Adapter 与 Profile 扩展支持。"
@@ -111,12 +113,14 @@ class SupportPacksDialog(QDialog):
             rows.append((p, details.get(str(p))))
         self.table.setRowCount(len(rows))
         for r, (path, info) in enumerate(rows):
+            source_pack = (info.get("source_pack") if info else "") or ""
+            display_name = source_pack or path.name
             name = info["name"] if info else path.stem
             vendor = info["vendor"] if info else "-"
             version = info["version"] if info else "-"
             total = str(info["device_count"]) if info else "-"
             supported = str(info["supported_count"]) if info else "0"
-            vals = [path.name, name, vendor, version, f"{total} / {supported}"]
+            vals = [display_name, name, vendor, version, f"{total} / {supported}"]
             for c, txt in enumerate(vals):
                 item = QTableWidgetItem(txt)
                 if c == 0:
@@ -128,11 +132,11 @@ class SupportPacksDialog(QDialog):
         if not rows:
             self.status_label.setText(
                 f"尚未导入芯片支持包。请点击“导入支持包(.pack)...”选择 CMSIS-Pack 文件；"
-                f"支持包保存在：{self.manager.packs_dir}"
+                f"精简支持包保存在：{self.manager.packs_dir}"
             )
         else:
             msg = (
-                f"已加载 {len(rows)} 个支持包，可选器件 {stats['models']} 个"
+                f"已加载 {len(rows)} 个支持包（精简存储），可选器件 {stats['models']} 个"
                 f"（{stats['vendors']} 个厂商 / {stats['series']} 个系列）。"
             )
             if errors:

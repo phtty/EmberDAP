@@ -1,0 +1,13 @@
+{
+  "schema_version": 2,
+  "id": "base_stm32",
+  "match": {
+    "vendors": [
+      "STM32*"
+    ]
+  },
+  "register_notes": [
+    "厂商基础 Profile：无选项字节定义，提供基础烧录/读取支持。",
+    "由历史资产 chips_db.json 的厂商 STM32(意法半导体) 自动转换"
+  ]
+}

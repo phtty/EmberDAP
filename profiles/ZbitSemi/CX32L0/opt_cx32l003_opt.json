@@ -1,0 +1,176 @@
+{
+  "schema_version": 2,
+  "id": "opt_cx32l003_opt",
+  "adapter": "memory_mapped",
+  "match": {
+    "vendors": [
+      "ZbitSemi*"
+    ],
+    "families": [
+      "CX32L0 Series"
+    ]
+  },
+  "uid": {
+    "address": "0x180000F0",
+    "length_bytes": 16
+  },
+  "register_notes": [
+    "由历史资产 assets/json/CX32L003_OPT.json 自动转换"
+  ],
+  "option_bytes": [
+    {
+      "name": "USERCFG0",
+      "description": "用户配置寄存器0",
+      "width_bits": 32,
+      "offset": "0x0",
+      "stores_complement": false,
+      "fields": [
+        {
+          "name": "ISP_CON",
+          "type": "bool",
+          "bit_range": [
+            0,
+            0
+          ],
+          "default": "1",
+          "description": "",
+          "choices": [
+            {
+              "value": "0x1",
+              "description": "禁能ISP功能"
+            },
+            {
+              "value": "0x0",
+              "description": "使能ISP功能"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "USERCFG1",
+      "description": "用户配置寄存器1",
+      "width_bits": 32,
+      "offset": "0x4",
+      "stores_complement": false,
+      "fields": [
+        {
+          "name": "SWDP",
+          "type": "bool",
+          "bit_range": [
+            0,
+            0
+          ],
+          "default": "1",
+          "description": "",
+          "choices": [
+            {
+              "value": "0x1",
+              "description": "禁能SWD接口保护"
+            },
+            {
+              "value": "0x0",
+              "description": "使能SWD接口保护"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "USERCFG3",
+      "description": "用户配置寄存器3",
+      "width_bits": 32,
+      "offset": "0x8",
+      "stores_complement": false,
+      "fields": [
+        {
+          "name": "IWDGCNT",
+          "type": "integer",
+          "bit_range": [
+            19,
+            0
+          ],
+          "default": "0xFFFFF",
+          "description": "",
+          "choices": [
+            {
+              "value": "0xFFFFF",
+              "description": "IWDG计数值寄存器"
+            }
+          ]
+        },
+        {
+          "name": "IWDGMODE",
+          "type": "bool",
+          "bit_range": [
+            28,
+            28
+          ],
+          "default": "1",
+          "description": "",
+          "choices": [
+            {
+              "value": "0x1",
+              "description": "IWDG模式配置为中断方式"
+            },
+            {
+              "value": "0x0",
+              "description": "IWDG模式配置为复位方式"
+            }
+          ]
+        },
+        {
+          "name": "IWDGINTMASK",
+          "type": "bool",
+          "bit_range": [
+            29,
+            29
+          ],
+          "default": "1",
+          "description": "",
+          "choices": [
+            {
+              "value": "0x1",
+              "description": "IWDG屏蔽中断"
+            },
+            {
+              "value": "0x0",
+              "description": "IWDG不屏蔽中断"
+            }
+          ]
+        },
+        {
+          "name": "IWDGON",
+          "type": "bool",
+          "bit_range": [
+            31,
+            31
+          ],
+          "default": "1",
+          "description": "",
+          "choices": [
+            {
+              "value": "0x1",
+              "description": "硬件自动启动IWDG"
+            },
+            {
+              "value": "0x0",
+              "description": "硬件不自动启动IWDG"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "memory_mapped": {
+    "base_address": "0x08000000",
+    "size_bytes": 12,
+    "program_method": "flm",
+    "erase_with_flm": true,
+    "verify_readback": true,
+    "reset_after_write": true,
+    "reset_delay_ms": 100,
+    "read_source_label": "ZbitSemi CX32L0 Series 选项字节 @ 0x08000000",
+    "write_result_note": "ZbitSemi CX32L0 Series 选项字节已通过 FLM 写入并校验。"
+  }
+}

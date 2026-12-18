@@ -1,0 +1,13 @@
+{
+  "schema_version": 2,
+  "id": "base_cw32",
+  "match": {
+    "vendors": [
+      "CW32*"
+    ]
+  },
+  "register_notes": [
+    "厂商基础 Profile：无选项字节定义，提供基础烧录/读取支持。",
+    "由历史资产 chips_db.json 的厂商 CW32(武汉芯源) 自动转换"
+  ]
+}

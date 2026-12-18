@@ -29,6 +29,7 @@ from .logo import logo_pixmap, make_app_icon
 from .hex_view import HexDocument, HexViewWidget
 from .probe_utils import close_probe_safe, probe_entries
 from .resources import find_resource
+from .custom_flm import FLM_FILE_FILTER, custom_algo_tooltip, validate_custom_algo
 from ..branding import APP_NAME, APP_SUBTITLE, APP_TITLE, APP_VERSION
 
 MAX_DISPLAY_SPAN = 64 * 1024 * 1024
@@ -106,6 +107,10 @@ class MainWindow(QMainWindow):
         self.firmware: FirmwareImage | None = None
         self._sector_checks: list[QCheckBox] = []
         self._algo_delta = 0
+        self._custom_algo: FlashAlgo | None = None
+        self._custom_algo_path: Path | None = None
+        self._custom_algo_chip_key: tuple[str, str, str] | None = None
+        self._algo_list_items: dict[int, tuple[str, int | None]] = {}
         self._erase_scope: str | None = None
         self._busy = False
         self._worker: TaskWorker | None = None
@@ -399,6 +404,23 @@ class MainWindow(QMainWindow):
         self.algo_list.setSpacing(2)
         self.algo_list.currentRowChanged.connect(self._on_algo_selected)
         al.addWidget(self.algo_list)
+        self.btn_load_custom_flm = QPushButton(make_icon("open"), "加载自定义 FLM...")
+        self.btn_load_custom_flm.setProperty("icon_name", "open")
+        self.btn_load_custom_flm.setIconSize(QSize(15, 15))
+        self.btn_load_custom_flm.setToolTip(
+            "为当前芯片加载用户指定的 Keil FLM 算法文件（.flm / .FLM）"
+        )
+        self.btn_load_custom_flm.clicked.connect(self.action_load_custom_flm)
+        al.addWidget(self.btn_load_custom_flm)
+        self.btn_restore_default_algo = QPushButton(make_icon("refresh"), "恢复默认算法")
+        self.btn_restore_default_algo.setProperty("icon_name", "refresh")
+        self.btn_restore_default_algo.setIconSize(QSize(15, 15))
+        self.btn_restore_default_algo.setToolTip(
+            "清除自定义 FLM，恢复当前芯片的默认 Pack 烧录算法"
+        )
+        self.btn_restore_default_algo.clicked.connect(self.action_restore_default_algo)
+        al.addWidget(self.btn_restore_default_algo)
+        self._update_algo_controls_state()
         lv.addWidget(g_algo, 1)
         left_scroll.setWidget(left)
         body.addWidget(left_scroll)
@@ -646,8 +668,15 @@ class MainWindow(QMainWindow):
         self.algo_name = ""
         self._current_prog = None
         self._algo_delta = 0
+        self._custom_algo = None
+        self._custom_algo_path = None
+        self._custom_algo_chip_key = None
+        self._algo_list_items = {}
         if hasattr(self, "algo_list"):
+            self.algo_list.blockSignals(True)
             self.algo_list.clear()
+            self.algo_list.blockSignals(False)
+            self.algo_list.setToolTip("")
         for name, text in (
             ("lbl_flash_start", "起始地址: —"),
             ("lbl_flash_size", "设备大小: —"),
@@ -660,6 +689,7 @@ class MainWindow(QMainWindow):
         if hasattr(self, "sector_table"):
             self.sector_table.setRowCount(0)
         self._sector_checks = []
+        self._update_algo_controls_state()
 
     def _reload_database(self) -> None:
         self._clear_chip_selection()
@@ -752,6 +782,10 @@ class MainWindow(QMainWindow):
             self._clear_chip_selection()
             return
         self.chip = chip
+        # Re-selecting a device always clears a custom FLM from the old selection.
+        self._custom_algo = None
+        self._custom_algo_path = None
+        self._custom_algo_chip_key = None
         self._load_chip_algorithms()
 
     def _setup_search_popup(self) -> None:
@@ -913,41 +947,139 @@ class MainWindow(QMainWindow):
         self._select_search_chip(candidates[0])
 
     # --------------------------------------------------------- chip actions
+    def _rebuild_algo_list(self, select: tuple[str, int | None] | None = None) -> int:
+        """Rebuild the algorithm list from the chip's Pack entries + custom state.
+
+        Returns the selected row (or -1) without emitting ``currentRowChanged``;
+        callers activate the selection explicitly via ``_on_algo_selected``.
+        """
+        self._algo_list_items = {}
+        self.algo_list.blockSignals(True)
+        try:
+            self.algo_list.clear()
+            chip = self.chip
+            if chip is None:
+                return -1
+            entries: list[tuple[tuple[str, int | None], str, str]] = []
+            for index, prog in enumerate(chip.algoprog):
+                entries.append((
+                    ("pack", index),
+                    f"{prog.algorithm}  @0x{prog.flashbase:08X}",
+                    f"编程算法: {prog.algorithm}\n起始地址: 0x{prog.flashbase:08X}\n"
+                    f"区域大小: 0x{prog.flashsize:X}",
+                ))
+            if chip.algooptb:
+                entries.append((
+                    ("option", None),
+                    f"选项: {chip.algooptb}",
+                    f"选项字节算法: {chip.algooptb}",
+                ))
+            if self._custom_algo is not None and self._custom_algo_path is not None:
+                entries.append((
+                    ("custom", None),
+                    f"自定义: {self._custom_algo_path.name}",
+                    custom_algo_tooltip(self._custom_algo, self._custom_algo_path),
+                ))
+            for key, text, tip in entries:
+                self.algo_list.addItem(text)
+                row = self.algo_list.count() - 1
+                item = self.algo_list.item(row)
+                if item is not None:
+                    item.setToolTip(tip)
+                    item.setData(Qt.UserRole, key)
+                self._algo_list_items[row] = key
+            if select is None:
+                if self._custom_algo is not None:
+                    select = ("custom", None)
+                elif chip.algoprog:
+                    select = ("pack", 0)
+            target_row = -1
+            if select is not None:
+                for row, key in self._algo_list_items.items():
+                    if key[0] == select[0] and (
+                        select[0] != "pack" or key[1] == select[1]
+                    ):
+                        target_row = row
+                        break
+            self.algo_list.setCurrentRow(target_row)
+            return target_row
+        finally:
+            self.algo_list.blockSignals(False)
+
+    def _update_algo_controls_state(self) -> None:
+        has_chip = self.chip is not None
+        load_btn = getattr(self, "btn_load_custom_flm", None)
+        if load_btn is not None:
+            load_btn.setEnabled(has_chip)
+        restore_btn = getattr(self, "btn_restore_default_algo", None)
+        if restore_btn is not None:
+            restore_btn.setEnabled(has_chip and bool(self.chip.algoprog))
+
+    def _update_algo_tooltip(self) -> None:
+        if not hasattr(self, "algo_list"):
+            return
+        if self._custom_algo is not None and self._custom_algo_path is not None:
+            self.algo_list.setToolTip(
+                f"当前算法: 自定义 {self._custom_algo_path.name}\n"
+                f"路径: {self._custom_algo_path}"
+            )
+            return
+        if self.algo_name:
+            path = self.db.flm_path(self.algo_name) if self.chip is not None else None
+            tip = f"当前算法: {self.algo_name}"
+            if path is not None:
+                tip += f"\n路径: {path}"
+            self.algo_list.setToolTip(tip)
+        else:
+            self.algo_list.setToolTip("")
+
     def _load_chip_algorithms(self) -> None:
         assert self.chip is not None
-        self.algo_list.clear()
+        chip_key = (self.chip.vendor, self.chip.series, self.chip.model)
+        if self._custom_algo is not None and self._custom_algo_chip_key == chip_key:
+            select = ("custom", None)
+        else:
+            self._custom_algo = None
+            self._custom_algo_path = None
+            self._custom_algo_chip_key = None
+            select = ("pack", 0) if self.chip.algoprog else None
         self.algo = None
         self.algo_name = ""
         self._current_prog = None
-        entries = []
-        def add_item(text, tip=None):
-            self.algo_list.addItem(text)
-            item = self.algo_list.item(self.algo_list.count() - 1)
-            if item is not None:
-                item.setToolTip(tip or text)
-        for a in self.chip.algoprog:
-            entries.append(a.algorithm)
-            add_item(
-                f"{a.algorithm}  @0x{a.flashbase:08X}",
-                f"编程算法: {a.algorithm}\n起始地址: 0x{a.flashbase:08X}\n区域大小: 0x{a.flashsize:X}",
-            )
-        if self.chip.algooptb:
-            add_item(
-                f"选项: {self.chip.algooptb}",
-                f"选项字节算法: {self.chip.algooptb}",
-            )
-        if entries:
-            self.algo_list.blockSignals(True)
-            self.algo_list.setCurrentRow(0)
-            self.algo_list.blockSignals(False)
-            self._on_algo_selected(0)
+        self._algo_delta = 0
+        row = self._rebuild_algo_list(select)
+        if row >= 0:
+            self._on_algo_selected(row)
         else:
+            self._update_algo_tooltip()
             self._populate_flash_map()
+        self._update_algo_controls_state()
 
     def _on_algo_selected(self, row: int) -> None:
-        if self.chip is None or row < 0 or row >= len(self.chip.algoprog):
+        if self.chip is None:
             return
-        prog = self.chip.algoprog[row]
+        kind, index = self._algo_list_items.get(row, (None, None))
+        if kind == "custom":
+            if self._custom_algo is None or self._custom_algo_path is None:
+                return
+            self._current_prog = None
+            self.algo = self._custom_algo
+            self.algo_name = self._custom_algo_path.name
+            self._update_algo_tooltip()
+            self._populate_flash_map()
+            self._update_algo_controls_state()
+            return
+        if kind != "pack" or not isinstance(index, int):
+            return
+        if index < 0 or index >= len(self.chip.algoprog):
+            return
+        if self._custom_algo is not None or self._custom_algo_path is not None:
+            self._custom_algo = None
+            self._custom_algo_path = None
+            self._custom_algo_chip_key = None
+            self._rebuild_algo_list(("pack", index))
+            self.log("已清除自定义 FLM，切换为 Pack 算法。")
+        prog = self.chip.algoprog[index]
         self._current_prog = prog
         self.algo_name = prog.algorithm
         self.algo = None
@@ -959,13 +1091,116 @@ class MainWindow(QMainWindow):
                 self.log(f"解析 FLM 失败 {self.algo_name}: {exc}")
         else:
             self.log(f"FLM 文件缺失: {self.algo_name}")
+        self._update_algo_tooltip()
         self._populate_flash_map()
+        self._update_algo_controls_state()
+
+    def action_load_custom_flm(self) -> None:
+        self.load_custom_flm()
+
+    def load_custom_flm(self, path: str | Path | None = None) -> bool:
+        """Load a user-supplied FLM file for the currently selected chip."""
+        if self.chip is None:
+            self.log("请先选择芯片，再加载自定义 FLM。")
+            QMessageBox.information(self, "提示", "请先选择芯片。")
+            return False
+        if not self._ensure_idle("加载自定义 FLM"):
+            return False
+        if path is None:
+            selected, _ = QFileDialog.getOpenFileName(
+                self, "加载自定义 FLM 算法", "", FLM_FILE_FILTER
+            )
+            if not selected:
+                return False
+            flm_path = Path(selected)
+        else:
+            flm_path = Path(path)
+        if not flm_path.is_file():
+            msg = f"FLM 文件不存在: {flm_path}"
+            self.log(f"加载自定义 FLM 失败: {msg}")
+            QMessageBox.warning(self, "加载自定义 FLM 失败", msg)
+            return False
+        try:
+            algo = parse_flm(flm_path)
+        except Exception as exc:  # noqa: BLE001
+            msg = f"无法解析 FLM 文件 {flm_path.name}: {exc}"
+            self.log(f"加载自定义 FLM 失败: {msg}")
+            QMessageBox.warning(self, "加载自定义 FLM 失败", msg)
+            return False
+        try:
+            error = validate_custom_algo(algo, self.chip, flm_path)
+        except Exception as exc:  # noqa: BLE001
+            error = f"{flm_path.name}: 校验自定义 FLM 失败: {type(exc).__name__}: {exc}"
+        if error is not None:
+            self.log(f"自定义 FLM 不可用: {error}")
+            QMessageBox.warning(self, "自定义 FLM 不可用", error)
+            return False
+        self._custom_algo = algo
+        self._custom_algo_path = flm_path
+        self._custom_algo_chip_key = (
+            self.chip.vendor, self.chip.series, self.chip.model
+        )
+        row = self._rebuild_algo_list(("custom", None))
+        if row >= 0:
+            self._on_algo_selected(row)
+        else:
+            self._current_prog = None
+            self.algo = algo
+            self.algo_name = flm_path.name
+            self._update_algo_tooltip()
+            self._populate_flash_map()
+            self._update_algo_controls_state()
+        self.log(
+            f"已加载自定义 FLM: {flm_path.name} ({flm_path})，"
+            f"起始地址 0x{algo.start:08X}，大小 {_format_size(algo.size)}，"
+            f"编程粒度 {_format_size(algo.page_size)}，扇区 {len(algo.sectors)} 个"
+        )
+        return True
+
+    def action_restore_default_algo(self) -> None:
+        self.restore_default_algo()
+
+    def restore_default_algo(self) -> bool:
+        if self.chip is None:
+            self.log("请先选择芯片。")
+            QMessageBox.information(self, "提示", "请先选择芯片。")
+            return False
+        had_custom = self._custom_algo is not None
+        self._custom_algo = None
+        self._custom_algo_path = None
+        self._custom_algo_chip_key = None
+        self._load_chip_algorithms()
+        if self.chip.algoprog:
+            prefix = "已清除自定义 FLM，" if had_custom else ""
+            self.log(f"{prefix}当前算法: {self.algo_name}")
+            return True
+        self.log("当前芯片没有可用的 Pack 默认算法。")
+        return False
+
+    def _default_flash_base(self) -> int:
+        if self._custom_algo is not None:
+            return self._custom_algo.start
+        if self.chip is not None and self.chip.algoprog:
+            return self.chip.algoprog[0].flashbase
+        return 0x08000000
 
     def _populate_flash_map(self) -> None:
         chip = self.chip
         self.sector_table.setRowCount(0)
         self._sector_checks = []
         self._algo_delta = 0
+        if self._custom_algo is not None:
+            algo = self._custom_algo
+            self._set_flash_labels(
+                f"0x{algo.start:08X}",
+                _format_size(algo.size),
+                _format_size(algo.page_size) if algo.page_size > 0 else "—",
+                str(len(algo.sectors)),
+            )
+            self.sector_table.setRowCount(len(algo.sectors))
+            for r, sector in enumerate(algo.sectors):
+                self._add_sector_row(r, sector.start, sector.size)
+            return
         if chip is None or not chip.algoprog:
             self._set_flash_labels("—", "—", "—", "0")
             return
@@ -1180,7 +1415,7 @@ class MainWindow(QMainWindow):
             suffix = path.suffix.lower()
             base: int | None = None
             if suffix not in (".hex", ".ihex", ".elf", ".axf"):
-                default = self.chip.algoprog[0].flashbase if self.chip and self.chip.algoprog else 0x08000000
+                default = self._default_flash_base()
                 text, ok = QInputDialog.getText(self, "基地址", "地址（16进制）：", text=f"{default:08X}")
                 if not ok:
                     continue
@@ -1226,7 +1461,7 @@ class MainWindow(QMainWindow):
                 self.log(f"ELF/AXF 加载段: {seg_desc}")
             else:
                 if base is None:
-                    base = self.chip.algoprog[0].flashbase if self.chip and self.chip.algoprog else 0x08000000
+                    base = self._default_flash_base()
                 data = bytearray(path.read_bytes())
                 doc = HexDocument(
                     path=path, filename=path.name, data=data,
@@ -1259,8 +1494,13 @@ class MainWindow(QMainWindow):
         if max_end - min_base <= MAX_DISPLAY_SPAN:
             return img
         kept: list[Segment] = []
-        if self.chip is not None:
+        ranges: list[tuple[int, int]] = []
+        if self._custom_algo is not None:
+            if self._custom_algo.size > 0:
+                ranges = [(self._custom_algo.start, self._custom_algo.size)]
+        elif self.chip is not None:
             ranges = [(p.flashbase, p.flashsize) for p in self.chip.algoprog if p.flashsize > 0]
+        if ranges:
             for seg in img.segments:
                 if any(lo < seg.end and seg.address < lo + size for lo, size in ranges):
                     kept.append(seg)
@@ -1341,7 +1581,7 @@ class MainWindow(QMainWindow):
         try:
             base = 0
             if path.lower().endswith(".bin"):
-                default = self.chip.algoprog[0].flashbase if self.chip and self.chip.algoprog else 0x08000000
+                default = self._default_flash_base()
                 text, ok = QInputDialog.getText(self, "BIN 基地址", "输入 BIN 文件基地址(hex):", text=f"0x{default:08X}")
                 if not ok:
                     return
@@ -1477,7 +1717,7 @@ class MainWindow(QMainWindow):
         if display_start < 0 or display_start + algo.size > 0x100000000:
             QMessageBox.warning(self, "范围错误", "Flash 读取范围超出 32 位地址空间。")
             return
-        prog = self._current_prog
+        prog = None if self._custom_algo is not None else self._current_prog
         if prog is not None and prog.flashsize > 0:
             if display_start < prog.flashbase or display_start + algo.size > prog.flashbase + prog.flashsize:
                 QMessageBox.warning(

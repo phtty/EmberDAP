@@ -1,0 +1,58 @@
+{
+  "schema_version": 2,
+  "id": "opt_mm32general_opt_mm32w0",
+  "adapter": "memory_mapped",
+  "match": {
+    "vendors": [
+      "MindMotion*"
+    ],
+    "families": [
+      "MM32W0 Series"
+    ]
+  },
+  "register_notes": [
+    "由历史资产 assets/json/MM32General_OPT.json 自动转换"
+  ],
+  "option_bytes": [
+    {
+      "name": "RDP",
+      "description": "读保护级别",
+      "width_bits": 8,
+      "offset": "0x0",
+      "stores_complement": true,
+      "fields": [
+        {
+          "name": "RDP",
+          "type": "enum",
+          "bit_range": [
+            7,
+            0
+          ],
+          "default": "0xA5",
+          "description": "",
+          "choices": [
+            {
+              "value": "0xA5",
+              "description": "Level 0 (无保护)"
+            },
+            {
+              "value": "0xBB",
+              "description": "Level 1 (读保护)"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "memory_mapped": {
+    "base_address": "0x1FFFF800",
+    "size_bytes": 2,
+    "program_method": "flm",
+    "erase_with_flm": true,
+    "verify_readback": true,
+    "reset_after_write": true,
+    "reset_delay_ms": 100,
+    "read_source_label": "MindMotion MM32W0 Series 选项字节 @ 0x1FFFF800",
+    "write_result_note": "MindMotion MM32W0 Series 选项字节已通过 FLM 写入并校验。"
+  }
+}

@@ -2,8 +2,8 @@
 
 EmberDAP 是面向 Windows + Linux 的通用 CMSIS-DAP 烧录与调试上位机，
 支持多文件标签页十六进制查看、Flash 烧录/校验/擦除、选项字节与读保护配置、RTT/JScope 等功能。
-芯片数据完全来自用户导入的标准 **CMSIS-Pack（`.pack`）** 与侧载 **Option Profile**，
-不内置任何旧版芯片数据库或历史资产。
+芯片数据来自用户导入的标准 **CMSIS-Pack（`.pack`，导入时提取为精简支持包）** 与
+**Option Profile**（严格 Schema v2）；不内置旧版运行时资产。
 
 ## 功能概览
 
@@ -11,13 +11,15 @@ EmberDAP 是面向 Windows + Linux 的通用 CMSIS-DAP 烧录与调试上位机�
 - ELF/AXF 解析：读取 ARM ELF 的 PT_LOAD 段（物理加载地址 p_paddr / 文件字节），无需输入基地址；跨度过大的 ELF 会按当前芯片 Flash 区域筛选段；编辑后可导出为 HEX/BIN
 - CMSIS-DAP v1/v2 探针连接、SWD/JTAG、DPIDR/CPUID/UID 读取、复位/HALT；探针列表可处理 UID 不可用或重复的情况
 - FLM 烧录算法解析与执行：扇区擦除、整片擦除、编程、校验、读取、烧录；`FlashProgrammer` 自动清除 SCB->CCR 缓存位并在通信失败时自动重连、回滚重放当前扇区页
+- 支持为当前选中芯片加载**自定义 FLM 算法**（适用于 Bootloader + 外部 Flash 地址映射等场景），并可随时恢复 Pack 默认算法
 - 基于 Profile 的选项字节读取/编程与读保护解锁：读取来源/解锁序列由选项适配器定义，支持预置 RDP/FAP/SPC 解锁值
+- 内置 / 兼容 Profile 库：手工精调 Profile + 由历史逆向数据自动转换的 Profile 共 **413** 个（覆盖 93 个厂商、184 个旧选项字节配置），按 `厂商/系列/` 存放
 - 芯片型号搜索（支持 `x` 通配符，如 `F407ZG` 匹配 `STM32F407xG`）与实时候选列表
 - RTT 控制台、JScope 波形、量产多路烧录窗口（多探针 UID 唯一性校验与按行状态）
 - 蓝色浅色主题 / 橙黑深色主题，界面字体与控件自适应高 DPI 和小分辨率屏幕
 - “设置 → 烧录完成后自动复位”可切换烧录/量产完成后是否复位目标（默认开启，持久化到 `flash/auto_reset`）
 - 矢量 Logo（SVG）应用图标与标题栏 Logo，内嵌“帮助 → 开源许可”页面
-- 芯片支持包管理：导入 `.pack`（单文件/目录）、多选移除、刷新、错误展示与已支持型号统计
+- 精简 CMSIS-Pack 管理：导入 `.pack`（单文件/目录）时只提取器件/算法元数据与被引用的 FLM，不保存原始 `.pack`；支持多选移除、刷新、错误展示与已支持型号统计，并自动迁移已有 `.pack`
 
 ## 工程结构
 
@@ -45,8 +47,9 @@ EmberDAP/
 │   │   ├── adapters/           # stm32f4 专用适配器 + memory_mapped / register_sequence 通用适配器
 │   │   ├── bootstrap.py        # 组合根（loader/adapters/registry/database）
 │   │   ├── chip_catalog.py     # PackChipDatabase（查询、能力、Profile/Adapter 解析）
-│   │   ├── cmsis_pack.py       # CMSIS-Pack 加载与 FLM 提取
-│   │   ├── pack_manager.py     # 用户支持包目录管理与数据库缓存
+│   │   ├── cmsis_pack.py       # 精简包 / 直接 .pack 加载（SlimPackLoader/CmsisPackLoader）
+│   │   ├── pack_store.py       # .pack 提取、精简 manifest + 引用 FLM 存储、旧包迁移
+│   │   ├── pack_manager.py     # 用户支持包目录管理、导入/移除/迁移与数据库缓存
 │   │   ├── paths.py            # 用户目录/内置 Profile 路径解析
 │   │   └── registry.py         # 支持包/Profile/Adapter 注册与匹配
 │   └── gui/
@@ -55,28 +58,32 @@ EmberDAP/
 │       ├── theme.py            # 浅色/橙黑主题 QSS 与图标资源
 │       ├── icons.py            # 矢量风格图标
 │       ├── logo.py             # SVG Logo -> HiDPI QPixmap/QIcon
+│       ├── custom_flm.py       # 自定义 FLM 校验与提示信息辅助
 │       ├── resources.py        # README/LICENSE/profiles 等随程序资源定位
 │       ├── probe_utils.py      # 探针列表与安全关闭辅助
 │       ├── rtt_common.py       # RTT 公共常量/解析辅助
 │       ├── license_dialog.py   # 开源许可对话框
 │       └── *_dialog.py         # 选项字节、RTT、JScope、量产、支持包对话框
-├── profiles/                   # 内置选项字节 Profile（Schema v2，按厂商/系列分组）
+├── profiles/                   # 内置 Profile 库（Schema v2，按厂商/系列分组，413 个）
 │   ├── _template.jsonc         # Schema v2 JSONC 模板
-│   ├── README.md               # 目录、pack 对应关系、模板用法
+│   ├── README.md               # 目录、pack 对应关系、模板用法、历史资产转换规则
 │   ├── STMicroelectronics/     # STM32F4（8 个）、STM32H7
 │   ├── ArteryTek/              # AT32F435_437、AT32F45x
-│   └── GigaDevice/             # GD32H7
+│   ├── GigaDevice/             # GD32H7
+│   └── <其他厂商>/<系列>/       # 历史资产自动转换的 opt_*/base_* Profile
 ├── packs/                      # 官方 CMSIS-Pack 支持包（仅本地下载测试，不纳入 git）
 ├── tests/
 │   ├── test_core.py            # 核心单元测试（夹具 pack/FLM + canonical Profile + CLI）
 │   ├── test_runtime.py         # 运行时核心回归测试（firmware/target/flash/dap/flm）
 │   ├── test_support.py         # 支持包/Profile/Adapter 单元测试
+│   ├── test_pack_store.py      # 精简 Pack 提取/迁移/移除/版本保护测试
+│   ├── test_profile_library.py # 全部内置 Profile 严格加载/匹配/冲突/守卫测试
 │   ├── support_fixtures.py     # 隔离 EMBERDAP_HOME/QSettings 与夹具 pack 安装
 │   ├── fixtures/
 │   │   ├── sample-a.bin / sample-b.bin
 │   │   ├── flm/                # 最小真实 FLM（STM32F4xx_1024/512、STM32F40xxx_41xxx_OPT）
 │   │   └── packs/              # 最小 CMSIS-Pack 夹具（PDSC + 上述 FLM）
-│   ├── gui/                    # 离线 GUI 回归/覆盖测试（见 README.md）
+│   ├── gui/                    # 离线 GUI 回归/覆盖测试（含 test_custom_flm.py，见 README.md）
 │   └── hardware/               # 真实目标板硬件验证脚本（Pack 模式，见 README.md）
 ├── scripts/
 │   ├── build.py                # PyInstaller 打包脚本（仅打包 branding + profiles）
@@ -110,6 +117,31 @@ CLI 示例（与 GUI 共用用户支持包目录）：
 - `EMBERDAP_PROFILES` 可覆盖内置 Profile 目录；用户 `profiles/` 始终最后扫描，同 `id` 覆盖内置定义。
 - 未导入任何 `.pack` 时，CLI 的数据库类命令会输出明确中文提示并返回非零，而不是抛出 traceback。
 
+### 自定义 FLM 算法
+
+当芯片只有 Bootloader、应用代码映射到外部 Flash 等需要自定义 FLM 时：
+
+1. 在左侧选择目标芯片（Pack 只用于提供器件/RAM 信息；自定义 FLM 可拥有与 Pack 不同的
+   `DevAddr`，例如外部 QSPI 映射地址 `0x90000000`）。
+2. 点击“烧录算法”区的 **加载自定义 FLM...**，选择 `.flm`/`.FLM` 文件。
+3. 工具会解析 FLM、校验必需符号与芯片 RAM 布局（RAM base/size 取当前芯片），刷新 Flash
+   映射/扇区表；之后擦除、编程、校验与读取 Flash 均使用该自定义算法。
+4. 点击 **恢复默认算法** 或选择列表中的 Pack 算法即可恢复；切换芯片会自动清除自定义算法。
+   自定义 FLM 仅在当前会话内生效，不改写 CMSIS-Pack。
+
+### CMSIS-Pack 精简导入与存储
+
+导入 `.pack` 时只保留应用真正使用的资源，**不再原样复制或保存原始 `.pack`**：
+
+- 保留：PDSC 中的器件目录/内存信息/算法引用，整理为 `manifest.json`；以及被这些设备算法
+  引用的主 Flash FLM、选项字节 FLM（`*_OPT.FLM`/`*_USD.FLM`），存放在 `flm/`。
+- 丢弃：原始 `.pack`、未被任何设备引用的 FLM、SVD、设备头文件/SDK、示例、文档和其他资源。
+- 存储位置：`<用户数据目录>/packs/<pack_id>/manifest.json` + `flm/*.FLM`；同一厂商+包名
+  重新导入或更新版本时原子替换，不会保留旧版本并存。
+- 已有 `packs/` 目录中的旧 `.pack` 会自动迁移为精简目录（校验成功后删除原 `.pack`；失败则
+  保留原包并记录错误；相同/更旧版本不会覆盖更新版本）。
+- 实测本机 106 个支持包（约 226 MiB）精简后约 7.8 MiB（约为原体积 3.3%）。
+
 ## 测试
 
 设置干净的测试环境（不依赖 `PYTHONPATH`、强制 UTF-8 输出）：
@@ -119,12 +151,14 @@ $env:PYTHONPATH = ''
 $env:PYTHONIOENCODING = 'utf-8'
 ```
 
-核心 / 运行时 / 支持包单元测试：
+核心 / 运行时 / 支持包 / 精简 Pack / Profile 库单元测试：
 
 ```powershell
 .\.venv\Scripts\python.exe tests\test_core.py
 .\.venv\Scripts\python.exe tests\test_runtime.py
 .\.venv\Scripts\python.exe tests\test_support.py
+.\.venv\Scripts\python.exe tests\test_pack_store.py
+.\.venv\Scripts\python.exe tests\test_profile_library.py
 # 或
 .\.venv\Scripts\python.exe -m unittest tests.test_core -v
 ```
@@ -138,6 +172,7 @@ GUI 离线回归测试（全部脚本位于 `tests/gui/`，均可直接运行）
 .\.venv\Scripts\python.exe tests\gui\test_combined_ui.py
 .\.venv\Scripts\python.exe tests\gui\test_table_separators.py
 .\.venv\Scripts\python.exe tests\gui\test_support_packs_ui.py
+.\.venv\Scripts\python.exe tests\gui\test_custom_flm.py
 ```
 
 测试夹具完全离线且确定：
@@ -215,9 +250,14 @@ EmberDAP 使用标准 **CMSIS-Pack（`.pack`）** 提供器件/内存/FLM，并�
   `db.obconfig_path(id)` 解析路径；内置 Profile 位于 `profiles/<厂商>/<系列>/`，
   用户 Profile 位于用户数据目录 `profiles/`，同 `id` 覆盖内置定义。
 - 入口：**设置 → 芯片支持包(&P)...**，支持导入单个 `.pack`、导入目录与多选移除；
-  支持包保存在 `%LOCALAPPDATA%\EmberDAP\packs`（Linux 为 `~/.config/emberdap/packs`）。
+  支持包保存在 `%LOCALAPPDATA%\EmberDAP\packs`（Linux 为 `~/.config/emberdap/packs`），
+  每个包为精简目录（`manifest.json` + `flm/`）而非原始 `.pack`。
 - 未导入支持包时可选器件为空并提示导入支持包，**不会回退到旧资产数据**；
-  支持包只提供芯片厂商官方器件/内存/FLM/SVD，仓库不携带厂商 Pack。
+  支持包只提供芯片厂商官方器件/内存/FLM，仓库不携带厂商 Pack；SVD/SDK/文档等不读取不保存。
+- Profile 库：12 个手工验证 Profile + 401 个由历史逆向数据（`chips_db` 与选项字节 JSON）
+  自动转换的 Profile（248 个选项字节 + 60 个系列基础 UID + 93 个厂商基础）。自动转换 Profile
+  使用通用 FLM 写入流程，未逐型号实机验证；详情、修复统计、跳过项与限制见
+  [`profiles/README.md`](profiles/README.md)，使用前请核对芯片手册并做好备份。
 - 社区 Adapter 可通过用户目录 `plugins/` 插件（`register(container)`）或
   `emberdap.adapters` entry point 注入；`SupportRegistry` 也提供
   `register_adapter()` / `register_profile()` 运行时扩展入口。

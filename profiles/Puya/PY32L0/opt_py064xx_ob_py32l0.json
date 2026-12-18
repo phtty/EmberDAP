@@ -1,0 +1,294 @@
+{
+  "schema_version": 2,
+  "id": "opt_py064xx_ob_py32l0",
+  "adapter": "memory_mapped",
+  "match": {
+    "vendors": [
+      "Puya*"
+    ],
+    "families": [
+      "PY32L0 Series"
+    ],
+    "models": [
+      "PY32L020?5*"
+    ]
+  },
+  "register_notes": [
+    "由历史资产 assets/json/PY064xx_OB.json 自动转换"
+  ],
+  "option_bytes": [
+    {
+      "name": "OPTR",
+      "description": "读保护和用户字节配置",
+      "width_bits": 16,
+      "offset": "0x0",
+      "stores_complement": false,
+      "fields": [
+        {
+          "name": "RDP",
+          "type": "enum",
+          "bit_range": [
+            7,
+            0
+          ],
+          "default": "0xAA",
+          "description": "",
+          "choices": [
+            {
+              "value": "0xAA",
+              "description": "Level 0 (无保护)"
+            },
+            {
+              "value": "0xBB",
+              "description": "Level 1 (读保护)"
+            }
+          ]
+        },
+        {
+          "name": "BOR_EN",
+          "type": "bool",
+          "bit_range": [
+            8,
+            8
+          ],
+          "default": "0",
+          "description": "",
+          "choices": [
+            {
+              "value": "0x1",
+              "description": "使能BOR"
+            },
+            {
+              "value": "0x0",
+              "description": "禁能BOR"
+            }
+          ]
+        },
+        {
+          "name": "BOR_LEV",
+          "type": "enum",
+          "bit_range": [
+            11,
+            9
+          ],
+          "default": "0",
+          "description": "",
+          "choices": [
+            {
+              "value": "0x0",
+              "description": "BOR上升阈值1.8V,下降阈值1.7V"
+            },
+            {
+              "value": "0x1",
+              "description": "BOR上升阈值2.0V,下降阈值1.9V"
+            },
+            {
+              "value": "0x2",
+              "description": "BOR上升阈值2.2V,下降阈值2.1V"
+            },
+            {
+              "value": "0x3",
+              "description": "BOR上升阈值2.4V,下降阈值2.3V"
+            },
+            {
+              "value": "0x4",
+              "description": "BOR上升阈值2.6V,下降阈值2.5V"
+            },
+            {
+              "value": "0x5",
+              "description": "BOR上升阈值2.8V,下降阈值2.7V"
+            },
+            {
+              "value": "0x6",
+              "description": "BOR上升阈值3.0V,下降阈值2.9V"
+            },
+            {
+              "value": "0x7",
+              "description": "BOR上升阈值3.2V,下降阈值3.1V"
+            }
+          ]
+        },
+        {
+          "name": "IWDG_SW",
+          "type": "bool",
+          "bit_range": [
+            12,
+            12
+          ],
+          "default": "1",
+          "description": "",
+          "choices": [
+            {
+              "value": "0x1",
+              "description": "软件看门狗"
+            },
+            {
+              "value": "0x0",
+              "description": "硬件看门狗"
+            }
+          ]
+        },
+        {
+          "name": "NRST_SWD_MODE",
+          "type": "enum",
+          "bit_range": [
+            14,
+            13
+          ],
+          "default": "1",
+          "description": "",
+          "choices": [
+            {
+              "value": "0x1",
+              "description": "PC0为NRST，PB6为SWD"
+            },
+            {
+              "value": "0x2",
+              "description": "PC0为GPIO，PB6为SWD"
+            },
+            {
+              "value": "0x3",
+              "description": "PC0为SWD，PB6为GPIO"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "SDKR",
+      "description": "FLASH_SDK地址配置",
+      "width_bits": 16,
+      "offset": "0x2",
+      "stores_complement": false,
+      "fields": [
+        {
+          "name": "SDK_STRT",
+          "type": "integer",
+          "bit_range": [
+            3,
+            0
+          ],
+          "default": "0xF",
+          "description": "",
+          "choices": [
+            {
+              "value": "0xF",
+              "description": "SDK_STRT"
+            }
+          ]
+        },
+        {
+          "name": "SDK_END",
+          "type": "integer",
+          "bit_range": [
+            11,
+            8
+          ],
+          "default": "0",
+          "description": "",
+          "choices": [
+            {
+              "value": "0x0",
+              "description": "SDK_END"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "BTCR",
+      "description": "BOOT控制配置",
+      "width_bits": 16,
+      "offset": "0x4",
+      "stores_complement": false,
+      "fields": [
+        {
+          "name": "BOOT_SIZE",
+          "type": "enum",
+          "bit_range": [
+            2,
+            0
+          ],
+          "default": "0",
+          "description": "",
+          "choices": [
+            {
+              "value": "0x0",
+              "description": "无Load Flash区"
+            },
+            {
+              "value": "0x1",
+              "description": "1KBytes (0x08005C00~0x08005FFF)"
+            },
+            {
+              "value": "0x2",
+              "description": "2KBytes (0x08005800~0x08005FFF)"
+            },
+            {
+              "value": "0x3",
+              "description": "3KBytes (0x08005400~0x08005FFF)"
+            },
+            {
+              "value": "0x4",
+              "description": "4KBytes (0x08005000~0x08005FFF)"
+            }
+          ]
+        },
+        {
+          "name": "BOOT0_nBOOT1",
+          "type": "enum",
+          "bit_range": [
+            15,
+            14
+          ],
+          "default": "0",
+          "description": "",
+          "choices": [
+            {
+              "value": "0x0",
+              "description": "从Main Flash启动"
+            },
+            {
+              "value": "0x1",
+              "description": "从SRAM启动"
+            },
+            {
+              "value": "0x3",
+              "description": "从Load Flash启动"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "WRP",
+      "description": "Flash写保护选项字节配置",
+      "width_bits": 16,
+      "offset": "0x6",
+      "stores_complement": false,
+      "fields": [
+        {
+          "name": "WRP",
+          "type": "integer",
+          "bit_range": [
+            5,
+            0
+          ],
+          "default": "0x3F",
+          "description": ""
+        }
+      ]
+    }
+  ],
+  "memory_mapped": {
+    "base_address": "0x1FFF0080",
+    "size_bytes": 8,
+    "program_method": "flm",
+    "erase_with_flm": true,
+    "verify_readback": true,
+    "reset_after_write": true,
+    "reset_delay_ms": 100,
+    "read_source_label": "Puya PY32L0 Series 选项字节 @ 0x1FFF0080",
+    "write_result_note": "Puya PY32L0 Series 选项字节已通过 FLM 写入并校验。"
+  }
+}

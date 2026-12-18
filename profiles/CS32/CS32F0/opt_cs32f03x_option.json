@@ -1,0 +1,375 @@
+{
+  "schema_version": 2,
+  "id": "opt_cs32f03x_option",
+  "adapter": "memory_mapped",
+  "match": {
+    "vendors": [
+      "CS32*"
+    ],
+    "families": [
+      "CS32F0 Series"
+    ],
+    "models": [
+      "CS32F030C8T6*",
+      "CS32F030C8T6RA*",
+      "CS32F030F6P6*",
+      "CS32F030F6P6RA*",
+      "CS32F030K6T6*",
+      "CS32F030K8U6*",
+      "CS32F031C6T6*",
+      "CS32F031C8T6*",
+      "CS32F031E6Y6*",
+      "CS32F031G6U6*",
+      "CS32F031G8U6RA*",
+      "CS32F031K6U6*",
+      "CS32F031K8S6RA*",
+      "CS32F031K8U6*",
+      "CS32F031K8U6RA*",
+      "CS32F031K8V6RA*",
+      "CS32F035K6U6*",
+      "CS32F036F6P7*",
+      "CS32F036G6U7*",
+      "CS32F036K6T7*",
+      "CS32F036K6U7*"
+    ]
+  },
+  "register_notes": [
+    "由历史资产 assets/json/CS32F03x_OPTION.json 自动转换"
+  ],
+  "option_bytes": [
+    {
+      "name": "RDP",
+      "description": "读保护级别",
+      "width_bits": 8,
+      "offset": "0x0",
+      "stores_complement": true,
+      "fields": [
+        {
+          "name": "RDP",
+          "type": "enum",
+          "bit_range": [
+            7,
+            0
+          ],
+          "default": "0xAA",
+          "description": "",
+          "choices": [
+            {
+              "value": "0xAA",
+              "description": "Level 0 (无保护)"
+            },
+            {
+              "value": "0xBB",
+              "description": "Level 1 (读保护)"
+            },
+            {
+              "value": "0xCC",
+              "description": "Level 2 (完全保护)"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "USER",
+      "description": "用户配置字节",
+      "width_bits": 8,
+      "offset": "0x2",
+      "stores_complement": true,
+      "fields": [
+        {
+          "name": "FWDT_AO",
+          "type": "bool",
+          "bit_range": [
+            0,
+            0
+          ],
+          "default": "1",
+          "description": "",
+          "choices": [
+            {
+              "value": "0x1",
+              "description": "软件看门狗"
+            },
+            {
+              "value": "0x0",
+              "description": "硬件看门狗"
+            }
+          ]
+        },
+        {
+          "name": "nRST_DSM",
+          "type": "bool",
+          "bit_range": [
+            1,
+            1
+          ],
+          "default": "1",
+          "description": "",
+          "choices": [
+            {
+              "value": "0x1",
+              "description": "进入深度睡眠模式不产生复位"
+            },
+            {
+              "value": "0x0",
+              "description": "当进入深度睡眠模式产生复位"
+            }
+          ]
+        },
+        {
+          "name": "nRST_PWD",
+          "type": "bool",
+          "bit_range": [
+            2,
+            2
+          ],
+          "default": "1",
+          "description": "",
+          "choices": [
+            {
+              "value": "0x1",
+              "description": "进入掉电模式不产生复位"
+            },
+            {
+              "value": "0x0",
+              "description": "当进入掉电模式产生复位"
+            }
+          ]
+        },
+        {
+          "name": "nBOOT1",
+          "type": "bool",
+          "bit_range": [
+            4,
+            4
+          ],
+          "default": "1",
+          "description": "",
+          "choices": [
+            {
+              "value": "0x1",
+              "description": "高"
+            },
+            {
+              "value": "0x0",
+              "description": "低"
+            }
+          ]
+        },
+        {
+          "name": "VDDA_DET",
+          "type": "bool",
+          "bit_range": [
+            5,
+            5
+          ],
+          "default": "1",
+          "description": "",
+          "choices": [
+            {
+              "value": "0x1",
+              "description": "使能VDDA检测"
+            },
+            {
+              "value": "0x0",
+              "description": "禁能VDDA检测"
+            }
+          ]
+        },
+        {
+          "name": "RAM_PCHK",
+          "type": "bool",
+          "bit_range": [
+            6,
+            6
+          ],
+          "default": "1",
+          "description": "",
+          "choices": [
+            {
+              "value": "0x1",
+              "description": "禁能RAM校检查验"
+            },
+            {
+              "value": "0x0",
+              "description": "使能RAM校验检查"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "DATA0",
+      "description": "用户数据0",
+      "width_bits": 8,
+      "offset": "0x4",
+      "stores_complement": true,
+      "fields": [
+        {
+          "name": "DATA0",
+          "type": "integer",
+          "bit_range": [
+            7,
+            0
+          ],
+          "default": "0xFF",
+          "description": "",
+          "choices": [
+            {
+              "value": "0xFF",
+              "description": "用户数据"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "DATA1",
+      "description": "用户数据1",
+      "width_bits": 8,
+      "offset": "0x6",
+      "stores_complement": true,
+      "fields": [
+        {
+          "name": "DATA0_2",
+          "type": "integer",
+          "bit_range": [
+            7,
+            0
+          ],
+          "default": "0xFF",
+          "description": "",
+          "choices": [
+            {
+              "value": "0xFF",
+              "description": "用户数据"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "WPR0",
+      "description": "Flash写保护选项字节0",
+      "width_bits": 8,
+      "offset": "0x8",
+      "stores_complement": true,
+      "fields": [
+        {
+          "name": "WPR0",
+          "type": "integer",
+          "bit_range": [
+            7,
+            0
+          ],
+          "default": "0xFF",
+          "description": "",
+          "choices": [
+            {
+              "value": "0xFF",
+              "description": "写保护选项字节"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "WPR1",
+      "description": "Flash写保护选项字节1",
+      "width_bits": 8,
+      "offset": "0xA",
+      "stores_complement": true,
+      "fields": [
+        {
+          "name": "WPR1",
+          "type": "integer",
+          "bit_range": [
+            7,
+            0
+          ],
+          "default": "0xFF",
+          "description": "",
+          "choices": [
+            {
+              "value": "0xFF",
+              "description": "写保护选项字节"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "WPR2",
+      "description": "Flash写保护选项字节2",
+      "width_bits": 8,
+      "offset": "0xC",
+      "stores_complement": true,
+      "fields": [
+        {
+          "name": "WPR2",
+          "type": "integer",
+          "bit_range": [
+            7,
+            0
+          ],
+          "default": "0xFF",
+          "description": "",
+          "choices": [
+            {
+              "value": "0xFF",
+              "description": "写保护选项字节"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "WPR3",
+      "description": "Flash写保护选项字节3",
+      "width_bits": 8,
+      "offset": "0xE",
+      "stores_complement": true,
+      "fields": [
+        {
+          "name": "WPR3",
+          "type": "integer",
+          "bit_range": [
+            7,
+            0
+          ],
+          "default": "0xFF",
+          "description": "",
+          "choices": [
+            {
+              "value": "0xFF",
+              "description": "写保护选项字节"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "memory_mapped": {
+    "base_address": "0x1FFFF800",
+    "size_bytes": 16,
+    "program_method": "flm",
+    "erase_with_flm": true,
+    "verify_readback": true,
+    "reset_after_write": true,
+    "reset_delay_ms": 100,
+    "read_source_label": "CS32 CS32F0 Series 选项字节 @ 0x1FFFF800",
+    "write_result_note": "CS32 CS32F0 Series 选项字节已通过 FLM 写入并校验。",
+    "guards": [
+      {
+        "kind": "field",
+        "field": "RDP",
+        "source": "both",
+        "values": [
+          "0xCC"
+        ],
+        "message": "拒绝写入 RDP 的不可恢复保护值（Level 2/完全保护），该操作可能导致芯片永久锁死"
+      }
+    ]
+  }
+}

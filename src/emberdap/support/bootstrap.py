@@ -14,6 +14,7 @@ from .chip_catalog import PackChipDatabase
 from .cmsis_pack import CmsisPackLoader
 from .container import Container
 from .interfaces import OptionByteAdapter, SupportPackLoader
+from .pack_store import iter_slim_packs, migrate_legacy_packs
 from .paths import effective_profile_dirs, pack_cache_dir, user_packs_dir
 from .registry import SupportRegistry
 
@@ -46,7 +47,11 @@ def build_registry(
     adapters = container.resolve_all(OptionByteAdapter)
     dirs = effective_profile_dirs(profile_dirs)
     packs_dir = Path(packs_dir) if packs_dir is not None else user_packs_dir()
-    pack_paths = sorted(packs_dir.glob("*.pack")) if packs_dir.is_dir() else []
+    migration_errors: list[tuple[str, str]] = []
+    pack_paths: list[Path] = []
+    if packs_dir.is_dir():
+        migration_errors = migrate_legacy_packs(packs_dir)
+        pack_paths = iter_slim_packs(packs_dir)
     registry = SupportRegistry.from_directories(
         loaders=loaders,
         adapters=adapters,
@@ -54,6 +59,8 @@ def build_registry(
         pack_paths=pack_paths,
         cache_dir=Path(cache_dir) if cache_dir is not None else pack_cache_dir(),
     )
+    if migration_errors:
+        registry.errors.extend(migration_errors)
     registry.plugin_errors = list(container.metadata.get("plugin_errors", []))
     return registry
 

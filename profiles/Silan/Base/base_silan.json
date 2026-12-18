@@ -1,0 +1,13 @@
+{
+  "schema_version": 2,
+  "id": "base_silan",
+  "match": {
+    "vendors": [
+      "Silan*"
+    ]
+  },
+  "register_notes": [
+    "厂商基础 Profile：无选项字节定义，提供基础烧录/读取支持。",
+    "由历史资产 chips_db.json 的厂商 Silan(士兰微) 自动转换"
+  ]
+}

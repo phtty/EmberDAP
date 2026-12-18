@@ -1,0 +1,13 @@
+{
+  "schema_version": 2,
+  "id": "base_pai_ic",
+  "match": {
+    "vendors": [
+      "PAI-IC*"
+    ]
+  },
+  "register_notes": [
+    "厂商基础 Profile：无选项字节定义，提供基础烧录/读取支持。",
+    "由历史资产 chips_db.json 的厂商 PAI-IC(澎湃微) 自动转换"
+  ]
+}

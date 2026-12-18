@@ -1,0 +1,686 @@
+{
+  "schema_version": 2,
+  "id": "opt_lcm32f037_opt",
+  "adapter": "memory_mapped",
+  "match": {
+    "vendors": [
+      "Linsynix*"
+    ],
+    "families": [
+      "LCM32F0 Series"
+    ],
+    "models": [
+      "LCM32F037*"
+    ]
+  },
+  "uid": {
+    "address": "0x1FFFF5B0",
+    "length_bytes": 16
+  },
+  "register_notes": [
+    "由历史资产 assets/json/LCM32F037_OPT.json 自动转换"
+  ],
+  "option_bytes": [
+    {
+      "name": "USER",
+      "description": "用户配置字节",
+      "width_bits": 8,
+      "offset": "0x0",
+      "stores_complement": true,
+      "fields": [
+        {
+          "name": "nBOOT0",
+          "type": "bool",
+          "bit_range": [
+            0,
+            0
+          ],
+          "default": "1",
+          "description": "",
+          "choices": [
+            {
+              "value": "0x1",
+              "description": "高"
+            },
+            {
+              "value": "0x0",
+              "description": "低"
+            }
+          ]
+        },
+        {
+          "name": "nBOOT1",
+          "type": "bool",
+          "bit_range": [
+            1,
+            1
+          ],
+          "default": "1",
+          "description": "",
+          "choices": [
+            {
+              "value": "0x1",
+              "description": "高"
+            },
+            {
+              "value": "0x0",
+              "description": "低"
+            }
+          ]
+        },
+        {
+          "name": "BOOT_SEL",
+          "type": "bool",
+          "bit_range": [
+            2,
+            2
+          ],
+          "default": "0",
+          "description": "",
+          "choices": [
+            {
+              "value": "0x1",
+              "description": "BOOT0信号通过BOOT0管脚赋值"
+            },
+            {
+              "value": "0x0",
+              "description": "BOOT0信号由选项字节的nBOOT0位确定"
+            }
+          ]
+        },
+        {
+          "name": "WDG_SW",
+          "type": "bool",
+          "bit_range": [
+            3,
+            3
+          ],
+          "default": "1",
+          "description": "",
+          "choices": [
+            {
+              "value": "0x1",
+              "description": "软件配置看门狗"
+            },
+            {
+              "value": "0x0",
+              "description": "硬件配置看门狗"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "DATA0",
+      "description": "用户数据0",
+      "width_bits": 8,
+      "offset": "0x2",
+      "stores_complement": true,
+      "fields": [
+        {
+          "name": "DATA0",
+          "type": "integer",
+          "bit_range": [
+            7,
+            0
+          ],
+          "default": "0xFF",
+          "description": "",
+          "choices": [
+            {
+              "value": "0xFF",
+              "description": "用户数据"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "DATA1",
+      "description": "用户数据1",
+      "width_bits": 8,
+      "offset": "0x4",
+      "stores_complement": true,
+      "fields": [
+        {
+          "name": "DATA0_2",
+          "type": "integer",
+          "bit_range": [
+            7,
+            0
+          ],
+          "default": "0xFF",
+          "description": "",
+          "choices": [
+            {
+              "value": "0xFF",
+              "description": "用户数据"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "DATA2",
+      "description": "用户数据2",
+      "width_bits": 8,
+      "offset": "0x6",
+      "stores_complement": true,
+      "fields": [
+        {
+          "name": "DATA2",
+          "type": "integer",
+          "bit_range": [
+            7,
+            0
+          ],
+          "default": "0xFF",
+          "description": "",
+          "choices": [
+            {
+              "value": "0xFF",
+              "description": "用户数据"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "WPR0",
+      "description": "Flash写保护选项字节0",
+      "width_bits": 8,
+      "offset": "0x8",
+      "stores_complement": true,
+      "fields": [
+        {
+          "name": "WPR0",
+          "type": "integer",
+          "bit_range": [
+            7,
+            0
+          ],
+          "default": "0xFF",
+          "description": "",
+          "choices": [
+            {
+              "value": "0xFF",
+              "description": "写保护选项字节"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "WPR1",
+      "description": "Flash写保护选项字节1",
+      "width_bits": 8,
+      "offset": "0xA",
+      "stores_complement": true,
+      "fields": [
+        {
+          "name": "WPR1",
+          "type": "integer",
+          "bit_range": [
+            7,
+            0
+          ],
+          "default": "0xFF",
+          "description": "",
+          "choices": [
+            {
+              "value": "0xFF",
+              "description": "写保护选项字节"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "WPR2",
+      "description": "Flash写保护选项字节2",
+      "width_bits": 8,
+      "offset": "0xC",
+      "stores_complement": true,
+      "fields": [
+        {
+          "name": "WPR2",
+          "type": "integer",
+          "bit_range": [
+            7,
+            0
+          ],
+          "default": "0xFF",
+          "description": "",
+          "choices": [
+            {
+              "value": "0xFF",
+              "description": "写保护选项字节"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "WPR3",
+      "description": "Flash写保护选项字节3",
+      "width_bits": 8,
+      "offset": "0xE",
+      "stores_complement": true,
+      "fields": [
+        {
+          "name": "WPR3",
+          "type": "integer",
+          "bit_range": [
+            7,
+            0
+          ],
+          "default": "0xFF",
+          "description": "",
+          "choices": [
+            {
+              "value": "0xFF",
+              "description": "写保护选项字节"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "RDP0",
+      "description": "读保护级别",
+      "width_bits": 8,
+      "offset": "0x10",
+      "stores_complement": true,
+      "fields": [
+        {
+          "name": "RDP0",
+          "type": "enum",
+          "bit_range": [
+            7,
+            0
+          ],
+          "default": "0xAA",
+          "description": "",
+          "choices": [
+            {
+              "value": "0xAA",
+              "description": "Level 0 (FLASH存储单元0无保护)"
+            },
+            {
+              "value": "0xBB",
+              "description": "Level 1 (FLASH存储单元0读保护)"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "RDP1",
+      "description": "读保护级别",
+      "width_bits": 8,
+      "offset": "0x12",
+      "stores_complement": true,
+      "fields": [
+        {
+          "name": "RDP1",
+          "type": "enum",
+          "bit_range": [
+            7,
+            0
+          ],
+          "default": "0xAA",
+          "description": "",
+          "choices": [
+            {
+              "value": "0xAA",
+              "description": "Level 0 (FLASH存储单元1无保护)"
+            },
+            {
+              "value": "0xBB",
+              "description": "Level 1 (FLASH存储单元1读保护)"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "RDP2",
+      "description": "读保护级别",
+      "width_bits": 8,
+      "offset": "0x14",
+      "stores_complement": true,
+      "fields": [
+        {
+          "name": "RDP2",
+          "type": "enum",
+          "bit_range": [
+            7,
+            0
+          ],
+          "default": "0xAA",
+          "description": "",
+          "choices": [
+            {
+              "value": "0xAA",
+              "description": "Level 0 (FLASH存储单元2无保护)"
+            },
+            {
+              "value": "0xBB",
+              "description": "Level 1 (FLASH存储单元2读保护)"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "RDP3",
+      "description": "读保护级别",
+      "width_bits": 8,
+      "offset": "0x16",
+      "stores_complement": true,
+      "fields": [
+        {
+          "name": "RDP3",
+          "type": "enum",
+          "bit_range": [
+            7,
+            0
+          ],
+          "default": "0xAA",
+          "description": "",
+          "choices": [
+            {
+              "value": "0xAA",
+              "description": "Level 0 (FLASH存储单元3无保护)"
+            },
+            {
+              "value": "0xBB",
+              "description": "Level 1 (FLASH存储单元3读保护)"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "RDP4",
+      "description": "读保护级别",
+      "width_bits": 8,
+      "offset": "0x18",
+      "stores_complement": true,
+      "fields": [
+        {
+          "name": "RDP4",
+          "type": "enum",
+          "bit_range": [
+            7,
+            0
+          ],
+          "default": "0xAA",
+          "description": "",
+          "choices": [
+            {
+              "value": "0xAA",
+              "description": "Level 0 (FLASH存储单元4无保护)"
+            },
+            {
+              "value": "0xBB",
+              "description": "Level 1 (FLASH存储单元4读保护)"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "RDP5",
+      "description": "读保护级别",
+      "width_bits": 8,
+      "offset": "0x1A",
+      "stores_complement": true,
+      "fields": [
+        {
+          "name": "RDP5",
+          "type": "enum",
+          "bit_range": [
+            7,
+            0
+          ],
+          "default": "0xAA",
+          "description": "",
+          "choices": [
+            {
+              "value": "0xAA",
+              "description": "Level 0 (FLASH存储单元5无保护)"
+            },
+            {
+              "value": "0xBB",
+              "description": "Level 1 (FLASH存储单元5读保护)"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "RDP6",
+      "description": "读保护级别",
+      "width_bits": 8,
+      "offset": "0x1C",
+      "stores_complement": true,
+      "fields": [
+        {
+          "name": "RDP6",
+          "type": "enum",
+          "bit_range": [
+            7,
+            0
+          ],
+          "default": "0xAA",
+          "description": "",
+          "choices": [
+            {
+              "value": "0xAA",
+              "description": "Level 0 (FLASH存储单元6无保护)"
+            },
+            {
+              "value": "0xBB",
+              "description": "Level 1 (FLASH存储单元6读保护)"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "RDP7",
+      "description": "读保护级别",
+      "width_bits": 8,
+      "offset": "0x1E",
+      "stores_complement": true,
+      "fields": [
+        {
+          "name": "RDP7",
+          "type": "enum",
+          "bit_range": [
+            7,
+            0
+          ],
+          "default": "0xAA",
+          "description": "",
+          "choices": [
+            {
+              "value": "0xAA",
+              "description": "Level 0 (FLASH存储单元7无保护)"
+            },
+            {
+              "value": "0xBB",
+              "description": "Level 1 (FLASH存储单元7读保护)"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "RDP8",
+      "description": "读保护级别",
+      "width_bits": 8,
+      "offset": "0x20",
+      "stores_complement": true,
+      "fields": [
+        {
+          "name": "RDP8",
+          "type": "enum",
+          "bit_range": [
+            7,
+            0
+          ],
+          "default": "0xFF",
+          "description": "",
+          "choices": [
+            {
+              "value": "0xFF",
+              "description": "不开启读保护2"
+            },
+            {
+              "value": "0xCC",
+              "description": "当RDP8到RDP11都为0xCC时开启全片读保护等级2（注意：慎用，此等级读保护开启后将使芯片彻底锁死！）"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "RDP9",
+      "description": "读保护级别",
+      "width_bits": 8,
+      "offset": "0x22",
+      "stores_complement": true,
+      "fields": [
+        {
+          "name": "RDP9",
+          "type": "enum",
+          "bit_range": [
+            7,
+            0
+          ],
+          "default": "0xFF",
+          "description": "",
+          "choices": [
+            {
+              "value": "0xFF",
+              "description": "不开启读保护2"
+            },
+            {
+              "value": "0xCC",
+              "description": "当RDP8到RDP11都为0xCC时开启全片读保护等级2（注意：慎用，此等级读保护开启后将使芯片彻底锁死！）"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "RDP10",
+      "description": "读保护级别",
+      "width_bits": 8,
+      "offset": "0x24",
+      "stores_complement": true,
+      "fields": [
+        {
+          "name": "RDP10",
+          "type": "enum",
+          "bit_range": [
+            7,
+            0
+          ],
+          "default": "0xFF",
+          "description": "",
+          "choices": [
+            {
+              "value": "0xFF",
+              "description": "不开启读保护2"
+            },
+            {
+              "value": "0xCC",
+              "description": "当RDP8到RDP11都为0xCC时开启全片读保护等级2（注意：慎用，此等级读保护开启后将使芯片彻底锁死！）"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "RDP11",
+      "description": "读保护级别",
+      "width_bits": 8,
+      "offset": "0x26",
+      "stores_complement": true,
+      "fields": [
+        {
+          "name": "RDP11",
+          "type": "enum",
+          "bit_range": [
+            7,
+            0
+          ],
+          "default": "0xFF",
+          "description": "",
+          "choices": [
+            {
+              "value": "0xFF",
+              "description": "不开启读保护2"
+            },
+            {
+              "value": "0xCC",
+              "description": "当RDP8到RDP11都为0xCC时开启全片读保护等级2（注意：慎用，此等级读保护开启后将使芯片彻底锁死！）"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "memory_mapped": {
+    "base_address": "0x1FFFF600",
+    "size_bytes": 40,
+    "program_method": "flm",
+    "erase_with_flm": true,
+    "verify_readback": true,
+    "reset_after_write": true,
+    "reset_delay_ms": 100,
+    "read_source_label": "Linsynix LCM32F0 Series 选项字节 @ 0x1FFFF600",
+    "write_result_note": "Linsynix LCM32F0 Series 选项字节已通过 FLM 写入并校验。",
+    "guards": [
+      {
+        "kind": "field",
+        "field": "RDP8",
+        "source": "both",
+        "values": [
+          "0xCC"
+        ],
+        "message": "拒绝写入 RDP8 的不可恢复保护值（Level 2/完全保护），该操作可能导致芯片永久锁死"
+      },
+      {
+        "kind": "field",
+        "field": "RDP9",
+        "source": "both",
+        "values": [
+          "0xCC"
+        ],
+        "message": "拒绝写入 RDP9 的不可恢复保护值（Level 2/完全保护），该操作可能导致芯片永久锁死"
+      },
+      {
+        "kind": "field",
+        "field": "RDP10",
+        "source": "both",
+        "values": [
+          "0xCC"
+        ],
+        "message": "拒绝写入 RDP10 的不可恢复保护值（Level 2/完全保护），该操作可能导致芯片永久锁死"
+      },
+      {
+        "kind": "field",
+        "field": "RDP11",
+        "source": "both",
+        "values": [
+          "0xCC"
+        ],
+        "message": "拒绝写入 RDP11 的不可恢复保护值（Level 2/完全保护），该操作可能导致芯片永久锁死"
+      }
+    ]
+  }
+}

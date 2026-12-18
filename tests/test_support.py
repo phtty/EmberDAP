@@ -67,6 +67,22 @@ from emberdap.support.plugins import load_adapter_plugins
 from emberdap.support.registry import SupportRegistry
 
 
+_CURATED_PROFILE_FILES = [
+    "STMicroelectronics/STM32F4/stm32f4_STM32F401xx_OPT.json",
+    "STMicroelectronics/STM32F4/stm32f4_STM32F40xxx_41xxx_OPT.json",
+    "STMicroelectronics/STM32F4/stm32f4_STM32F410xx_412xx_OPT.json",
+    "STMicroelectronics/STM32F4/stm32f4_STM32F411xx_OPT.json",
+    "STMicroelectronics/STM32F4/stm32f4_STM32F413xx_423xx_OPT.json",
+    "STMicroelectronics/STM32F4/stm32f4_STM32F42xxx_43xxx_OPT.json",
+    "STMicroelectronics/STM32F4/stm32f4_STM32F446xx_OPT.json",
+    "STMicroelectronics/STM32F4/stm32f4_STM32F469xx_479xx_OPT.json",
+    "STMicroelectronics/STM32H7/stm32h7_opt.json",
+    "ArteryTek/AT32F435_437/at32f437_usd.json",
+    "ArteryTek/AT32F45x/at32f455_usd.json",
+    "GigaDevice/GD32H7/gd32h7_opt.json",
+]
+
+
 def _demo_chip(vendor="TestVendor", family="TESTFAM", series="TEST Series",
                model="TESTCHIP1", **extra) -> ChipInfo:
     return ChipInfo(
@@ -928,9 +944,13 @@ class ProfileSchemaV2Tests(unittest.TestCase, _RejectMixin):
                 [], [], [ROOT / "profiles"], [], Path(td) / "cache",
             )
             names = [p.path.name for p in reg.profiles]
-            self.assertEqual(len(names), 12)
             self.assertNotIn("_template.jsonc", names)
-            self.assertEqual(len(names), len(set(names)))
+            rels = {
+                p.path.resolve().relative_to((ROOT / "profiles").resolve()).as_posix()
+                for p in reg.profiles
+            }
+            self.assertTrue(set(_CURATED_PROFILE_FILES) <= rels)
+            self.assertEqual(len(reg.profiles), len({p.id for p in reg.profiles}))
             self.assertEqual(reg.errors, [])
 
     def test_builtin_profile_layout_packs_and_canonical_keys(self):
@@ -967,24 +987,34 @@ class ProfileSchemaV2Tests(unittest.TestCase, _RejectMixin):
             p.relative_to(profiles_dir).as_posix()
             for p in iter_profile_files(profiles_dir)
         ]
-        expected_paths = sorted(
+        curated_paths = sorted(
             f"{folder}/{name}" for folder, names in expected.items() for name in names
         )
-        self.assertEqual(sorted(actual), expected_paths)
-        self.assertEqual(len(actual), len({Path(p).name for p in actual}))
+        self.assertTrue(set(curated_paths) <= set(actual))
+        self.assertEqual(len(actual), len(set(actual)))
+        with tempfile.TemporaryDirectory() as td:
+            reg = SupportRegistry.from_directories(
+                [], [], [profiles_dir], [], Path(td) / "cache",
+            )
+            self.assertEqual(reg.errors, [])
+            self.assertEqual(len(reg.profiles), len(actual))
+            ids = [p.id for p in reg.profiles]
+            self.assertEqual(len(ids), len(set(ids)))
         for rel in actual:
             folder = str(Path(rel).parent).replace("\\", "/")
             path = profiles_dir / rel
             prof = load_option_config(path)
             self.assertEqual(prof.schema_version, 2, rel)
-            self.assertEqual(prof.id, path.stem, rel)
-            self.assertEqual(prof.packs, expected_packs[folder], rel)
+            if rel not in set(curated_paths):
+                continue
             raw = json.loads(path.read_text(encoding="utf-8"))
             self.assertEqual(raw["schema_version"], 2, rel)
-            self.assertEqual(raw["packs"], expected_packs[folder], rel)
-            self.assertNotIn("mask", raw, rel)
             self.assertEqual(set(raw["match"]) <= {"vendors", "families", "models"},
                              True, rel)
+            self.assertEqual(prof.id, path.stem, rel)
+            self.assertEqual(prof.packs, expected_packs[folder], rel)
+            self.assertEqual(raw["packs"], expected_packs[folder], rel)
+            self.assertNotIn("mask", raw, rel)
             self.assertEqual(set(raw["uid"]), {"address", "length_bytes"}, rel)
             if prof.adapter_id == "stm32f4":
                 self.assertGreater(prof.address, 0, rel)

@@ -43,6 +43,7 @@ import json
 import os
 import re
 from dataclasses import dataclass, field
+from functools import lru_cache
 from pathlib import Path
 from typing import Any
 
@@ -51,6 +52,22 @@ PROFILE_SUFFIXES = (".json", ".jsonc")
 
 _FIELD_TYPES = ("enum", "bool", "integer")
 _ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]*$")
+
+
+@lru_cache(maxsize=8192)
+def _glob_regex(pattern: str) -> re.Pattern[str]:
+    return re.compile(fnmatch.translate(pattern), re.IGNORECASE)
+
+
+def _match_any_pattern(patterns: list[str], candidates: tuple[str, ...]) -> bool:
+    if not patterns:
+        return True
+    for pattern in patterns:
+        regex = _glob_regex(str(pattern).lower())
+        for candidate in candidates:
+            if regex.match(str(candidate).lower()):
+                return True
+    return False
 
 _TOP_KEYS = {
     "schema_version", "id", "packs", "adapter", "match", "uid", "ap",
@@ -333,34 +350,38 @@ class OptionConfig:
     def matches(self, chip: Any) -> bool:
         """Return True if this profile matches a chip (canonical match keys)."""
         match = self.match or {}
-        vendors = match.get("vendors", [])
-        families = match.get("families", [])
-        models = match.get("models", [])
-        if not (vendors or families or models):
+        if not any(match.get(k) for k in ("vendors", "families", "models")):
             return False
+        return (
+            self.matches_vendor(chip)
+            and self.matches_family(chip)
+            and self.matches_model(chip)
+        )
 
-        def _any(patterns: list[str], candidates: list[str]) -> bool:
-            if not patterns:
-                return True
-            for pat in patterns:
-                p = str(pat).lower()
-                for cand in candidates:
-                    if fnmatch.fnmatch(str(cand).lower(), p):
-                        return True
-            return False
-
+    def matches_vendor(self, chip: Any) -> bool:
+        """Match only the vendor portion of ``match`` (fast pre-filter)."""
+        match = self.match or {}
         vendor_name = str(getattr(chip, "vendor", "") or "")
         vendor_short = str(getattr(chip, "vendor_name", vendor_name) or vendor_name)
+        return _match_any_pattern(
+            match.get("vendors", []), (vendor_name, vendor_short)
+        )
+
+    def matches_family(self, chip: Any) -> bool:
+        """Match only the family/series portion of ``match``."""
+        match = self.match or {}
         series = str(getattr(chip, "series", "") or "")
         family = str(getattr(chip, "family", "") or "")
+        return _match_any_pattern(
+            match.get("families", []),
+            (series, family, f"{series} {family}"),
+        )
+
+    def matches_model(self, chip: Any) -> bool:
+        """Match only the model portion of ``match``."""
+        match = self.match or {}
         model = str(getattr(chip, "model", "") or "")
-        if not _any(vendors, [vendor_name, vendor_short]):
-            return False
-        if not _any(families, [series, family, f"{series} {family}"]):
-            return False
-        if not _any(models, [model]):
-            return False
-        return True
+        return _match_any_pattern(match.get("models", []), (model,))
 
 
 # ---------------------------------------------------------------------------

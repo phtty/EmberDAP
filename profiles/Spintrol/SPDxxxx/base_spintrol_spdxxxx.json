@@ -1,0 +1,20 @@
+{
+  "schema_version": 2,
+  "id": "base_spintrol_spdxxxx",
+  "match": {
+    "vendors": [
+      "Spintrol*"
+    ],
+    "families": [
+      "SPDxxxx Series"
+    ]
+  },
+  "uid": {
+    "address": "0x40000000",
+    "length_bytes": 16
+  },
+  "register_notes": [
+    "系列基础 Profile：无选项字节定义，提供 UID/基础烧录支持。",
+    "由历史资产 chips_db.json 的 Spintrol(旋智) / SPDxxxx Series 自动转换"
+  ]
+}

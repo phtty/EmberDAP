@@ -1,0 +1,418 @@
+{
+  "schema_version": 2,
+  "id": "opt_stm32f0x1_0x2_0x8_opt",
+  "adapter": "memory_mapped",
+  "match": {
+    "vendors": [
+      "STM32*"
+    ],
+    "families": [
+      "STM32F0 Series"
+    ],
+    "models": [
+      "STM32F031?4*",
+      "STM32F031?6*",
+      "STM32F038?6*",
+      "STM32F042?4*",
+      "STM32F042?6*",
+      "STM32F048?6*",
+      "STM32F051?4*",
+      "STM32F051?6*",
+      "STM32F051?8*",
+      "STM32F058?8*",
+      "STM32F071?8*",
+      "STM32F071CB*",
+      "STM32F071RB*",
+      "STM32F071VB*",
+      "STM32F072?8*",
+      "STM32F072?B*",
+      "STM32F078?B*",
+      "STM32F091?B*",
+      "STM32F091?C*",
+      "STM32F098?C*"
+    ]
+  },
+  "uid": {
+    "address": "0x1FFFF7AC",
+    "length_bytes": 12
+  },
+  "register_notes": [
+    "由历史资产 assets/json/STM32F0x1_0x2_0x8_OPT.json 自动转换"
+  ],
+  "option_bytes": [
+    {
+      "name": "RDP",
+      "description": "读保护级别",
+      "width_bits": 8,
+      "offset": "0x0",
+      "stores_complement": true,
+      "fields": [
+        {
+          "name": "RDP",
+          "type": "enum",
+          "bit_range": [
+            7,
+            0
+          ],
+          "default": "0xAA",
+          "description": "",
+          "choices": [
+            {
+              "value": "0xAA",
+              "description": "Level 0 (无保护)"
+            },
+            {
+              "value": "0xBB",
+              "description": "Level 1 (读保护)"
+            },
+            {
+              "value": "0xCC",
+              "description": "Level 2 (完全保护)"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "USER",
+      "description": "用户配置字节",
+      "width_bits": 8,
+      "offset": "0x2",
+      "stores_complement": true,
+      "fields": [
+        {
+          "name": "WDG_SW",
+          "type": "bool",
+          "bit_range": [
+            0,
+            0
+          ],
+          "default": "1",
+          "description": "",
+          "choices": [
+            {
+              "value": "0x1",
+              "description": "IWDG软件看门狗"
+            },
+            {
+              "value": "0x0",
+              "description": "IWDG硬件看门狗"
+            }
+          ]
+        },
+        {
+          "name": "nRST_STOP",
+          "type": "bool",
+          "bit_range": [
+            1,
+            1
+          ],
+          "default": "1",
+          "description": "",
+          "choices": [
+            {
+              "value": "0x1",
+              "description": "进入停机模式不产生复位"
+            },
+            {
+              "value": "0x0",
+              "description": "当进入停机模式产生复位"
+            }
+          ]
+        },
+        {
+          "name": "nRST_STDBY",
+          "type": "bool",
+          "bit_range": [
+            2,
+            2
+          ],
+          "default": "1",
+          "description": "",
+          "choices": [
+            {
+              "value": "0x1",
+              "description": "进入待机模式不产生复位"
+            },
+            {
+              "value": "0x0",
+              "description": "当进入待机模式产生复位"
+            }
+          ]
+        },
+        {
+          "name": "nBOOT0",
+          "type": "bool",
+          "bit_range": [
+            3,
+            3
+          ],
+          "default": "1",
+          "description": "",
+          "choices": [
+            {
+              "value": "0x1",
+              "description": "高"
+            },
+            {
+              "value": "0x0",
+              "description": "低"
+            }
+          ]
+        },
+        {
+          "name": "nBOOT1",
+          "type": "bool",
+          "bit_range": [
+            4,
+            4
+          ],
+          "default": "1",
+          "description": "",
+          "choices": [
+            {
+              "value": "0x1",
+              "description": "高"
+            },
+            {
+              "value": "0x0",
+              "description": "低"
+            }
+          ]
+        },
+        {
+          "name": "VDDA_MONITOR",
+          "type": "bool",
+          "bit_range": [
+            5,
+            5
+          ],
+          "default": "1",
+          "description": "",
+          "choices": [
+            {
+              "value": "0x1",
+              "description": "VDDA电源电压监控使能"
+            },
+            {
+              "value": "0x0",
+              "description": "VDDA电源电压监控禁能"
+            }
+          ]
+        },
+        {
+          "name": "RAM_PARITY_CHECK",
+          "type": "bool",
+          "bit_range": [
+            6,
+            6
+          ],
+          "default": "1",
+          "description": "",
+          "choices": [
+            {
+              "value": "0x1",
+              "description": "禁能RAM奇偶校验"
+            },
+            {
+              "value": "0x0",
+              "description": "使能RAM奇偶校验"
+            }
+          ]
+        },
+        {
+          "name": "BOOT_SEL",
+          "type": "bool",
+          "bit_range": [
+            7,
+            7
+          ],
+          "default": "1",
+          "description": "",
+          "choices": [
+            {
+              "value": "0x1",
+              "description": "BOOT引脚默认为BOOT模式"
+            },
+            {
+              "value": "0x0",
+              "description": "BOOT0信号由nBOOT0选项位定义"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "DATA0",
+      "description": "用户数据0",
+      "width_bits": 8,
+      "offset": "0x4",
+      "stores_complement": true,
+      "fields": [
+        {
+          "name": "DATA0",
+          "type": "integer",
+          "bit_range": [
+            7,
+            0
+          ],
+          "default": "0xFF",
+          "description": "",
+          "choices": [
+            {
+              "value": "0xFF",
+              "description": "用户数据"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "DATA1",
+      "description": "用户数据1",
+      "width_bits": 8,
+      "offset": "0x6",
+      "stores_complement": true,
+      "fields": [
+        {
+          "name": "DATA0_2",
+          "type": "integer",
+          "bit_range": [
+            7,
+            0
+          ],
+          "default": "0xFF",
+          "description": "",
+          "choices": [
+            {
+              "value": "0xFF",
+              "description": "用户数据"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "WPR0",
+      "description": "Flash写保护选项字节0",
+      "width_bits": 8,
+      "offset": "0x8",
+      "stores_complement": true,
+      "fields": [
+        {
+          "name": "WPR0",
+          "type": "integer",
+          "bit_range": [
+            7,
+            0
+          ],
+          "default": "0xFF",
+          "description": "",
+          "choices": [
+            {
+              "value": "0xFF",
+              "description": "写保护选项字节"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "WPR1",
+      "description": "Flash写保护选项字节1",
+      "width_bits": 8,
+      "offset": "0xA",
+      "stores_complement": true,
+      "fields": [
+        {
+          "name": "WPR1",
+          "type": "integer",
+          "bit_range": [
+            7,
+            0
+          ],
+          "default": "0xFF",
+          "description": "",
+          "choices": [
+            {
+              "value": "0xFF",
+              "description": "写保护选项字节"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "WPR2",
+      "description": "Flash写保护选项字节2",
+      "width_bits": 8,
+      "offset": "0xC",
+      "stores_complement": true,
+      "fields": [
+        {
+          "name": "WPR2",
+          "type": "integer",
+          "bit_range": [
+            7,
+            0
+          ],
+          "default": "0xFF",
+          "description": "",
+          "choices": [
+            {
+              "value": "0xFF",
+              "description": "写保护选项字节"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "WPR3",
+      "description": "Flash写保护选项字节3",
+      "width_bits": 8,
+      "offset": "0xE",
+      "stores_complement": true,
+      "fields": [
+        {
+          "name": "WPR3",
+          "type": "integer",
+          "bit_range": [
+            7,
+            0
+          ],
+          "default": "0xFF",
+          "description": "",
+          "choices": [
+            {
+              "value": "0xFF",
+              "description": "写保护选项字节"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "memory_mapped": {
+    "base_address": "0x1FFFF800",
+    "size_bytes": 16,
+    "program_method": "flm",
+    "erase_with_flm": true,
+    "verify_readback": true,
+    "reset_after_write": true,
+    "reset_delay_ms": 100,
+    "read_source_label": "STM32 STM32F0 Series 选项字节 @ 0x1FFFF800",
+    "write_result_note": "STM32 STM32F0 Series 选项字节已通过 FLM 写入并校验。",
+    "guards": [
+      {
+        "kind": "field",
+        "field": "RDP",
+        "source": "both",
+        "values": [
+          "0xCC"
+        ],
+        "message": "拒绝写入 RDP 的不可恢复保护值（Level 2/完全保护），该操作可能导致芯片永久锁死"
+      }
+    ]
+  }
+}

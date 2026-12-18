@@ -1,0 +1,20 @@
+{
+  "schema_version": 2,
+  "id": "base_fmsh_fm15l0xx",
+  "match": {
+    "vendors": [
+      "FMSH*"
+    ],
+    "families": [
+      "FM15L0XX Series"
+    ]
+  },
+  "uid": {
+    "address": "0x1FFFFE80",
+    "length_bytes": 16
+  },
+  "register_notes": [
+    "系列基础 Profile：无选项字节定义，提供 UID/基础烧录支持。",
+    "由历史资产 chips_db.json 的 FMSH(复旦微) / FM15L0XX Series 自动转换"
+  ]
+}

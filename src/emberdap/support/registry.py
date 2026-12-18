@@ -100,6 +100,10 @@ class SupportRegistry:
             self._profile_by_id[prof.id] = prof
         self._adapter_by_id = {a.adapter_id: a for a in self.adapters}
         self._devices: list[ChipInfo] | None = None
+        self._vendor_profile_cache: dict[tuple[str, str], list[OptionConfig]] = {}
+        self._family_profile_cache: dict[
+            tuple[tuple[str, str], str, str], list[OptionConfig]
+        ] = {}
         # (path, reason) pairs for profile and pack loading failures.
         self.errors: list[tuple[str, str]] = []
         self.plugin_errors: list[str] = []
@@ -140,8 +144,28 @@ class SupportRegistry:
 
     # --- profile/adapter lookup -------------------------------------------
     def profile_for(self, chip: ChipInfo) -> OptionConfig | None:
-        for profile in self.profiles:
-            if profile.matches(chip):
+        vendor_name = str(getattr(chip, "vendor", "") or "")
+        vendor_short = str(
+            getattr(chip, "vendor_name", vendor_name) or vendor_name
+        )
+        vkey = (vendor_name, vendor_short)
+        vendor_profiles = self._vendor_profile_cache.get(vkey)
+        if vendor_profiles is None:
+            vendor_profiles = [
+                p for p in self.profiles if p.matches_vendor(chip)
+            ]
+            self._vendor_profile_cache[vkey] = vendor_profiles
+        series = str(getattr(chip, "series", "") or "")
+        family = str(getattr(chip, "family", "") or "")
+        fkey = (vkey, series, family)
+        family_profiles = self._family_profile_cache.get(fkey)
+        if family_profiles is None:
+            family_profiles = [
+                p for p in vendor_profiles if p.matches_family(chip)
+            ]
+            self._family_profile_cache[fkey] = family_profiles
+        for profile in family_profiles:
+            if profile.matches_model(chip):
                 return profile
         return None
 
@@ -244,4 +268,6 @@ class SupportRegistry:
         self.profiles.append(profile)
         self.profiles.sort(key=_profile_specificity, reverse=True)
         self._profile_by_id[profile.id] = profile
+        self._vendor_profile_cache.clear()
+        self._family_profile_cache.clear()
         self._devices = None

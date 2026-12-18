@@ -1,0 +1,20 @@
+{
+  "schema_version": 2,
+  "id": "base_stm32_stm32f3",
+  "match": {
+    "vendors": [
+      "STM32*"
+    ],
+    "families": [
+      "STM32F3 Series"
+    ]
+  },
+  "uid": {
+    "address": "0x1FFFF7AC",
+    "length_bytes": 12
+  },
+  "register_notes": [
+    "系列基础 Profile：无选项字节定义，提供 UID/基础烧录支持。",
+    "由历史资产 chips_db.json 的 STM32(意法半导体) / STM32F3 Series 自动转换"
+  ]
+}

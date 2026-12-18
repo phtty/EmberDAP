@@ -1,0 +1,782 @@
+{
+  "schema_version": 2,
+  "id": "opt_hk32m05x_opt",
+  "adapter": "memory_mapped",
+  "match": {
+    "vendors": [
+      "HK32*"
+    ],
+    "families": [
+      "HK32M0xx Series"
+    ],
+    "models": [
+      "HK32M050?4*",
+      "HK32M053?4*",
+      "HK32M054?4*",
+      "HK32M055?4*"
+    ]
+  },
+  "uid": {
+    "address": "0x1FFFF924",
+    "length_bytes": 12
+  },
+  "register_notes": [
+    "由历史资产 assets/json/HK32M05x_OPT.json 自动转换"
+  ],
+  "option_bytes": [
+    {
+      "name": "RDP",
+      "description": "读保护级别",
+      "width_bits": 8,
+      "offset": "0x0",
+      "stores_complement": true,
+      "fields": [
+        {
+          "name": "RDP",
+          "type": "enum",
+          "bit_range": [
+            7,
+            0
+          ],
+          "default": "0xAA",
+          "description": "",
+          "choices": [
+            {
+              "value": "0xAA",
+              "description": "Level 0 (无保护)"
+            },
+            {
+              "value": "0xBB",
+              "description": "Level 1 (读保护)"
+            },
+            {
+              "value": "0xCC",
+              "description": "Level 2 (完全保护)"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "USER",
+      "description": "用户配置字节",
+      "width_bits": 8,
+      "offset": "0x2",
+      "stores_complement": true,
+      "fields": [
+        {
+          "name": "nRST_STOP",
+          "type": "bool",
+          "bit_range": [
+            1,
+            1
+          ],
+          "default": "1",
+          "description": "",
+          "choices": [
+            {
+              "value": "0x1",
+              "description": "进入停机模式不产生复位"
+            },
+            {
+              "value": "0x0",
+              "description": "当进入停机模式产生复位"
+            }
+          ]
+        },
+        {
+          "name": "WDG_SW",
+          "type": "bool",
+          "bit_range": [
+            0,
+            0
+          ],
+          "default": "1",
+          "description": "",
+          "choices": [
+            {
+              "value": "0x1",
+              "description": "IWDG软件看门狗"
+            },
+            {
+              "value": "0x0",
+              "description": "IWDG硬件看门狗"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "DATA0",
+      "description": "用户数据0",
+      "width_bits": 8,
+      "offset": "0x4",
+      "stores_complement": true,
+      "fields": [
+        {
+          "name": "DATA0",
+          "type": "integer",
+          "bit_range": [
+            7,
+            0
+          ],
+          "default": "0xFF",
+          "description": "",
+          "choices": [
+            {
+              "value": "0xFF",
+              "description": "用户数据"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "DATA1",
+      "description": "用户数据1",
+      "width_bits": 8,
+      "offset": "0x6",
+      "stores_complement": true,
+      "fields": [
+        {
+          "name": "DATA0_2",
+          "type": "integer",
+          "bit_range": [
+            7,
+            0
+          ],
+          "default": "0xFF",
+          "description": "",
+          "choices": [
+            {
+              "value": "0xFF",
+              "description": "用户数据"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "WPR0",
+      "description": "Flash写保护选项字节0",
+      "width_bits": 8,
+      "offset": "0x8",
+      "stores_complement": true,
+      "fields": [
+        {
+          "name": "WPR0",
+          "type": "integer",
+          "bit_range": [
+            7,
+            0
+          ],
+          "default": "0xFF",
+          "description": "",
+          "choices": [
+            {
+              "value": "0xFF",
+              "description": "写保护选项字节"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "WPR1",
+      "description": "Flash写保护选项字节1",
+      "width_bits": 8,
+      "offset": "0xA",
+      "stores_complement": true,
+      "fields": [
+        {
+          "name": "WPR1",
+          "type": "integer",
+          "bit_range": [
+            7,
+            0
+          ],
+          "default": "0xFF",
+          "description": "",
+          "choices": [
+            {
+              "value": "0xFF",
+              "description": "写保护选项字节"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "WPR2",
+      "description": "Flash写保护选项字节2",
+      "width_bits": 8,
+      "offset": "0xC",
+      "stores_complement": true,
+      "fields": [
+        {
+          "name": "WPR2",
+          "type": "integer",
+          "bit_range": [
+            7,
+            0
+          ],
+          "default": "0xFF",
+          "description": "",
+          "choices": [
+            {
+              "value": "0xFF",
+              "description": "写保护选项字节"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "WPR3",
+      "description": "Flash写保护选项字节3",
+      "width_bits": 8,
+      "offset": "0xE",
+      "stores_complement": true,
+      "fields": [
+        {
+          "name": "WPR3",
+          "type": "integer",
+          "bit_range": [
+            7,
+            0
+          ],
+          "default": "0xFF",
+          "description": "",
+          "choices": [
+            {
+              "value": "0xFF",
+              "description": "写保护选项字节"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "BOR_LEVEL",
+      "description": "BOR阈值",
+      "width_bits": 8,
+      "offset": "0x10",
+      "stores_complement": true,
+      "fields": [
+        {
+          "name": "BOR复位门限阈值",
+          "type": "enum",
+          "bit_range": [
+            2,
+            0
+          ],
+          "default": "7",
+          "description": "",
+          "choices": [
+            {
+              "value": "0x7",
+              "description": "BOR关闭"
+            },
+            {
+              "value": "0x1",
+              "description": "BOR级别1（VBOR0）约2.6V的复位阈值级别"
+            },
+            {
+              "value": "0x2",
+              "description": "BOR级别2（VBOR1）约3.0V的复位阈值级别"
+            },
+            {
+              "value": "0x3",
+              "description": "BOR级别3（VBOR2）约3.4V的复位阈值级别"
+            },
+            {
+              "value": "0x4",
+              "description": "BOR级别4（VBOR3）约3.8V的复位阈值级别"
+            },
+            {
+              "value": "0x5",
+              "description": "BOR级别5（VBOR4）约4.2V的复位阈值级别"
+            },
+            {
+              "value": "0x6",
+              "description": "BOR级别6（VBOR5）约4.6V的复位阈值级别"
+            }
+          ]
+        },
+        {
+          "name": "BOR使能",
+          "type": "bool",
+          "bit_range": [
+            4,
+            4
+          ],
+          "default": "0",
+          "description": "",
+          "choices": [
+            {
+              "value": "0x0",
+              "description": "BOR禁能"
+            },
+            {
+              "value": "0x1",
+              "description": "BOR使能"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "保留",
+      "description": "保留",
+      "width_bits": 16,
+      "offset": "0x12",
+      "stores_complement": false,
+      "fields": [
+        {
+          "name": "保留",
+          "type": "enum",
+          "bit_range": [
+            15,
+            0
+          ],
+          "default": "0xFFFF",
+          "description": "",
+          "choices": [
+            {
+              "value": "0xFFFF",
+              "description": "保留"
+            }
+          ]
+        }
+      ],
+      "reserved": "保留（请勿修改）"
+    },
+    {
+      "name": "保留_2",
+      "description": "保留",
+      "width_bits": 32,
+      "offset": "0x14",
+      "stores_complement": false,
+      "fields": [
+        {
+          "name": "保留_2",
+          "type": "enum",
+          "bit_range": [
+            31,
+            0
+          ],
+          "default": "0xFFFFFFFF",
+          "description": "",
+          "choices": [
+            {
+              "value": "0xFFFFFFFF",
+              "description": "保留"
+            }
+          ]
+        }
+      ],
+      "reserved": "保留（请勿修改）"
+    },
+    {
+      "name": "保留_3",
+      "description": "保留",
+      "width_bits": 32,
+      "offset": "0x18",
+      "stores_complement": false,
+      "fields": [
+        {
+          "name": "保留_3",
+          "type": "enum",
+          "bit_range": [
+            31,
+            0
+          ],
+          "default": "0xFFFFFFFF",
+          "description": "",
+          "choices": [
+            {
+              "value": "0xFFFFFFFF",
+              "description": "保留"
+            }
+          ]
+        }
+      ],
+      "reserved": "保留（请勿修改）"
+    },
+    {
+      "name": "保留_4",
+      "description": "保留",
+      "width_bits": 32,
+      "offset": "0x1C",
+      "stores_complement": false,
+      "fields": [
+        {
+          "name": "保留_4",
+          "type": "enum",
+          "bit_range": [
+            31,
+            0
+          ],
+          "default": "0xFFFFFFFF",
+          "description": "",
+          "choices": [
+            {
+              "value": "0xFFFFFFFF",
+              "description": "保留"
+            }
+          ]
+        }
+      ],
+      "reserved": "保留（请勿修改）"
+    },
+    {
+      "name": "ENCRY_CTL",
+      "description": "Flash数据加密使能控制",
+      "width_bits": 32,
+      "offset": "0x20",
+      "stores_complement": false,
+      "fields": [
+        {
+          "name": "ENCRY_CTL",
+          "type": "enum",
+          "bit_range": [
+            31,
+            0
+          ],
+          "default": "0xFFFFFFFF",
+          "description": "",
+          "choices": [
+            {
+              "value": "0xFFFFFFFF",
+              "description": "禁能Flash数据加密"
+            },
+            {
+              "value": "0x1357ECA8",
+              "description": "使能Flash数据加密"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "DECRY_CTL",
+      "description": "Flash数据解密使能控制",
+      "width_bits": 32,
+      "offset": "0x24",
+      "stores_complement": false,
+      "fields": [
+        {
+          "name": "DECRY_CTL",
+          "type": "enum",
+          "bit_range": [
+            31,
+            0
+          ],
+          "default": "0xFFFFFFFF",
+          "description": "",
+          "choices": [
+            {
+              "value": "0xFFFFFFFF",
+              "description": "禁能Flash数据解密"
+            },
+            {
+              "value": "0x2468DB97",
+              "description": "使能Flash数据解密"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "UKEY",
+      "description": "用户设置的密钥（低32bit）",
+      "width_bits": 32,
+      "offset": "0x28",
+      "stores_complement": false,
+      "fields": [
+        {
+          "name": "UKEY",
+          "type": "integer",
+          "bit_range": [
+            31,
+            0
+          ],
+          "default": "0xFFFFFFFF",
+          "description": "",
+          "choices": [
+            {
+              "value": "0xFFFFFFFF",
+              "description": "用户设置的密钥"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "UKEY_2",
+      "description": "用户设置的密钥（高32bit）",
+      "width_bits": 32,
+      "offset": "0x2C",
+      "stores_complement": false,
+      "fields": [
+        {
+          "name": "UKEY_2",
+          "type": "integer",
+          "bit_range": [
+            31,
+            0
+          ],
+          "default": "0xFFFFFFFF",
+          "description": "",
+          "choices": [
+            {
+              "value": "0xFFFFFFFF",
+              "description": "用户设置的密钥"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "IWDG_RL_IV",
+      "description": "IWDG重载值",
+      "width_bits": 16,
+      "offset": "0x30",
+      "stores_complement": false,
+      "fields": [
+        {
+          "name": "IWDG_RL_IV",
+          "type": "integer",
+          "bit_range": [
+            11,
+            0
+          ],
+          "default": "0xFFF",
+          "description": "",
+          "choices": [
+            {
+              "value": "0xFFF",
+              "description": "IWDG重载值"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "IWDG_INI_KEY",
+      "description": "决定IWDG_RL_IV是否生效",
+      "width_bits": 16,
+      "offset": "0x32",
+      "stores_complement": false,
+      "fields": [
+        {
+          "name": "IWDG_INI_KEY",
+          "type": "enum",
+          "bit_range": [
+            15,
+            0
+          ],
+          "default": "0xFFFF",
+          "description": "",
+          "choices": [
+            {
+              "value": "0xFFFF",
+              "description": "IWDG_RL_IV不生效"
+            },
+            {
+              "value": "0x5B1E",
+              "description": "IWDG_RL_IV生效"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "IWDG_LP_CTL",
+      "description": "Stop模式下IWDG计数器是否工作",
+      "width_bits": 16,
+      "offset": "0x34",
+      "stores_complement": false,
+      "fields": [
+        {
+          "name": "Stop模式下IWDG计数器是否工作",
+          "type": "enum",
+          "bit_range": [
+            15,
+            0
+          ],
+          "default": "0xFFFF",
+          "description": "",
+          "choices": [
+            {
+              "value": "0xFFFF",
+              "description": "MCU进入Stop模式后IWDG计数器不暂停"
+            },
+            {
+              "value": "0x369C",
+              "description": "MCU进入Stop模式后，强制关闭IWDG时钟，IWDG计数器暂停计数"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "保留_5",
+      "description": "保留",
+      "width_bits": 16,
+      "offset": "0x36",
+      "stores_complement": false,
+      "fields": [
+        {
+          "name": "保留_5",
+          "type": "enum",
+          "bit_range": [
+            15,
+            0
+          ],
+          "default": "0xFFFF",
+          "description": "",
+          "choices": [
+            {
+              "value": "0xFFFF",
+              "description": "保留"
+            }
+          ]
+        }
+      ],
+      "reserved": "保留（请勿修改）"
+    },
+    {
+      "name": "保留_6",
+      "description": "保留",
+      "width_bits": 16,
+      "offset": "0x38",
+      "stores_complement": false,
+      "fields": [
+        {
+          "name": "保留_6",
+          "type": "enum",
+          "bit_range": [
+            15,
+            0
+          ],
+          "default": "0xFFFF",
+          "description": "",
+          "choices": [
+            {
+              "value": "0xFFFF",
+              "description": "保留"
+            }
+          ]
+        }
+      ],
+      "reserved": "保留（请勿修改）"
+    },
+    {
+      "name": "NRST_IOEN",
+      "description": "PC7引脚功能选择",
+      "width_bits": 16,
+      "offset": "0x3A",
+      "stores_complement": false,
+      "fields": [
+        {
+          "name": "当设置为0x3456时NRST引脚将被配置NRST为硬件复位引脚",
+          "type": "enum",
+          "bit_range": [
+            15,
+            0
+          ],
+          "default": "0xFFFF",
+          "description": "",
+          "choices": [
+            {
+              "value": "0xFFFF",
+              "description": "配置NRST为普通IO(PC7)引脚"
+            },
+            {
+              "value": "0x3456",
+              "description": "配置NRST为硬件复位引脚"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "保留_7",
+      "description": "保留",
+      "width_bits": 32,
+      "offset": "0x3C",
+      "stores_complement": false,
+      "fields": [
+        {
+          "name": "保留_7",
+          "type": "enum",
+          "bit_range": [
+            31,
+            0
+          ],
+          "default": "0xFFFFFFFF",
+          "description": "",
+          "choices": [
+            {
+              "value": "0xFFFFFFFF",
+              "description": "保留"
+            }
+          ]
+        }
+      ],
+      "reserved": "保留（请勿修改）"
+    },
+    {
+      "name": "DBG_CLK_CTL",
+      "description": "关闭或打开CPU内部Debug时钟",
+      "width_bits": 32,
+      "offset": "0x40",
+      "stores_complement": false,
+      "fields": [
+        {
+          "name": "关闭或打开CPU内部Debug时钟",
+          "type": "enum",
+          "bit_range": [
+            31,
+            0
+          ],
+          "default": "0xFFFFFFFF",
+          "description": "",
+          "choices": [
+            {
+              "value": "0xFFFFFFFF",
+              "description": "打开CPU内部Debug时钟，SWD允许访问MCU"
+            },
+            {
+              "value": "0x1234BCDE",
+              "description": "关闭CPU内部Debug时钟，SWD禁止访问MCU"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "memory_mapped": {
+    "base_address": "0x1FFFF800",
+    "size_bytes": 68,
+    "program_method": "flm",
+    "erase_with_flm": true,
+    "verify_readback": true,
+    "reset_after_write": true,
+    "reset_delay_ms": 100,
+    "read_source_label": "HK32 HK32M0xx Series 选项字节 @ 0x1FFFF800",
+    "write_result_note": "HK32 HK32M0xx Series 选项字节已通过 FLM 写入并校验。",
+    "guards": [
+      {
+        "kind": "field",
+        "field": "RDP",
+        "source": "both",
+        "values": [
+          "0xCC"
+        ],
+        "message": "拒绝写入 RDP 的不可恢复保护值（Level 2/完全保护），该操作可能导致芯片永久锁死"
+      }
+    ]
+  }
+}

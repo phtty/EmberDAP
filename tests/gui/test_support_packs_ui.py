@@ -49,10 +49,16 @@ def main() -> None:
         assert dlg.table.item(0, 3).text() == "1.0.0"
         assert dlg.table.item(0, 4).text() == "3 / 3"
         assert "3 个" in dlg.status_label.text() or "可选器件 3" in dlg.status_label.text()
+        slim_dirs = manager.pack_files()
+        assert len(slim_dirs) == 1
+        assert (slim_dirs[0] / "manifest.json").is_file()
+        assert not list(packs_dir.glob("*.pack"))
+        assert dlg.table.item(0, 0).toolTip() == str(slim_dirs[0])
         with patch.object(QMessageBox, "question", return_value=QMessageBox.Yes):
             dlg.table.selectRow(0)
             dlg.remove_selected()
         assert dlg.table.rowCount() == 0
+        assert not slim_dirs[0].exists()
         # Batch import from a directory.
         src_dir = home / "import-src"
         src_dir.mkdir()
@@ -64,6 +70,7 @@ def main() -> None:
             dlg.import_directory()
         assert dlg.changed
         assert dlg.table.rowCount() == 1
+        assert (src_dir / FIXTURE_PACK.name).is_file()
         with patch.object(QMessageBox, "question", return_value=QMessageBox.Yes):
             dlg.table.selectRow(0)
             dlg.remove_selected()
@@ -72,7 +79,8 @@ def main() -> None:
         print("support packs dialog import/remove OK")
 
         # MainWindow pack catalog mode with the fixture STM32F4 pack in temp home.
-        shutil.copy2(FIXTURE_PACK, packs_dir / FIXTURE_PACK.name)
+        manager.import_pack(FIXTURE_PACK)
+        assert not list(packs_dir.glob("*.pack"))
         from emberdap.gui.main_window import MainWindow
         from emberdap.gui.option_bytes_dialog import OptionBytesDialog
 

@@ -1,0 +1,13 @@
+{
+  "schema_version": 2,
+  "id": "base_gigadevice",
+  "match": {
+    "vendors": [
+      "GigaDevice*"
+    ]
+  },
+  "register_notes": [
+    "厂商基础 Profile：无选项字节定义，提供基础烧录/读取支持。",
+    "由历史资产 chips_db.json 的厂商 GigaDevice(兆易创新) 自动转换"
+  ]
+}

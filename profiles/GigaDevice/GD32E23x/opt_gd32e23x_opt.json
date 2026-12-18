@@ -1,0 +1,356 @@
+{
+  "schema_version": 2,
+  "id": "opt_gd32e23x_opt",
+  "adapter": "memory_mapped",
+  "match": {
+    "vendors": [
+      "GigaDevice*"
+    ],
+    "families": [
+      "GD32E23x Series"
+    ]
+  },
+  "uid": {
+    "address": "0x1FFFF7AC",
+    "length_bytes": 12
+  },
+  "register_notes": [
+    "由历史资产 assets/json/GD32E23x_OPT.json 自动转换"
+  ],
+  "option_bytes": [
+    {
+      "name": "RDP",
+      "description": "读保护级别",
+      "width_bits": 8,
+      "offset": "0x0",
+      "stores_complement": true,
+      "fields": [
+        {
+          "name": "RDP",
+          "type": "enum",
+          "bit_range": [
+            7,
+            0
+          ],
+          "default": "0xA5",
+          "description": "",
+          "choices": [
+            {
+              "value": "0xA5",
+              "description": "Level 0 (无保护)"
+            },
+            {
+              "value": "0xBB",
+              "description": "Level 1 (读保护)"
+            },
+            {
+              "value": "0xCC",
+              "description": "Level 2 (完全保护)"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "USER",
+      "description": "用户配置字节",
+      "width_bits": 8,
+      "offset": "0x2",
+      "stores_complement": true,
+      "fields": [
+        {
+          "name": "nWDG_SW",
+          "type": "bool",
+          "bit_range": [
+            0,
+            0
+          ],
+          "default": "1",
+          "description": "",
+          "choices": [
+            {
+              "value": "0x1",
+              "description": "软件设置独立看门狗定时器"
+            },
+            {
+              "value": "0x0",
+              "description": "硬件自动设置独立看门狗定时器"
+            }
+          ]
+        },
+        {
+          "name": "nRST_DPSLP",
+          "type": "bool",
+          "bit_range": [
+            1,
+            1
+          ],
+          "default": "1",
+          "description": "",
+          "choices": [
+            {
+              "value": "0x1",
+              "description": "设置深度睡眠模式时进入深度睡眠模式而不产生复位"
+            },
+            {
+              "value": "0x0",
+              "description": "设置深度睡眠模式时产生复位而不进入深度睡眠模式"
+            }
+          ]
+        },
+        {
+          "name": "nRST_STDBY",
+          "type": "bool",
+          "bit_range": [
+            2,
+            2
+          ],
+          "default": "1",
+          "description": "",
+          "choices": [
+            {
+              "value": "0x1",
+              "description": "设置待机模式时进入待机模式而不是产生复位"
+            },
+            {
+              "value": "0x0",
+              "description": "设置待机模式时产生复位而不是进入待机模式"
+            }
+          ]
+        },
+        {
+          "name": "nBOOT1",
+          "type": "bool",
+          "bit_range": [
+            4,
+            4
+          ],
+          "default": "1",
+          "description": "",
+          "choices": [
+            {
+              "value": "0x1",
+              "description": "BOOT1位是1"
+            },
+            {
+              "value": "0x0",
+              "description": "BOOT1位是0"
+            }
+          ]
+        },
+        {
+          "name": "VDDA_VISOR",
+          "type": "bool",
+          "bit_range": [
+            5,
+            5
+          ],
+          "default": "1",
+          "description": "",
+          "choices": [
+            {
+              "value": "0x1",
+              "description": "使能VDDA监测器"
+            },
+            {
+              "value": "0x0",
+              "description": "禁能VDDA监测器"
+            }
+          ]
+        },
+        {
+          "name": "SRAM_PARITY_CHECK",
+          "type": "bool",
+          "bit_range": [
+            6,
+            6
+          ],
+          "default": "1",
+          "description": "",
+          "choices": [
+            {
+              "value": "0x1",
+              "description": "禁能SRAM奇偶校验"
+            },
+            {
+              "value": "0x0",
+              "description": "使能SRAM奇偶校验"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "DATA0",
+      "description": "用户数据0",
+      "width_bits": 8,
+      "offset": "0x4",
+      "stores_complement": true,
+      "fields": [
+        {
+          "name": "DATA0",
+          "type": "integer",
+          "bit_range": [
+            7,
+            0
+          ],
+          "default": "0xFF",
+          "description": "",
+          "choices": [
+            {
+              "value": "0xFF",
+              "description": "用户数据"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "DATA1",
+      "description": "用户数据1",
+      "width_bits": 8,
+      "offset": "0x6",
+      "stores_complement": true,
+      "fields": [
+        {
+          "name": "DATA0_2",
+          "type": "integer",
+          "bit_range": [
+            7,
+            0
+          ],
+          "default": "0xFF",
+          "description": "",
+          "choices": [
+            {
+              "value": "0xFF",
+              "description": "用户数据"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "WPR0",
+      "description": "Flash写保护选项字节0",
+      "width_bits": 8,
+      "offset": "0x8",
+      "stores_complement": true,
+      "fields": [
+        {
+          "name": "WPR0",
+          "type": "integer",
+          "bit_range": [
+            7,
+            0
+          ],
+          "default": "0xFF",
+          "description": "",
+          "choices": [
+            {
+              "value": "0xFF",
+              "description": "写保护选项字节"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "WPR1",
+      "description": "Flash写保护选项字节1",
+      "width_bits": 8,
+      "offset": "0xA",
+      "stores_complement": true,
+      "fields": [
+        {
+          "name": "WPR1",
+          "type": "integer",
+          "bit_range": [
+            7,
+            0
+          ],
+          "default": "0xFF",
+          "description": "",
+          "choices": [
+            {
+              "value": "0xFF",
+              "description": "写保护选项字节"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "WPR2",
+      "description": "Flash写保护选项字节2",
+      "width_bits": 8,
+      "offset": "0xC",
+      "stores_complement": true,
+      "fields": [
+        {
+          "name": "WPR2",
+          "type": "integer",
+          "bit_range": [
+            7,
+            0
+          ],
+          "default": "0xFF",
+          "description": "",
+          "choices": [
+            {
+              "value": "0xFF",
+              "description": "写保护选项字节"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "WPR3",
+      "description": "Flash写保护选项字节3",
+      "width_bits": 8,
+      "offset": "0xE",
+      "stores_complement": true,
+      "fields": [
+        {
+          "name": "WPR3",
+          "type": "integer",
+          "bit_range": [
+            7,
+            0
+          ],
+          "default": "0xFF",
+          "description": "",
+          "choices": [
+            {
+              "value": "0xFF",
+              "description": "写保护选项字节"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "memory_mapped": {
+    "base_address": "0x1FFFF800",
+    "size_bytes": 16,
+    "program_method": "flm",
+    "erase_with_flm": true,
+    "verify_readback": true,
+    "reset_after_write": true,
+    "reset_delay_ms": 100,
+    "read_source_label": "GigaDevice GD32E23x Series 选项字节 @ 0x1FFFF800",
+    "write_result_note": "GigaDevice GD32E23x Series 选项字节已通过 FLM 写入并校验。",
+    "guards": [
+      {
+        "kind": "field",
+        "field": "RDP",
+        "source": "both",
+        "values": [
+          "0xCC"
+        ],
+        "message": "拒绝写入 RDP 的不可恢复保护值（Level 2/完全保护），该操作可能导致芯片永久锁死"
+      }
+    ]
+  }
+}

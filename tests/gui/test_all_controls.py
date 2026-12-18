@@ -151,6 +151,12 @@ def main() -> None:
                 if win.algo_list.count() > 1:
                     win.algo_list.setCurrentRow(1)
                 win.algo_list.setCurrentRow(0)
+                # --- custom FLM load/restore buttons (file dialog canceled)
+                mark(win.btn_load_custom_flm, win.btn_restore_default_algo)
+                with patch.object(QFileDialog, "getOpenFileName",
+                                  staticmethod(lambda *a, **k: ("", ""))):
+                    win.btn_load_custom_flm.click()
+                win.btn_restore_default_algo.click()
 
                 # --- sector table checkboxes & selection / erase buttons
                 mark(win.sector_table)

@@ -1,0 +1,167 @@
+{
+  "schema_version": 2,
+  "id": "opt_stm32f2xx_opt",
+  "adapter": "stm32f4",
+  "match": {
+    "vendors": [
+      "STM32*"
+    ],
+    "families": [
+      "STM32F2 Series"
+    ]
+  },
+  "uid": {
+    "address": "0x1FFF7A10",
+    "length_bytes": 12
+  },
+  "address": "0x1FFFC000",
+  "register_notes": [
+    "由历史资产 assets/json/STM32F2xx_OPT.json 自动转换"
+  ],
+  "option_bytes": [
+    {
+      "name": "RDP_USER",
+      "description": "读保护和用户字节配置",
+      "width_bits": 16,
+      "stores_complement": false,
+      "fields": [
+        {
+          "name": "BOR_LEV",
+          "type": "enum",
+          "bit_range": [
+            3,
+            2
+          ],
+          "default": "3",
+          "description": "",
+          "choices": [
+            {
+              "value": "0x0",
+              "description": "BOR Level 3 (VBOR3). 复位阈值约2.70~3.60V "
+            },
+            {
+              "value": "0x1",
+              "description": "BOR Level 2 (VBOR2). 复位阈值约2.40~2.70V "
+            },
+            {
+              "value": "0x2",
+              "description": "BOR Level 2 (VBOR1). 复位阈值约2.10~2.40V "
+            },
+            {
+              "value": "0x3",
+              "description": "BOR关闭 (VBOR0). 复位阈值约1.80~2.10V "
+            }
+          ]
+        },
+        {
+          "name": "WDG_SW",
+          "type": "bool",
+          "bit_range": [
+            5,
+            5
+          ],
+          "default": "1",
+          "description": "",
+          "choices": [
+            {
+              "value": "0x1",
+              "description": "IWDG软件看门狗"
+            },
+            {
+              "value": "0x0",
+              "description": "IWDG硬件看门狗"
+            }
+          ]
+        },
+        {
+          "name": "nRST_STOP",
+          "type": "bool",
+          "bit_range": [
+            6,
+            6
+          ],
+          "default": "1",
+          "description": "",
+          "choices": [
+            {
+              "value": "0x1",
+              "description": "进入停机模式不产生复位"
+            },
+            {
+              "value": "0x0",
+              "description": "当进入停机模式产生复位"
+            }
+          ]
+        },
+        {
+          "name": "nRST_STDBY",
+          "type": "bool",
+          "bit_range": [
+            7,
+            7
+          ],
+          "default": "1",
+          "description": "",
+          "choices": [
+            {
+              "value": "0x1",
+              "description": "进入待机模式不产生复位"
+            },
+            {
+              "value": "0x0",
+              "description": "当进入待机模式产生复位"
+            }
+          ]
+        },
+        {
+          "name": "RDP",
+          "type": "enum",
+          "bit_range": [
+            15,
+            8
+          ],
+          "default": "0xAA",
+          "description": "",
+          "choices": [
+            {
+              "value": "0xAA",
+              "description": "Level 0 (无保护)"
+            },
+            {
+              "value": "0xBB",
+              "description": "Level 1 (读保护)"
+            },
+            {
+              "value": "0xCC",
+              "description": "Level 2 (完全保护)"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "nWPR",
+      "description": "Flash写保护选项字节",
+      "width_bits": 16,
+      "stores_complement": false,
+      "fields": [
+        {
+          "name": "nWPR",
+          "type": "integer",
+          "bit_range": [
+            11,
+            0
+          ],
+          "default": "0xFFF",
+          "description": "",
+          "choices": [
+            {
+              "value": "0xFFF",
+              "description": "写保护选项字节"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

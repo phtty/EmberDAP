@@ -1,0 +1,71 @@
+{
+  "schema_version": 2,
+  "id": "opt_lks32mc08x_opt",
+  "adapter": "memory_mapped",
+  "match": {
+    "vendors": [
+      "Linko*"
+    ],
+    "families": [
+      "LKS08 Series"
+    ],
+    "models": [
+      "LKS32AT085?8*",
+      "LKS32AT086?8*",
+      "LKS32AT089?8*",
+      "LKS32MC080?8*",
+      "LKS32MC081?8*",
+      "LKS32MC082?8*",
+      "LKS32MC083?8*",
+      "LKS32MC085?8*",
+      "LKS32MC086?8*",
+      "LKS32MC087?8*",
+      "LKS32MC088?8*"
+    ]
+  },
+  "register_notes": [
+    "由历史资产 assets/json/LKS32MC08x_OPT.json 自动转换"
+  ],
+  "option_bytes": [
+    {
+      "name": "RDP",
+      "description": "读保护选项字节",
+      "width_bits": 32,
+      "offset": "0x0",
+      "stores_complement": false,
+      "fields": [
+        {
+          "name": "RDP",
+          "type": "enum",
+          "bit_range": [
+            31,
+            0
+          ],
+          "default": "0xFFFFFFFF",
+          "description": "",
+          "choices": [
+            {
+              "value": "0xFFFFFFFF",
+              "description": "禁能读保护"
+            },
+            {
+              "value": "0x12345678",
+              "description": "使能读保护"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "memory_mapped": {
+    "base_address": "0x0000FFFC",
+    "size_bytes": 4,
+    "program_method": "flm",
+    "erase_with_flm": true,
+    "verify_readback": true,
+    "reset_after_write": true,
+    "reset_delay_ms": 100,
+    "read_source_label": "Linko LKS08 Series 选项字节 @ 0x0000FFFC",
+    "write_result_note": "Linko LKS08 Series 选项字节已通过 FLM 写入并校验。"
+  }
+}

@@ -1,0 +1,20 @@
+{
+  "schema_version": 2,
+  "id": "base_hc32_hc32f3xx",
+  "match": {
+    "vendors": [
+      "HC32*"
+    ],
+    "families": [
+      "HC32F3xx Series"
+    ]
+  },
+  "uid": {
+    "address": "0x40010450",
+    "length_bytes": 12
+  },
+  "register_notes": [
+    "系列基础 Profile：无选项字节定义，提供 UID/基础烧录支持。",
+    "由历史资产 chips_db.json 的 HC32(小华半导体) / HC32F3xx Series 自动转换"
+  ]
+}

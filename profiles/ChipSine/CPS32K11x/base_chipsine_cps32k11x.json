@@ -1,0 +1,20 @@
+{
+  "schema_version": 2,
+  "id": "base_chipsine_cps32k11x",
+  "match": {
+    "vendors": [
+      "ChipSine*"
+    ],
+    "families": [
+      "CPS32K11x Series"
+    ]
+  },
+  "uid": {
+    "address": "0x1FFFF400",
+    "length_bytes": 16
+  },
+  "register_notes": [
+    "系列基础 Profile：无选项字节定义，提供 UID/基础烧录支持。",
+    "由历史资产 chips_db.json 的 ChipSine(芯弦) / CPS32K11x Series 自动转换"
+  ]
+}

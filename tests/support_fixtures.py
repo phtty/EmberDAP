@@ -59,19 +59,29 @@ def patched_env(**updates: str | None) -> Iterator[None]:
 def copy_fixture_packs(
     packs_dir: Path, names: Sequence[str] | None = None
 ) -> list[Path]:
-    """Copy the fixture CMSIS-Pack(s) into *packs_dir* and return new paths."""
+    """Install fixture CMSIS-Pack(s) into *packs_dir* as slim packs.
+
+    The source ``.pack`` fixture files are only read and extracted through
+    :meth:`SupportPackManager.import_pack`; no raw ``.pack`` copy is left in
+    *packs_dir*.  Returns the installed slim pack directories.
+    """
+    ensure_src_on_path()
     packs_dir = Path(packs_dir)
     packs_dir.mkdir(parents=True, exist_ok=True)
     selected = list(names) if names is not None else [FIXTURE_PACK_NAME]
-    copied: list[Path] = []
+    from emberdap.support.pack_manager import SupportPackManager
+
+    manager = SupportPackManager(
+        packs_dir=packs_dir,
+        cache_dir=packs_dir.parent / "cache",
+    )
+    installed: list[Path] = []
     for name in selected:
         source = FIXTURE_PACKS / name
         if not source.is_file():
             raise FileNotFoundError(f"fixture pack missing: {source}")
-        dest = packs_dir / source.name
-        shutil.copy2(source, dest)
-        copied.append(dest)
-    return copied
+        installed.append(manager.import_pack(source))
+    return installed
 
 
 @contextmanager
@@ -85,8 +95,9 @@ def fixture_home(
 
     * Removes any inherited ``EMBERDAP_PROFILES`` override so the built-in
       ``profiles/`` tree is used deterministically.
-    * Installs the fixture STM32F4 pack into ``<home>/packs`` by default so a
-      plain ``MainWindow()`` / ``SupportPackManager()`` sees test devices.
+    * Installs the fixture STM32F4 pack as a slim pack into ``<home>/packs``
+      by default so a plain ``MainWindow()`` / ``SupportPackManager()`` sees
+      test devices without leaving a raw ``.pack`` in the test home.
     * When *isolate_qsettings* is true, patches
       ``emberdap.gui.main_window.QSettings`` to an INI file inside the temp
       home, keeping the real user registry/ini untouched.

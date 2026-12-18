@@ -1,0 +1,317 @@
+{
+  "schema_version": 2,
+  "id": "opt_stm32f74x_75x_opt",
+  "adapter": "memory_mapped",
+  "match": {
+    "vendors": [
+      "STM32*"
+    ],
+    "families": [
+      "STM32F7 Series"
+    ],
+    "models": [
+      "STM32F745?E*",
+      "STM32F745?G*",
+      "STM32F746?E*",
+      "STM32F746?G*",
+      "STM32F750?8*",
+      "STM32F756?G*"
+    ]
+  },
+  "uid": {
+    "address": "0x1FF0F420",
+    "length_bytes": 12
+  },
+  "register_notes": [
+    "由历史资产 assets/json/STM32F74x_75x_OPT.json 自动转换"
+  ],
+  "option_bytes": [
+    {
+      "name": "RDP_USER",
+      "description": "读保护和用户字节配置",
+      "width_bits": 16,
+      "offset": "0x0",
+      "stores_complement": false,
+      "fields": [
+        {
+          "name": "BOR_LEV",
+          "type": "enum",
+          "bit_range": [
+            3,
+            2
+          ],
+          "default": "3",
+          "description": "",
+          "choices": [
+            {
+              "value": "0x0",
+              "description": "BOR Level 3 (VBOR3)"
+            },
+            {
+              "value": "0x1",
+              "description": "BOR Level 2 (VBOR2)"
+            },
+            {
+              "value": "0x2",
+              "description": "BOR Level 2 (VBOR1)"
+            },
+            {
+              "value": "0x3",
+              "description": "BOR关闭 (VBOR0)"
+            }
+          ]
+        },
+        {
+          "name": "WWDG_SW",
+          "type": "bool",
+          "bit_range": [
+            4,
+            4
+          ],
+          "default": "1",
+          "description": "",
+          "choices": [
+            {
+              "value": "0x1",
+              "description": "WWDG软件窗口看门狗"
+            },
+            {
+              "value": "0x0",
+              "description": "WWDG硬件窗口看门狗"
+            }
+          ]
+        },
+        {
+          "name": "IWDG_SW",
+          "type": "bool",
+          "bit_range": [
+            5,
+            5
+          ],
+          "default": "1",
+          "description": "",
+          "choices": [
+            {
+              "value": "0x1",
+              "description": "IWDG硬件独立看门狗"
+            },
+            {
+              "value": "0x0",
+              "description": "IWD软件独立看门狗"
+            }
+          ]
+        },
+        {
+          "name": "nRST_STOP",
+          "type": "bool",
+          "bit_range": [
+            6,
+            6
+          ],
+          "default": "1",
+          "description": "",
+          "choices": [
+            {
+              "value": "0x1",
+              "description": "进入停机模式不产生复位"
+            },
+            {
+              "value": "0x0",
+              "description": "当进入停机模式产生复位"
+            }
+          ]
+        },
+        {
+          "name": "nRST_STDBY",
+          "type": "bool",
+          "bit_range": [
+            7,
+            7
+          ],
+          "default": "1",
+          "description": "",
+          "choices": [
+            {
+              "value": "0x1",
+              "description": "进入待机模式不产生复位"
+            },
+            {
+              "value": "0x0",
+              "description": "当进入待机模式产生复位"
+            }
+          ]
+        },
+        {
+          "name": "RDP",
+          "type": "enum",
+          "bit_range": [
+            15,
+            8
+          ],
+          "default": "0xAA",
+          "description": "",
+          "choices": [
+            {
+              "value": "0xAA",
+              "description": "Level 0 (无保护)"
+            },
+            {
+              "value": "0xBB",
+              "description": "Level 1 (读保护)"
+            },
+            {
+              "value": "0xCC",
+              "description": "Level 2 (完全保护)"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "nWPR",
+      "description": "写保护配置",
+      "width_bits": 8,
+      "offset": "0x2",
+      "stores_complement": false,
+      "fields": [
+        {
+          "name": "nWPR",
+          "type": "integer",
+          "bit_range": [
+            7,
+            0
+          ],
+          "default": "0xFF",
+          "description": "",
+          "choices": [
+            {
+              "value": "0xFF",
+              "description": "写保护选项字节"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "IWDG_STOP_STDBY",
+      "description": "硬件看门狗配置",
+      "width_bits": 8,
+      "offset": "0x3",
+      "stores_complement": false,
+      "fields": [
+        {
+          "name": "IWDG_STDBY",
+          "type": "bool",
+          "bit_range": [
+            6,
+            6
+          ],
+          "default": "0",
+          "description": "",
+          "choices": [
+            {
+              "value": "0x0",
+              "description": "在待机模式下禁用IWDG"
+            },
+            {
+              "value": "0x1",
+              "description": "在待机模式下启用IWDG"
+            }
+          ]
+        },
+        {
+          "name": "IWDG_STOP",
+          "type": "bool",
+          "bit_range": [
+            7,
+            7
+          ],
+          "default": "0",
+          "description": "",
+          "choices": [
+            {
+              "value": "0x0",
+              "description": "在停止模式下禁用IWDG"
+            },
+            {
+              "value": "0x1",
+              "description": "在停止模式下启用IWDG"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "BOOT_ADDR0",
+      "description": "当BOOT引脚为1时启动该基地址",
+      "width_bits": 16,
+      "offset": "0x4",
+      "stores_complement": false,
+      "fields": [
+        {
+          "name": "BOOT_ADDR0",
+          "type": "integer",
+          "bit_range": [
+            15,
+            0
+          ],
+          "default": "0x80",
+          "description": "",
+          "choices": [
+            {
+              "value": "0x80",
+              "description": "BOOT_ADDR0"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "BOOT_ADDR1",
+      "description": "当BOOT引脚为0时启动该基地址",
+      "width_bits": 16,
+      "offset": "0x6",
+      "stores_complement": false,
+      "fields": [
+        {
+          "name": "BOOT_ADDR1",
+          "type": "integer",
+          "bit_range": [
+            15,
+            0
+          ],
+          "default": "0x40",
+          "description": "",
+          "choices": [
+            {
+              "value": "0x40",
+              "description": "BOOT_ADDR1"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "memory_mapped": {
+    "base_address": "0x1FFF0000",
+    "size_bytes": 8,
+    "program_method": "flm",
+    "erase_with_flm": true,
+    "verify_readback": true,
+    "reset_after_write": true,
+    "reset_delay_ms": 100,
+    "read_source_label": "STM32 STM32F7 Series 选项字节 @ 0x1FFF0000",
+    "write_result_note": "STM32 STM32F7 Series 选项字节已通过 FLM 写入并校验。",
+    "guards": [
+      {
+        "kind": "field",
+        "field": "RDP",
+        "source": "both",
+        "values": [
+          "0xCC"
+        ],
+        "message": "拒绝写入 RDP 的不可恢复保护值（Level 2/完全保护），该操作可能导致芯片永久锁死"
+      }
+    ]
+  }
+}

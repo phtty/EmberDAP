@@ -1,0 +1,204 @@
+{
+  "schema_version": 2,
+  "id": "opt_py100xx_ob",
+  "adapter": "memory_mapped",
+  "match": {
+    "vendors": [
+      "Puya*"
+    ],
+    "families": [
+      "PY32F4 Series"
+    ],
+    "models": [
+      "PY32F403?B*",
+      "PY32F403?C*",
+      "PY32F403?D*"
+    ]
+  },
+  "uid": {
+    "address": "0x1FFF5800",
+    "length_bytes": 12
+  },
+  "register_notes": [
+    "由历史资产 assets/json/PY100xx_OB.json 自动转换"
+  ],
+  "option_bytes": [
+    {
+      "name": "OPTR",
+      "description": "读保护和用户字节配置",
+      "width_bits": 16,
+      "offset": "0x0",
+      "stores_complement": false,
+      "fields": [
+        {
+          "name": "RDP",
+          "type": "enum",
+          "bit_range": [
+            7,
+            0
+          ],
+          "default": "0xAA",
+          "description": "",
+          "choices": [
+            {
+              "value": "0xAA",
+              "description": "Level 0 (无保护)"
+            },
+            {
+              "value": "0xBB",
+              "description": "Level 1 (读保护)"
+            }
+          ]
+        },
+        {
+          "name": "IWDG_SW",
+          "type": "bool",
+          "bit_range": [
+            12,
+            12
+          ],
+          "default": "1",
+          "description": "",
+          "choices": [
+            {
+              "value": "0x1",
+              "description": "软件看门狗"
+            },
+            {
+              "value": "0x0",
+              "description": "硬件看门狗"
+            }
+          ]
+        },
+        {
+          "name": "nRST_STOP",
+          "type": "bool",
+          "bit_range": [
+            13,
+            13
+          ],
+          "default": "1",
+          "description": "",
+          "choices": [
+            {
+              "value": "0x1",
+              "description": "进入停止模式不产生复位"
+            },
+            {
+              "value": "0x0",
+              "description": "进入停止模式产生复位"
+            }
+          ]
+        },
+        {
+          "name": "nRST_STDBY",
+          "type": "bool",
+          "bit_range": [
+            14,
+            14
+          ],
+          "default": "1",
+          "description": "",
+          "choices": [
+            {
+              "value": "0x1",
+              "description": "进入待机模式不产生复位"
+            },
+            {
+              "value": "0x0",
+              "description": "进入待机模式产生复位"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "保留",
+      "description": "保留",
+      "width_bits": 32,
+      "offset": "0x2",
+      "stores_complement": false,
+      "fields": [
+        {
+          "name": "保留",
+          "type": "enum",
+          "bit_range": [
+            31,
+            0
+          ],
+          "default": "0xFFFFFFFF",
+          "description": "",
+          "choices": [
+            {
+              "value": "0xFFFFFFFF",
+              "description": "保留"
+            }
+          ]
+        }
+      ],
+      "reserved": "保留（请勿修改）"
+    },
+    {
+      "name": "保留_2",
+      "description": "保留",
+      "width_bits": 32,
+      "offset": "0x6",
+      "stores_complement": false,
+      "fields": [
+        {
+          "name": "保留_2",
+          "type": "enum",
+          "bit_range": [
+            31,
+            0
+          ],
+          "default": "0xFFFFFFFF",
+          "description": "",
+          "choices": [
+            {
+              "value": "0xFFFFFFFF",
+              "description": "保留"
+            }
+          ]
+        }
+      ],
+      "reserved": "保留（请勿修改）"
+    },
+    {
+      "name": "WRP",
+      "description": "Flash写保护选项字节配置",
+      "width_bits": 16,
+      "offset": "0xA",
+      "stores_complement": false,
+      "fields": [
+        {
+          "name": "WRPR",
+          "type": "integer",
+          "bit_range": [
+            11,
+            0
+          ],
+          "default": "0xFFF",
+          "description": "",
+          "choices": [
+            {
+              "value": "0xFFF",
+              "description": "写保护选项字节"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "memory_mapped": {
+    "base_address": "0x1FFF5000",
+    "size_bytes": 12,
+    "program_method": "flm",
+    "erase_with_flm": true,
+    "verify_readback": true,
+    "reset_after_write": true,
+    "reset_delay_ms": 100,
+    "read_source_label": "Puya PY32F4 Series 选项字节 @ 0x1FFF5000",
+    "write_result_note": "Puya PY32F4 Series 选项字节已通过 FLM 写入并校验。"
+  }
+}

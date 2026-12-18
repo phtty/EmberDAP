@@ -1,0 +1,282 @@
+{
+  "schema_version": 2,
+  "id": "opt_ht32f_opt_ht32f6124x",
+  "adapter": "memory_mapped",
+  "match": {
+    "vendors": [
+      "Holtek*"
+    ],
+    "families": [
+      "HT32F6124x Series"
+    ]
+  },
+  "register_notes": [
+    "由历史资产 assets/json/HT32F_OPT.json 自动转换"
+  ],
+  "option_bytes": [
+    {
+      "name": "OB_PP1",
+      "description": "FLASH页擦除和编程保护位",
+      "width_bits": 32,
+      "offset": "0x0",
+      "stores_complement": false,
+      "fields": [
+        {
+          "name": "OB_PP1",
+          "type": "integer",
+          "bit_range": [
+            31,
+            0
+          ],
+          "default": "0xFFFFFFFF",
+          "description": "",
+          "choices": [
+            {
+              "value": "0xFFFFFFFF",
+              "description": "值"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "OB_PP2",
+      "description": "FLASH页擦除和编程保护位",
+      "width_bits": 32,
+      "offset": "0x4",
+      "stores_complement": false,
+      "fields": [
+        {
+          "name": "OB_PP2",
+          "type": "integer",
+          "bit_range": [
+            31,
+            0
+          ],
+          "default": "0xFFFFFFFF",
+          "description": "",
+          "choices": [
+            {
+              "value": "0xFFFFFFFF",
+              "description": "值"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "OB_PP3",
+      "description": "FLASH页擦除和编程保护位",
+      "width_bits": 32,
+      "offset": "0x8",
+      "stores_complement": false,
+      "fields": [
+        {
+          "name": "OB_PP3",
+          "type": "integer",
+          "bit_range": [
+            31,
+            0
+          ],
+          "default": "0xFFFFFFFF",
+          "description": "",
+          "choices": [
+            {
+              "value": "0xFFFFFFFF",
+              "description": "值"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "OB_PP4",
+      "description": "FLASH页擦除和编程保护位",
+      "width_bits": 32,
+      "offset": "0xC",
+      "stores_complement": false,
+      "fields": [
+        {
+          "name": "OB_PP4",
+          "type": "integer",
+          "bit_range": [
+            31,
+            0
+          ],
+          "default": "0xFFFFFFFF",
+          "description": "",
+          "choices": [
+            {
+              "value": "0xFFFFFFFF",
+              "description": "值"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "OB_CP",
+      "description": "FLASH安全和选项字节保护位",
+      "width_bits": 32,
+      "offset": "0x10",
+      "stores_complement": false,
+      "fields": [
+        {
+          "name": "OB_CP_0",
+          "type": "bool",
+          "bit_range": [
+            0,
+            0
+          ],
+          "default": "1",
+          "description": "",
+          "choices": [
+            {
+              "value": "0x1",
+              "description": "禁能FLASH安全保护"
+            },
+            {
+              "value": "0x0",
+              "description": "使能FLASH安全保护"
+            }
+          ]
+        },
+        {
+          "name": "OB_CP_1",
+          "type": "bool",
+          "bit_range": [
+            1,
+            1
+          ],
+          "default": "1",
+          "description": "",
+          "choices": [
+            {
+              "value": "0x1",
+              "description": "禁能选项字节保护"
+            },
+            {
+              "value": "0x0",
+              "description": "使能选项字节保护"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "保留",
+      "description": "保留",
+      "width_bits": 32,
+      "offset": "0x14",
+      "stores_complement": false,
+      "fields": [
+        {
+          "name": "RESERVED",
+          "type": "enum",
+          "bit_range": [
+            31,
+            0
+          ],
+          "default": "0xFFFFFFFF",
+          "description": "",
+          "choices": [
+            {
+              "value": "0xFFFFFFFF",
+              "description": "保留"
+            }
+          ]
+        }
+      ],
+      "reserved": "保留（请勿修改）"
+    },
+    {
+      "name": "保留_2",
+      "description": "保留",
+      "width_bits": 32,
+      "offset": "0x18",
+      "stores_complement": false,
+      "fields": [
+        {
+          "name": "RESERVED_2",
+          "type": "enum",
+          "bit_range": [
+            31,
+            0
+          ],
+          "default": "0xFFFFFFFF",
+          "description": "",
+          "choices": [
+            {
+              "value": "0xFFFFFFFF",
+              "description": "保留"
+            }
+          ]
+        }
+      ],
+      "reserved": "保留（请勿修改）"
+    },
+    {
+      "name": "保留_3",
+      "description": "保留",
+      "width_bits": 32,
+      "offset": "0x1C",
+      "stores_complement": false,
+      "fields": [
+        {
+          "name": "RESERVED_3",
+          "type": "enum",
+          "bit_range": [
+            31,
+            0
+          ],
+          "default": "0xFFFFFFFF",
+          "description": "",
+          "choices": [
+            {
+              "value": "0xFFFFFFFF",
+              "description": "保留"
+            }
+          ]
+        }
+      ],
+      "reserved": "保留（请勿修改）"
+    },
+    {
+      "name": "保留_4",
+      "description": "保留",
+      "width_bits": 32,
+      "offset": "0x20",
+      "stores_complement": false,
+      "fields": [
+        {
+          "name": "RESERVED_4",
+          "type": "enum",
+          "bit_range": [
+            31,
+            0
+          ],
+          "default": "0xFFFFFFFF",
+          "description": "",
+          "choices": [
+            {
+              "value": "0xFFFFFFFF",
+              "description": "保留"
+            }
+          ]
+        }
+      ],
+      "reserved": "保留（请勿修改）"
+    }
+  ],
+  "memory_mapped": {
+    "base_address": "0x1FF00000",
+    "size_bytes": 36,
+    "program_method": "flm",
+    "erase_with_flm": true,
+    "verify_readback": true,
+    "reset_after_write": true,
+    "reset_delay_ms": 100,
+    "read_source_label": "Holtek HT32F6124x Series 选项字节 @ 0x1FF00000",
+    "write_result_note": "Holtek HT32F6124x Series 选项字节已通过 FLM 写入并校验。"
+  }
+}

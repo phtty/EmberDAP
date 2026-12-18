@@ -1,0 +1,337 @@
+{
+  "schema_version": 2,
+  "id": "opt_stm32l0xx_opt",
+  "adapter": "memory_mapped",
+  "match": {
+    "vendors": [
+      "STM32*"
+    ],
+    "families": [
+      "STM32L0 Series"
+    ]
+  },
+  "uid": {
+    "address": "0x1FF80050",
+    "length_bytes": 12
+  },
+  "register_notes": [
+    "由历史资产 assets/json/STM32L0xx_OPT.json 自动转换"
+  ],
+  "option_bytes": [
+    {
+      "name": "RDP",
+      "description": "读保护",
+      "width_bits": 16,
+      "offset": "0x0",
+      "stores_complement": false,
+      "fields": [
+        {
+          "name": "RDP",
+          "type": "enum",
+          "bit_range": [
+            7,
+            0
+          ],
+          "default": "0xAA",
+          "description": "",
+          "choices": [
+            {
+              "value": "0xAA",
+              "description": "Level 0 (无保护)"
+            },
+            {
+              "value": "0xBB",
+              "description": "Level 1 (读保护)"
+            },
+            {
+              "value": "0xCC",
+              "description": "Level 2 (完全保护)"
+            }
+          ]
+        },
+        {
+          "name": "WRPMOD",
+          "type": "bool",
+          "bit_range": [
+            8,
+            8
+          ],
+          "default": "0",
+          "description": "",
+          "choices": [
+            {
+              "value": "0x0",
+              "description": "禁用PCROP（nWRPi用于扇区i写保护）"
+            },
+            {
+              "value": "0x1",
+              "description": "启用PCROP（nWRPi用于扇区i读保护）"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "USER",
+      "description": "用户字节配置",
+      "width_bits": 16,
+      "offset": "0x2",
+      "stores_complement": false,
+      "fields": [
+        {
+          "name": "BOR_LEV",
+          "type": "enum",
+          "bit_range": [
+            3,
+            0
+          ],
+          "default": "0",
+          "description": "",
+          "choices": [
+            {
+              "value": "0x0",
+              "description": "BOR关闭"
+            },
+            {
+              "value": "0x8",
+              "description": "BOR Level 1(复位电压阈值约1.8V)"
+            },
+            {
+              "value": "0x9",
+              "description": "BOR Level 2(复位电压阈值约2.0V)"
+            },
+            {
+              "value": "0xA",
+              "description": "BOR Level 3(复位电压阈值约2.5V)"
+            },
+            {
+              "value": "0xB",
+              "description": "BOR Level 4(复位电压阈值约2.7V)"
+            },
+            {
+              "value": "0xC",
+              "description": "BOR Level 5(复位电压阈值约3.0V)"
+            }
+          ]
+        },
+        {
+          "name": "WDG_SW",
+          "type": "bool",
+          "bit_range": [
+            4,
+            4
+          ],
+          "default": "1",
+          "description": "",
+          "choices": [
+            {
+              "value": "0x1",
+              "description": "软件看门狗"
+            },
+            {
+              "value": "0x0",
+              "description": "硬件看门狗"
+            }
+          ]
+        },
+        {
+          "name": "nRST_STOP",
+          "type": "bool",
+          "bit_range": [
+            5,
+            5
+          ],
+          "default": "1",
+          "description": "",
+          "choices": [
+            {
+              "value": "0x1",
+              "description": "进入停机模式不产生复位"
+            },
+            {
+              "value": "0x0",
+              "description": "当进入停机模式产生复位"
+            }
+          ]
+        },
+        {
+          "name": "nRST_STDBY",
+          "type": "bool",
+          "bit_range": [
+            6,
+            6
+          ],
+          "default": "1",
+          "description": "",
+          "choices": [
+            {
+              "value": "0x1",
+              "description": "进入待机模式不产生复位"
+            },
+            {
+              "value": "0x0",
+              "description": "当进入待机模式产生复位"
+            }
+          ]
+        },
+        {
+          "name": "nBOOT_SEL",
+          "type": "bool",
+          "bit_range": [
+            13,
+            13
+          ],
+          "default": "0",
+          "description": "",
+          "choices": [
+            {
+              "value": "0x0",
+              "description": "BOOT0信号由BOOT0引脚控制（默认）"
+            },
+            {
+              "value": "0x1",
+              "description": "BOOT0信号由nBOOT选项字节位控制"
+            }
+          ]
+        },
+        {
+          "name": "nBOOT0",
+          "type": "bool",
+          "bit_range": [
+            14,
+            14
+          ],
+          "default": "0",
+          "description": "",
+          "choices": [
+            {
+              "value": "0x1",
+              "description": "高"
+            },
+            {
+              "value": "0x0",
+              "description": "低"
+            }
+          ]
+        },
+        {
+          "name": "nBOOT1",
+          "type": "bool",
+          "bit_range": [
+            15,
+            15
+          ],
+          "default": "1",
+          "description": "",
+          "choices": [
+            {
+              "value": "0x1",
+              "description": "高"
+            },
+            {
+              "value": "0x0",
+              "description": "低"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "WRPROT1[15:0]",
+      "description": "写保护位配置",
+      "width_bits": 16,
+      "offset": "0x4",
+      "stores_complement": false,
+      "fields": [
+        {
+          "name": "WRPROT1",
+          "type": "integer",
+          "bit_range": [
+            15,
+            0
+          ],
+          "default": "0",
+          "description": "",
+          "choices": [
+            {
+              "value": "0x0",
+              "description": "写保护位配置"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "WRPROT1[31:16]",
+      "description": "写保护位配置",
+      "width_bits": 16,
+      "offset": "0x6",
+      "stores_complement": false,
+      "fields": [
+        {
+          "name": "WRPROT1_2",
+          "type": "integer",
+          "bit_range": [
+            15,
+            0
+          ],
+          "default": "0",
+          "description": "",
+          "choices": [
+            {
+              "value": "0x0",
+              "description": "写保护位配置"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "WRPROT2[15:0]",
+      "description": "写保护位配置",
+      "width_bits": 16,
+      "offset": "0x8",
+      "stores_complement": false,
+      "fields": [
+        {
+          "name": "WRPROT2",
+          "type": "integer",
+          "bit_range": [
+            15,
+            0
+          ],
+          "default": "0",
+          "description": "",
+          "choices": [
+            {
+              "value": "0x0",
+              "description": "写保护位配置"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "memory_mapped": {
+    "base_address": "0x1FF80000",
+    "size_bytes": 10,
+    "program_method": "flm",
+    "erase_with_flm": true,
+    "verify_readback": true,
+    "reset_after_write": true,
+    "reset_delay_ms": 100,
+    "read_source_label": "STM32 STM32L0 Series 选项字节 @ 0x1FF80000",
+    "write_result_note": "STM32 STM32L0 Series 选项字节已通过 FLM 写入并校验。",
+    "guards": [
+      {
+        "kind": "field",
+        "field": "RDP",
+        "source": "both",
+        "values": [
+          "0xCC"
+        ],
+        "message": "拒绝写入 RDP 的不可恢复保护值（Level 2/完全保护），该操作可能导致芯片永久锁死"
+      }
+    ]
+  }
+}

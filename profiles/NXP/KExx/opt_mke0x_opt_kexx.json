@@ -1,0 +1,263 @@
+{
+  "schema_version": 2,
+  "id": "opt_mke0x_opt_kexx",
+  "adapter": "memory_mapped",
+  "match": {
+    "vendors": [
+      "NXP*"
+    ],
+    "families": [
+      "KExx Series"
+    ],
+    "models": [
+      "MKE02Z16???2*",
+      "MKE02Z16???4*",
+      "MKE02Z32???2*",
+      "MKE02Z32???4*",
+      "MKE02Z64???2*",
+      "MKE02Z64???4*",
+      "MKE04Z128???4*",
+      "MKE04Z64???4*",
+      "MKE04Z8???4*",
+      "MKE06Z128???4*",
+      "MKE06Z64???4*"
+    ]
+  },
+  "uid": {
+    "address": "0x40048018",
+    "length_bytes": 10
+  },
+  "register_notes": [
+    "由历史资产 assets/json/MKE0x_OPT.json 自动转换"
+  ],
+  "option_bytes": [
+    {
+      "name": "Backdoor KEY1",
+      "description": "后门解密密钥1",
+      "width_bits": 32,
+      "offset": "0x0",
+      "stores_complement": false,
+      "fields": [
+        {
+          "name": "KEY",
+          "type": "integer",
+          "bit_range": [
+            31,
+            0
+          ],
+          "default": "0xFFFFFFFF",
+          "description": "",
+          "choices": [
+            {
+              "value": "0xFFFFFFFF",
+              "description": "KEY"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Backdoor KEY2",
+      "description": "后门解密密钥2",
+      "width_bits": 32,
+      "offset": "0x4",
+      "stores_complement": false,
+      "fields": [
+        {
+          "name": "KEY_2",
+          "type": "integer",
+          "bit_range": [
+            31,
+            0
+          ],
+          "default": "0xFFFFFFFF",
+          "description": "",
+          "choices": [
+            {
+              "value": "0xFFFFFFFF",
+              "description": "KEY"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "保留",
+      "description": "保留",
+      "width_bits": 32,
+      "offset": "0x8",
+      "stores_complement": false,
+      "fields": [
+        {
+          "name": "保留",
+          "type": "enum",
+          "bit_range": [
+            31,
+            0
+          ],
+          "default": "0xFFFFFFFF",
+          "description": "",
+          "choices": [
+            {
+              "value": "0xFFFFFFFF",
+              "description": "保留"
+            }
+          ]
+        }
+      ],
+      "reserved": "保留（请勿修改）"
+    },
+    {
+      "name": "保留_2",
+      "description": "保留",
+      "width_bits": 8,
+      "offset": "0xC",
+      "stores_complement": false,
+      "fields": [
+        {
+          "name": "保留_2",
+          "type": "enum",
+          "bit_range": [
+            7,
+            0
+          ],
+          "default": "0xFF",
+          "description": "",
+          "choices": [
+            {
+              "value": "0xFF",
+              "description": "保留"
+            }
+          ]
+        }
+      ],
+      "reserved": "保留（请勿修改）"
+    },
+    {
+      "name": "FPROT",
+      "description": "Flash保护配置字节",
+      "width_bits": 8,
+      "offset": "0xD",
+      "stores_complement": false,
+      "fields": [
+        {
+          "name": "FPROT",
+          "type": "integer",
+          "bit_range": [
+            7,
+            0
+          ],
+          "default": "0xFF",
+          "description": "",
+          "choices": [
+            {
+              "value": "0xFF",
+              "description": "Flash保护配置字节"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "FSEC",
+      "description": "Flash加密配置字节",
+      "width_bits": 8,
+      "offset": "0xE",
+      "stores_complement": false,
+      "fields": [
+        {
+          "name": "SEC",
+          "type": "enum",
+          "bit_range": [
+            1,
+            0
+          ],
+          "default": "2",
+          "description": "",
+          "choices": [
+            {
+              "value": "0x0",
+              "description": "使能加密（加密MCU的首选SEC状态）"
+            },
+            {
+              "value": "0x1",
+              "description": "使能加密"
+            },
+            {
+              "value": "0x2",
+              "description": "禁能加密"
+            },
+            {
+              "value": "0x3",
+              "description": "使能加密"
+            }
+          ]
+        },
+        {
+          "name": "KEYEN",
+          "type": "enum",
+          "bit_range": [
+            7,
+            6
+          ],
+          "default": "3",
+          "description": "",
+          "choices": [
+            {
+              "value": "0x0",
+              "description": "禁用后门访问密钥"
+            },
+            {
+              "value": "0x1",
+              "description": "禁用后门访问密钥（禁用后门密钥访问的首选KEYEN状态）"
+            },
+            {
+              "value": "0x2",
+              "description": "允许后门访问密钥"
+            },
+            {
+              "value": "0x3",
+              "description": "禁用后门访问密钥"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "FOPT",
+      "description": "Flash非易失选项配置字节",
+      "width_bits": 8,
+      "offset": "0xF",
+      "stores_complement": false,
+      "fields": [
+        {
+          "name": "OPT",
+          "type": "enum",
+          "bit_range": [
+            7,
+            0
+          ],
+          "default": "0xFF",
+          "description": "",
+          "choices": [
+            {
+              "value": "0xFF",
+              "description": "Flash非易失选项配置字节"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "memory_mapped": {
+    "base_address": "0x00000400",
+    "size_bytes": 16,
+    "program_method": "flm",
+    "erase_with_flm": true,
+    "verify_readback": true,
+    "reset_after_write": true,
+    "reset_delay_ms": 100,
+    "read_source_label": "NXP KExx Series 选项字节 @ 0x00000400",
+    "write_result_note": "NXP KExx Series 选项字节已通过 FLM 写入并校验。"
+  }
+}

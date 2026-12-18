@@ -1,0 +1,20 @@
+{
+  "schema_version": 2,
+  "id": "base_renesas_ra6e2",
+  "match": {
+    "vendors": [
+      "Renesas*"
+    ],
+    "families": [
+      "RA6E2 Series"
+    ]
+  },
+  "uid": {
+    "address": "0x01008190",
+    "length_bytes": 16
+  },
+  "register_notes": [
+    "系列基础 Profile：无选项字节定义，提供 UID/基础烧录支持。",
+    "由历史资产 chips_db.json 的 Renesas(瑞萨) / RA6E2 Series 自动转换"
+  ]
+}

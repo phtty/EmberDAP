@@ -1,0 +1,221 @@
+{
+  "schema_version": 2,
+  "id": "opt_apm32f40xxx_41xxx_opt",
+  "adapter": "memory_mapped",
+  "match": {
+    "vendors": [
+      "Geehy*"
+    ],
+    "families": [
+      "APM32F4 Series"
+    ],
+    "models": [
+      "APM32F405RG*",
+      "APM32F405VG*",
+      "APM32F405ZG*",
+      "APM32F407IE*",
+      "APM32F407IG*",
+      "APM32F407RE*",
+      "APM32F407RG*",
+      "APM32F407VE*",
+      "APM32F407VG*",
+      "APM32F407ZE*",
+      "APM32F407ZG*",
+      "APM32F411CC*",
+      "APM32F411CE*",
+      "APM32F411RC*",
+      "APM32F411RE*",
+      "APM32F411VC*",
+      "APM32F411VE*",
+      "APM32F415RG*",
+      "APM32F415VG*",
+      "APM32F415ZG*",
+      "APM32F417IE*",
+      "APM32F417IG*",
+      "APM32F417VE*",
+      "APM32F417VG*",
+      "APM32F417ZE*",
+      "APM32F417ZG*",
+      "APM32F425RG*",
+      "APM32F425VG*",
+      "APM32F425ZG*",
+      "APM32F427CG*",
+      "APM32F427RG*",
+      "APM32F427VG*",
+      "APM32F427ZG*"
+    ]
+  },
+  "register_notes": [
+    "由历史资产 assets/json/APM32F40xxx_41xxx_OPT.json 自动转换"
+  ],
+  "option_bytes": [
+    {
+      "name": "RDP_USER",
+      "description": "读保护和用户字节配置",
+      "width_bits": 16,
+      "offset": "0x0",
+      "stores_complement": false,
+      "fields": [
+        {
+          "name": "BOR_LEV",
+          "type": "enum",
+          "bit_range": [
+            3,
+            2
+          ],
+          "default": "3",
+          "description": "",
+          "choices": [
+            {
+              "value": "0x0",
+              "description": "BOR Level 3 (VBOR3)"
+            },
+            {
+              "value": "0x1",
+              "description": "BOR Level 2 (VBOR2)"
+            },
+            {
+              "value": "0x2",
+              "description": "BOR Level 2 (VBOR1)"
+            },
+            {
+              "value": "0x3",
+              "description": "BOR关闭 (VBOR0)"
+            }
+          ]
+        },
+        {
+          "name": "WDG_SW",
+          "type": "bool",
+          "bit_range": [
+            5,
+            5
+          ],
+          "default": "1",
+          "description": "",
+          "choices": [
+            {
+              "value": "0x1",
+              "description": "IWDG软件看门狗"
+            },
+            {
+              "value": "0x0",
+              "description": "IWDG硬件看门狗"
+            }
+          ]
+        },
+        {
+          "name": "nRST_STOP",
+          "type": "bool",
+          "bit_range": [
+            6,
+            6
+          ],
+          "default": "1",
+          "description": "",
+          "choices": [
+            {
+              "value": "0x1",
+              "description": "进入停机模式不产生复位"
+            },
+            {
+              "value": "0x0",
+              "description": "当进入停机模式产生复位"
+            }
+          ]
+        },
+        {
+          "name": "nRST_STDBY",
+          "type": "bool",
+          "bit_range": [
+            7,
+            7
+          ],
+          "default": "1",
+          "description": "",
+          "choices": [
+            {
+              "value": "0x1",
+              "description": "进入待机模式不产生复位"
+            },
+            {
+              "value": "0x0",
+              "description": "当进入待机模式产生复位"
+            }
+          ]
+        },
+        {
+          "name": "RDP",
+          "type": "enum",
+          "bit_range": [
+            15,
+            8
+          ],
+          "default": "0xAA",
+          "description": "",
+          "choices": [
+            {
+              "value": "0xAA",
+              "description": "Level 0 (无保护)"
+            },
+            {
+              "value": "0xBB",
+              "description": "Level 1 (读保护)"
+            },
+            {
+              "value": "0xCC",
+              "description": "Level 2 (完全保护)"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "nWPR",
+      "description": "写保护配置",
+      "width_bits": 16,
+      "offset": "0x2",
+      "stores_complement": false,
+      "fields": [
+        {
+          "name": "nWPR",
+          "type": "integer",
+          "bit_range": [
+            11,
+            0
+          ],
+          "default": "0xFFF",
+          "description": "",
+          "choices": [
+            {
+              "value": "0xFFF",
+              "description": "写保护选项字节"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "memory_mapped": {
+    "base_address": "0x1FFFC000",
+    "size_bytes": 4,
+    "program_method": "flm",
+    "erase_with_flm": true,
+    "verify_readback": true,
+    "reset_after_write": true,
+    "reset_delay_ms": 100,
+    "read_source_label": "Geehy APM32F4 Series 选项字节 @ 0x1FFFC000",
+    "write_result_note": "Geehy APM32F4 Series 选项字节已通过 FLM 写入并校验。",
+    "guards": [
+      {
+        "kind": "field",
+        "field": "RDP",
+        "source": "both",
+        "values": [
+          "0xCC"
+        ],
+        "message": "拒绝写入 RDP 的不可恢复保护值（Level 2/完全保护），该操作可能导致芯片永久锁死"
+      }
+    ]
+  }
+}

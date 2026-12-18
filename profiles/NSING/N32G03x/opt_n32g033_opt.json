@@ -1,0 +1,434 @@
+{
+  "schema_version": 2,
+  "id": "opt_n32g033_opt",
+  "adapter": "memory_mapped",
+  "match": {
+    "vendors": [
+      "NSING*"
+    ],
+    "families": [
+      "N32G03x Series"
+    ],
+    "models": [
+      "N32G033?8*"
+    ]
+  },
+  "uid": {
+    "address": "0x1FFFF4D0",
+    "length_bytes": 16
+  },
+  "register_notes": [
+    "由历史资产 assets/json/N32G033_OPT.json 自动转换"
+  ],
+  "option_bytes": [
+    {
+      "name": "RDP1",
+      "description": "读保护级别0和1设置",
+      "width_bits": 8,
+      "offset": "0x0",
+      "stores_complement": true,
+      "fields": [
+        {
+          "name": "RDP",
+          "type": "enum",
+          "bit_range": [
+            7,
+            0
+          ],
+          "default": "0xA5",
+          "description": "",
+          "choices": [
+            {
+              "value": "0xA5",
+              "description": "Level 0 (无保护)"
+            },
+            {
+              "value": "0xBB",
+              "description": "Level 1 (读保护)"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "BOOT_SEL",
+      "description": "BOOT串口通信引脚配置",
+      "width_bits": 8,
+      "offset": "0x2",
+      "stores_complement": true,
+      "fields": [
+        {
+          "name": "BOOT_SEL",
+          "type": "enum",
+          "bit_range": [
+            1,
+            0
+          ],
+          "default": "3",
+          "description": "",
+          "choices": [
+            {
+              "value": "0x3",
+              "description": "PA9/PA10 (默认)"
+            },
+            {
+              "value": "0x0",
+              "description": "PA13/PA14"
+            },
+            {
+              "value": "0x1",
+              "description": "PF0/PF1"
+            },
+            {
+              "value": "0x2",
+              "description": "PA2/PA3"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "USER0(IWDG_SW)",
+      "description": "用户配置选项0（看门狗设置）",
+      "width_bits": 32,
+      "offset": "0x4",
+      "stores_complement": false,
+      "fields": [
+        {
+          "name": "IWDG_SW",
+          "type": "enum",
+          "bit_range": [
+            31,
+            0
+          ],
+          "default": "0xFFFFFFFF",
+          "description": "",
+          "choices": [
+            {
+              "value": "0xFFFFFFFF",
+              "description": "软件看门狗"
+            },
+            {
+              "value": "0xA55A5AA5",
+              "description": "硬件看门狗"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "NRST_PF3",
+      "description": "PF3引脚配置",
+      "width_bits": 32,
+      "offset": "0x8",
+      "stores_complement": false,
+      "fields": [
+        {
+          "name": "NRST_PF3",
+          "type": "enum",
+          "bit_range": [
+            31,
+            0
+          ],
+          "default": "0xFFFFFFFF",
+          "description": "",
+          "choices": [
+            {
+              "value": "0xA55A5AA5",
+              "description": "PF3为普通GPIO"
+            },
+            {
+              "value": "0xFFFFFFFF",
+              "description": "PF3为NRST"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "POR_DELAY",
+      "description": "上电延时复位控制",
+      "width_bits": 8,
+      "offset": "0xC",
+      "stores_complement": true,
+      "fields": [
+        {
+          "name": "POR_DELAY",
+          "type": "integer",
+          "bit_range": [
+            7,
+            0
+          ],
+          "default": "0xFF",
+          "description": ""
+        }
+      ]
+    },
+    {
+      "name": "USER3",
+      "description": "用户配置字节3",
+      "width_bits": 8,
+      "offset": "0xE",
+      "stores_complement": true,
+      "fields": [
+        {
+          "name": "nBOOT0",
+          "type": "bool",
+          "bit_range": [
+            0,
+            0
+          ],
+          "default": "1",
+          "description": "",
+          "choices": [
+            {
+              "value": "0x1",
+              "description": "nBOOT0=1"
+            },
+            {
+              "value": "0x0",
+              "description": "nBOOT0=0"
+            }
+          ]
+        },
+        {
+          "name": "nBOOT1",
+          "type": "bool",
+          "bit_range": [
+            1,
+            1
+          ],
+          "default": "1",
+          "description": "",
+          "choices": [
+            {
+              "value": "0x1",
+              "description": "nBOOT1=1"
+            },
+            {
+              "value": "0x0",
+              "description": "nBOOT1=0"
+            }
+          ]
+        },
+        {
+          "name": "nSWBOOT0_SEL",
+          "type": "bool",
+          "bit_range": [
+            2,
+            2
+          ],
+          "default": "1",
+          "description": "",
+          "choices": [
+            {
+              "value": "0x1",
+              "description": "BOOT0 Pin 管脚使用为BOOT模式选择"
+            },
+            {
+              "value": "0x0",
+              "description": "nBOOT0配置选型使用为BOOT模式选择"
+            }
+          ]
+        },
+        {
+          "name": "BOOT0_CFG",
+          "type": "bool",
+          "bit_range": [
+            3,
+            3
+          ],
+          "default": "1",
+          "description": "",
+          "choices": [
+            {
+              "value": "0x1",
+              "description": "BOOT0 Pin 拉高有效"
+            },
+            {
+              "value": "0x0",
+              "description": "BOOT0 Pin 拉低有效"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "DATA0",
+      "description": "用户数据0",
+      "width_bits": 8,
+      "offset": "0x10",
+      "stores_complement": true,
+      "fields": [
+        {
+          "name": "DATA0",
+          "type": "integer",
+          "bit_range": [
+            7,
+            0
+          ],
+          "default": "0xFF",
+          "description": "",
+          "choices": [
+            {
+              "value": "0xFF",
+              "description": "用户数据"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "DATA1",
+      "description": "用户数据1",
+      "width_bits": 8,
+      "offset": "0x12",
+      "stores_complement": true,
+      "fields": [
+        {
+          "name": "DATA0_2",
+          "type": "integer",
+          "bit_range": [
+            7,
+            0
+          ],
+          "default": "0xFF",
+          "description": "",
+          "choices": [
+            {
+              "value": "0xFF",
+              "description": "用户数据"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "WPR0",
+      "description": "Flash写保护选项字节0",
+      "width_bits": 8,
+      "offset": "0x14",
+      "stores_complement": true,
+      "fields": [
+        {
+          "name": "WPR0",
+          "type": "integer",
+          "bit_range": [
+            7,
+            0
+          ],
+          "default": "0xFF",
+          "description": "",
+          "choices": [
+            {
+              "value": "0xFF",
+              "description": "写保护选项字节"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "WPR1",
+      "description": "Flash写保护选项字节1",
+      "width_bits": 8,
+      "offset": "0x16",
+      "stores_complement": true,
+      "fields": [
+        {
+          "name": "WPR1",
+          "type": "integer",
+          "bit_range": [
+            7,
+            0
+          ],
+          "default": "0xFF",
+          "description": "",
+          "choices": [
+            {
+              "value": "0xFF",
+              "description": "写保护选项字节"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "RDP2",
+      "description": "读保护级别2设置",
+      "width_bits": 8,
+      "offset": "0x18",
+      "stores_complement": true,
+      "fields": [
+        {
+          "name": "RDP_2",
+          "type": "enum",
+          "bit_range": [
+            7,
+            0
+          ],
+          "default": "0xFF",
+          "description": "",
+          "choices": [
+            {
+              "value": "0xFF",
+              "description": "由RDP1决定读保护等级"
+            },
+            {
+              "value": "0xCC",
+              "description": "Level 2 (完全保护！注意：慎用！芯片将完全锁死并无法解除)"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "保留",
+      "description": "保留",
+      "width_bits": 16,
+      "offset": "0x1A",
+      "stores_complement": false,
+      "fields": [
+        {
+          "name": "保留",
+          "type": "enum",
+          "bit_range": [
+            15,
+            0
+          ],
+          "default": "0xFFFF",
+          "description": "",
+          "choices": [
+            {
+              "value": "0xFFFF",
+              "description": "保留"
+            }
+          ]
+        }
+      ],
+      "reserved": "保留（请勿修改）"
+    }
+  ],
+  "memory_mapped": {
+    "base_address": "0x1FFFF600",
+    "size_bytes": 28,
+    "program_method": "flm",
+    "erase_with_flm": true,
+    "verify_readback": true,
+    "reset_after_write": true,
+    "reset_delay_ms": 100,
+    "read_source_label": "NSING N32G03x Series 选项字节 @ 0x1FFFF600",
+    "write_result_note": "NSING N32G03x Series 选项字节已通过 FLM 写入并校验。",
+    "guards": [
+      {
+        "kind": "field",
+        "field": "RDP_2",
+        "source": "both",
+        "values": [
+          "0xCC"
+        ],
+        "message": "拒绝写入 RDP_2 的不可恢复保护值（Level 2/完全保护），该操作可能导致芯片永久锁死"
+      }
+    ]
+  }
+}

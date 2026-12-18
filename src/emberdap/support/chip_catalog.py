@@ -159,6 +159,7 @@ class PackChipDatabase:
                 "name": pack.name,
                 "vendor": pack.vendor,
                 "version": pack.version,
+                "source_pack": pack.meta.get("source_pack", ""),
                 "device_count": len(pack.devices),
                 "supported_count": len(supported),
                 "algorithms": len(pack.algorithms),

@@ -1,0 +1,489 @@
+{
+  "schema_version": 2,
+  "id": "opt_stm32g0x0_db_opt",
+  "adapter": "memory_mapped",
+  "match": {
+    "vendors": [
+      "STM32*"
+    ],
+    "families": [
+      "STM32G0 Series"
+    ],
+    "models": [
+      "STM32G030?6*",
+      "STM32G030?8*",
+      "STM32G050?6*",
+      "STM32G050?8*",
+      "STM32G070?B*",
+      "STM32G0B0?E*"
+    ]
+  },
+  "uid": {
+    "address": "0x1FFF7590",
+    "length_bytes": 12
+  },
+  "register_notes": [
+    "由历史资产 assets/json/STM32G0x0_DB_OPT.json 自动转换"
+  ],
+  "option_bytes": [
+    {
+      "name": "RDP_USER",
+      "description": "读保护和用户字节配置",
+      "width_bits": 32,
+      "offset": "0x0",
+      "stores_complement": false,
+      "fields": [
+        {
+          "name": "RDP",
+          "type": "enum",
+          "bit_range": [
+            7,
+            0
+          ],
+          "default": "0xAA",
+          "description": "",
+          "choices": [
+            {
+              "value": "0xAA",
+              "description": "Level 0 (无保护)"
+            },
+            {
+              "value": "0xBB",
+              "description": "Level 1 (读保护)"
+            },
+            {
+              "value": "0xCC",
+              "description": "Level 2 (完全保护)"
+            }
+          ]
+        },
+        {
+          "name": "nRST_STOP",
+          "type": "bool",
+          "bit_range": [
+            13,
+            13
+          ],
+          "default": "1",
+          "description": "",
+          "choices": [
+            {
+              "value": "0x1",
+              "description": "进入停机模式不产生复位"
+            },
+            {
+              "value": "0x0",
+              "description": "当进入停机模式产生复位"
+            }
+          ]
+        },
+        {
+          "name": "nRST_STDBY",
+          "type": "bool",
+          "bit_range": [
+            14,
+            14
+          ],
+          "default": "1",
+          "description": "",
+          "choices": [
+            {
+              "value": "0x1",
+              "description": "进入待机模式不产生复位"
+            },
+            {
+              "value": "0x0",
+              "description": "当进入待机模式产生复位"
+            }
+          ]
+        },
+        {
+          "name": "IWDG_SW",
+          "type": "bool",
+          "bit_range": [
+            16,
+            16
+          ],
+          "default": "1",
+          "description": "",
+          "choices": [
+            {
+              "value": "0x1",
+              "description": "IWDG硬件独立看门狗"
+            },
+            {
+              "value": "0x0",
+              "description": "IWD软件独立看门狗"
+            }
+          ]
+        },
+        {
+          "name": "IWDG_STOP",
+          "type": "bool",
+          "bit_range": [
+            17,
+            17
+          ],
+          "default": "1",
+          "description": "",
+          "choices": [
+            {
+              "value": "0x1",
+              "description": "在停止模式下启用IWDG"
+            },
+            {
+              "value": "0x0",
+              "description": "在停止模式下禁用IWDG"
+            }
+          ]
+        },
+        {
+          "name": "IWDG_STDBY",
+          "type": "bool",
+          "bit_range": [
+            18,
+            18
+          ],
+          "default": "1",
+          "description": "",
+          "choices": [
+            {
+              "value": "0x1",
+              "description": "在待机模式下启用IWDG"
+            },
+            {
+              "value": "0x0",
+              "description": "在待机模式下禁用IWDG"
+            }
+          ]
+        },
+        {
+          "name": "WWDG_SW",
+          "type": "bool",
+          "bit_range": [
+            19,
+            19
+          ],
+          "default": "1",
+          "description": "",
+          "choices": [
+            {
+              "value": "0x1",
+              "description": "WWDG软件窗口看门狗"
+            },
+            {
+              "value": "0x0",
+              "description": "WWDG硬件窗口看门狗"
+            }
+          ]
+        },
+        {
+          "name": "SWAP_BANK",
+          "type": "bool",
+          "bit_range": [
+            20,
+            20
+          ],
+          "default": "1",
+          "description": "",
+          "choices": [
+            {
+              "value": "0x0",
+              "description": "Bank 1"
+            },
+            {
+              "value": "0x1",
+              "description": "Bank 2"
+            }
+          ]
+        },
+        {
+          "name": "DUAL_BANK",
+          "type": "bool",
+          "bit_range": [
+            21,
+            21
+          ],
+          "default": "1",
+          "description": "",
+          "choices": [
+            {
+              "value": "0x0",
+              "description": "256/512K单BANK闪存（Bank1为连续地址）"
+            },
+            {
+              "value": "0x1",
+              "description": "256/512K双BANK闪存"
+            }
+          ]
+        },
+        {
+          "name": "RAM_PARITY_CHECK",
+          "type": "bool",
+          "bit_range": [
+            22,
+            22
+          ],
+          "default": "1",
+          "description": "",
+          "choices": [
+            {
+              "value": "0x1",
+              "description": "禁能SRAM奇偶校验"
+            },
+            {
+              "value": "0x0",
+              "description": "使能SRAM奇偶校验"
+            }
+          ]
+        },
+        {
+          "name": "nBOOT_SEL",
+          "type": "bool",
+          "bit_range": [
+            24,
+            24
+          ],
+          "default": "1",
+          "description": "",
+          "choices": [
+            {
+              "value": "0x0",
+              "description": "BOOT0信号由BOOT0引脚控制（默认）"
+            },
+            {
+              "value": "0x1",
+              "description": "BOOT0信号由nBOOT选项字节位控制"
+            }
+          ]
+        },
+        {
+          "name": "nBOOT1",
+          "type": "bool",
+          "bit_range": [
+            25,
+            25
+          ],
+          "default": "1",
+          "description": "",
+          "choices": [
+            {
+              "value": "0x1",
+              "description": "高"
+            },
+            {
+              "value": "0x0",
+              "description": "低"
+            }
+          ]
+        },
+        {
+          "name": "nBOOT0",
+          "type": "bool",
+          "bit_range": [
+            26,
+            26
+          ],
+          "default": "1",
+          "description": "",
+          "choices": [
+            {
+              "value": "0x1",
+              "description": "高"
+            },
+            {
+              "value": "0x0",
+              "description": "低"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "WPR1AR",
+      "description": "写保护配置",
+      "width_bits": 32,
+      "offset": "0x4",
+      "stores_complement": false,
+      "fields": [
+        {
+          "name": "WPR1A_STRT",
+          "type": "integer",
+          "bit_range": [
+            6,
+            0
+          ],
+          "default": "0x7F",
+          "description": "",
+          "choices": [
+            {
+              "value": "0x7F",
+              "description": "开始偏移"
+            }
+          ]
+        },
+        {
+          "name": "WPR1A_END",
+          "type": "integer",
+          "bit_range": [
+            22,
+            16
+          ],
+          "default": "0",
+          "description": "",
+          "choices": [
+            {
+              "value": "0x0",
+              "description": "结束偏移"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "WPR1BR",
+      "description": "写保护配置",
+      "width_bits": 32,
+      "offset": "0x8",
+      "stores_complement": false,
+      "fields": [
+        {
+          "name": "WPR1B_STRT",
+          "type": "integer",
+          "bit_range": [
+            6,
+            0
+          ],
+          "default": "0x7F",
+          "description": "",
+          "choices": [
+            {
+              "value": "0x7F",
+              "description": "开始偏移"
+            }
+          ]
+        },
+        {
+          "name": "WPR1B_END",
+          "type": "integer",
+          "bit_range": [
+            22,
+            16
+          ],
+          "default": "0",
+          "description": "",
+          "choices": [
+            {
+              "value": "0x0",
+              "description": "结束偏移"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "WPR2AR",
+      "description": "写保护配置",
+      "width_bits": 32,
+      "offset": "0xC",
+      "stores_complement": false,
+      "fields": [
+        {
+          "name": "WPR2A_STRT",
+          "type": "integer",
+          "bit_range": [
+            6,
+            0
+          ],
+          "default": "0x7F",
+          "description": "",
+          "choices": [
+            {
+              "value": "0x7F",
+              "description": "开始偏移"
+            }
+          ]
+        },
+        {
+          "name": "WPR2A_END",
+          "type": "integer",
+          "bit_range": [
+            22,
+            16
+          ],
+          "default": "0",
+          "description": "",
+          "choices": [
+            {
+              "value": "0x0",
+              "description": "结束偏移"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "WPR2BR",
+      "description": "写保护配置",
+      "width_bits": 32,
+      "offset": "0x10",
+      "stores_complement": false,
+      "fields": [
+        {
+          "name": "WPR2B_STRT",
+          "type": "integer",
+          "bit_range": [
+            6,
+            0
+          ],
+          "default": "0x7F",
+          "description": "",
+          "choices": [
+            {
+              "value": "0x7F",
+              "description": "开始偏移"
+            }
+          ]
+        },
+        {
+          "name": "WPR2B_END",
+          "type": "integer",
+          "bit_range": [
+            22,
+            16
+          ],
+          "default": "0",
+          "description": "",
+          "choices": [
+            {
+              "value": "0x0",
+              "description": "结束偏移"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "memory_mapped": {
+    "base_address": "0x1FFF7800",
+    "size_bytes": 20,
+    "program_method": "flm",
+    "erase_with_flm": true,
+    "verify_readback": true,
+    "reset_after_write": true,
+    "reset_delay_ms": 100,
+    "read_source_label": "STM32 STM32G0 Series 选项字节 @ 0x1FFF7800",
+    "write_result_note": "STM32 STM32G0 Series 选项字节已通过 FLM 写入并校验。",
+    "guards": [
+      {
+        "kind": "field",
+        "field": "RDP",
+        "source": "both",
+        "values": [
+          "0xCC"
+        ],
+        "message": "拒绝写入 RDP 的不可恢复保护值（Level 2/完全保护），该操作可能导致芯片永久锁死"
+      }
+    ]
+  }
+}

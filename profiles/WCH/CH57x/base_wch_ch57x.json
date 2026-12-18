@@ -1,0 +1,20 @@
+{
+  "schema_version": 2,
+  "id": "base_wch_ch57x",
+  "match": {
+    "vendors": [
+      "WCH*"
+    ],
+    "families": [
+      "CH57x Series"
+    ]
+  },
+  "uid": {
+    "address": "0x00040608",
+    "length_bytes": 8
+  },
+  "register_notes": [
+    "系列基础 Profile：无选项字节定义，提供 UID/基础烧录支持。",
+    "由历史资产 chips_db.json 的 WCH(南京沁恒) / CH57x Series 自动转换"
+  ]
+}

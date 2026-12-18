@@ -1,0 +1,342 @@
+{
+  "schema_version": 2,
+  "id": "opt_js32m040_opt",
+  "adapter": "memory_mapped",
+  "match": {
+    "vendors": [
+      "JuSheng*"
+    ],
+    "families": [
+      "JS32M040 Series"
+    ]
+  },
+  "register_notes": [
+    "由历史资产 assets/json/JS32M040_OPT.json 自动转换"
+  ],
+  "option_bytes": [
+    {
+      "name": "NVR8(0x000111C0)",
+      "description": "系统配置0",
+      "width_bits": 32,
+      "offset": "0x0",
+      "stores_complement": false,
+      "fields": [
+        {
+          "name": "NVR0_WRITE_EN",
+          "type": "bool",
+          "bit_range": [
+            0,
+            0
+          ],
+          "default": "1",
+          "description": "",
+          "choices": [
+            {
+              "value": "0x1",
+              "description": "打开NVR0擦写权限"
+            },
+            {
+              "value": "0x0",
+              "description": "关闭NVR0擦写权限"
+            }
+          ]
+        },
+        {
+          "name": "NVR1_WRITE_EN",
+          "type": "bool",
+          "bit_range": [
+            1,
+            1
+          ],
+          "default": "1",
+          "description": "",
+          "choices": [
+            {
+              "value": "0x1",
+              "description": "打开NVR1擦写权限"
+            },
+            {
+              "value": "0x0",
+              "description": "关闭NVR1擦写权限"
+            }
+          ]
+        },
+        {
+          "name": "NVR2_WRITE_EN",
+          "type": "bool",
+          "bit_range": [
+            2,
+            2
+          ],
+          "default": "1",
+          "description": "",
+          "choices": [
+            {
+              "value": "0x1",
+              "description": "打开NVR2擦写权限"
+            },
+            {
+              "value": "0x0",
+              "description": "关闭NVR2擦写权限"
+            }
+          ]
+        },
+        {
+          "name": "NVR3_WRITE_EN",
+          "type": "bool",
+          "bit_range": [
+            3,
+            3
+          ],
+          "default": "1",
+          "description": "",
+          "choices": [
+            {
+              "value": "0x1",
+              "description": "打开NVR3擦写权限"
+            },
+            {
+              "value": "0x0",
+              "description": "关闭NVR3擦写权限"
+            }
+          ]
+        },
+        {
+          "name": "NVR4_WRITE_EN",
+          "type": "bool",
+          "bit_range": [
+            4,
+            4
+          ],
+          "default": "1",
+          "description": "",
+          "choices": [
+            {
+              "value": "0x1",
+              "description": "打开NVR4擦写权限"
+            },
+            {
+              "value": "0x0",
+              "description": "关闭NVR4擦写权限"
+            }
+          ]
+        },
+        {
+          "name": "NVR5_WRITE_EN",
+          "type": "bool",
+          "bit_range": [
+            5,
+            5
+          ],
+          "default": "1",
+          "description": "",
+          "choices": [
+            {
+              "value": "0x1",
+              "description": "打开NVR5擦写权限"
+            },
+            {
+              "value": "0x0",
+              "description": "关闭NVR5擦写权限"
+            }
+          ]
+        },
+        {
+          "name": "NVR6_WRITE_EN",
+          "type": "bool",
+          "bit_range": [
+            6,
+            6
+          ],
+          "default": "1",
+          "description": "",
+          "choices": [
+            {
+              "value": "0x1",
+              "description": "打开NVR6擦写权限"
+            },
+            {
+              "value": "0x0",
+              "description": "关闭NVR6擦写权限"
+            }
+          ]
+        },
+        {
+          "name": "NVR7_WRITE_EN",
+          "type": "bool",
+          "bit_range": [
+            7,
+            7
+          ],
+          "default": "1",
+          "description": "",
+          "choices": [
+            {
+              "value": "0x1",
+              "description": "打开NVR7擦写权限"
+            },
+            {
+              "value": "0x0",
+              "description": "关闭NVR7擦写权限"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "NVR8(0x000111C4)",
+      "description": "系统配置1(MAIN擦写权限,每1bit代表1K字节)",
+      "width_bits": 32,
+      "offset": "0x4",
+      "stores_complement": false,
+      "fields": [
+        {
+          "name": "MAIN_WRITE_EN",
+          "type": "integer",
+          "bit_range": [
+            31,
+            0
+          ],
+          "default": "0xFFFFFFFF",
+          "description": "",
+          "choices": [
+            {
+              "value": "0xFFFFFFFF",
+              "description": "MAIN擦写权限,每1bit代表1K字节"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "NVR8(0x000111C8)",
+      "description": "系统配置2(MAIN后32K擦写权限,每1bit代表1K字节)",
+      "width_bits": 32,
+      "offset": "0x8",
+      "stores_complement": false,
+      "fields": [
+        {
+          "name": "MAIN_WRITE_EN_2",
+          "type": "integer",
+          "bit_range": [
+            31,
+            0
+          ],
+          "default": "0xFFFFFFFF",
+          "description": "",
+          "choices": [
+            {
+              "value": "0xFFFFFFFF",
+              "description": "MAIN后32K擦写权限,每1bit代表1K字节"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "NVR8(0x000111D4)",
+      "description": "系统配置5",
+      "width_bits": 32,
+      "offset": "0xC",
+      "stores_complement": false,
+      "fields": [
+        {
+          "name": "CODE_CHECK_EN",
+          "type": "bool",
+          "bit_range": [
+            31,
+            31
+          ],
+          "default": "1",
+          "description": "",
+          "choices": [
+            {
+              "value": "0x1",
+              "description": "使能CODE_CRC校验"
+            },
+            {
+              "value": "0x0",
+              "description": "禁能CODE_CRC校验"
+            }
+          ]
+        },
+        {
+          "name": "CODE_LEN",
+          "type": "integer",
+          "bit_range": [
+            15,
+            0
+          ],
+          "default": "0xFFFF",
+          "description": "",
+          "choices": [
+            {
+              "value": "0xFFFF",
+              "description": "需要进行CRC校验的CODE长度，以word为单位，超过该长度的区域为DATA区"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "NVR8(0x000111E0)",
+      "description": "功能配置0",
+      "width_bits": 32,
+      "offset": "0x10",
+      "stores_complement": false,
+      "fields": [
+        {
+          "name": "SWD_EN",
+          "type": "bool",
+          "bit_range": [
+            14,
+            14
+          ],
+          "default": "1",
+          "description": "",
+          "choices": [
+            {
+              "value": "0x1",
+              "description": "使能SWD接口(该位和SYS_CON1[8]同时为0时关闭)"
+            },
+            {
+              "value": "0x0",
+              "description": "禁能SWD接口(该位和SYS_CON1[8]同时为0时关闭)"
+            }
+          ]
+        },
+        {
+          "name": "CODE_LEN_2",
+          "type": "enum",
+          "bit_range": [
+            10,
+            9
+          ],
+          "default": "3",
+          "description": "",
+          "choices": [
+            {
+              "value": "0x3",
+              "description": "SWD接口的TCK复位状态时上拉"
+            },
+            {
+              "value": "0x2",
+              "description": "SWD接口的TCK复位状态时下拉"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "memory_mapped": {
+    "base_address": "0x000111C0",
+    "size_bytes": 20,
+    "program_method": "flm",
+    "erase_with_flm": true,
+    "verify_readback": true,
+    "reset_after_write": true,
+    "reset_delay_ms": 100,
+    "read_source_label": "JuSheng JS32M040 Series 选项字节 @ 0x000111C0",
+    "write_result_note": "JuSheng JS32M040 Series 选项字节已通过 FLM 写入并校验。"
+  }
+}

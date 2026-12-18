@@ -1,0 +1,58 @@
+{
+  "schema_version": 2,
+  "id": "opt_nrf52xxx_opt",
+  "adapter": "memory_mapped",
+  "match": {
+    "vendors": [
+      "NRF*"
+    ],
+    "families": [
+      "nRF52 Series"
+    ]
+  },
+  "register_notes": [
+    "由历史资产 assets/json/nrf52xxx_opt.json 自动转换"
+  ],
+  "option_bytes": [
+    {
+      "name": "RDP",
+      "description": "读保护级别",
+      "width_bits": 8,
+      "offset": "0x0",
+      "stores_complement": false,
+      "fields": [
+        {
+          "name": "RDP",
+          "type": "enum",
+          "bit_range": [
+            7,
+            0
+          ],
+          "default": "0xFF",
+          "description": "",
+          "choices": [
+            {
+              "value": "0xFF",
+              "description": "Level 0 (无保护)"
+            },
+            {
+              "value": "0x0",
+              "description": "Level 1 (读保护)"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "memory_mapped": {
+    "base_address": "0x10001208",
+    "size_bytes": 1,
+    "program_method": "flm",
+    "erase_with_flm": true,
+    "verify_readback": true,
+    "reset_after_write": true,
+    "reset_delay_ms": 100,
+    "read_source_label": "NRF nRF52 Series 选项字节 @ 0x10001208",
+    "write_result_note": "NRF nRF52 Series 选项字节已通过 FLM 写入并校验。"
+  }
+}

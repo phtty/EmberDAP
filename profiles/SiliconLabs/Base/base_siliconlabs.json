@@ -1,0 +1,13 @@
+{
+  "schema_version": 2,
+  "id": "base_siliconlabs",
+  "match": {
+    "vendors": [
+      "SiliconLabs*"
+    ]
+  },
+  "register_notes": [
+    "厂商基础 Profile：无选项字节定义，提供基础烧录/读取支持。",
+    "由历史资产 chips_db.json 的厂商 SiliconLabs(芯科科技) 自动转换"
+  ]
+}

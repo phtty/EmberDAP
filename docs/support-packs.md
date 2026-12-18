@@ -2,12 +2,13 @@
 
 ## 目标
 
-EmberDAP 使用标准 **CMSIS-Pack（`.pack`）** 获取厂商/系列/型号、内存映射、烧录
-FLM 算法；用 **侧载 Option Profile（`profiles/**/*.json` / `.jsonc`，Schema v2）**
+EmberDAP 从标准 **CMSIS-Pack（`.pack`）** 提取厂商/系列/型号、内存映射与 FLM
+算法（只保留精简元数据与被引用 FLM，不保存原始 `.pack`）；用
+**侧载 Option Profile（`profiles/**/*.json` / `.jsonc`，Schema v2）**
 描述 CMSIS-Pack 标准未包含的选项字节字段、存储布局、UID 地址和 AP 索引；再由可注入的
 **OptionByteAdapter** 完成各芯片家族特有的选项字节读写。
 
-当前支持的芯片系列：
+手工精调并完成实机/仿真验证的芯片系列：
 
 | 厂商 | 系列 | Option Profile | 对应 CMSIS-Pack | Adapter |
 |---|---|---|---|---|
@@ -17,14 +18,17 @@ FLM 算法；用 **侧载 Option Profile（`profiles/**/*.json` / `.jsonc`，Sch
 | ArteryTek | AT32F455 | `profiles/ArteryTek/AT32F45x/at32f455_usd.json` | `ArteryTek.AT32F45x_DFP` | `memory_mapped` |
 | GigaDevice | GD32H7 | `profiles/GigaDevice/GD32H7/gd32h7_opt.json` | `GigaDevice.GD32H7xx_DFP`、`GigaDevice.GD32H73x_75x_DFP`、`GigaDevice.GD32H75E_DFP`、`GigaDevice.GD32H77x_78x_DFP` | `register_sequence` |
 
-其他型号即使存在于导入的 CMSIS-Pack 中，也只有当它们匹配某个成功加载的 Profile 时
-才会出现在可选芯片列表中；选项字节能力进一步取决于匹配的 Adapter。
+此外内置 Profile 库包含由历史逆向数据自动转换的 Profile（共 413 个 Profile：12 个手工
+Profile + 248 个选项字节 Profile + 60 个系列基础 Profile + 93 个厂商基础 Profile），
+覆盖 93 个厂商的器件准入与大量选项字节布局；自动转换部分尚未逐型号实机验证，
+详见 [`profiles/README.md`](../profiles/README.md)。设备匹配到 Profile 后才会进入可选
+芯片列表，选项字节能力进一步取决于匹配的 Adapter。
 
 ## 分层能力模型
 
 | 层 | 来源 | 提供能力 |
 |---|---|---|
-| CMSIS-Pack（必须） | 厂商 `.pack` | 厂商/系列/型号、Flash/RAM、主 FLM、内存映射、`*_OPT`/`*_USD` 算法 |
+| CMSIS-Pack（必须） | 厂商 `.pack`（导入时提取为精简支持包） | 厂商/系列/型号、Flash/RAM、主 FLM、内存映射、`*_OPT`/`*_USD` 算法引用 |
 | Option Profile（准入必须，内容可选） | `profiles/**/*.json(c)` 或用户 profiles 目录 | 匹配范围、UID 地址/长度、AP 索引、可选选项字节字段描述、可选 Adapter ID |
 | OptionByteAdapter（可选） | 代码/插件注册 | 选项字节实际读取、解锁、擦除、编程与回读校验 |
 
@@ -150,12 +154,36 @@ FLM 算法；用 **侧载 Option Profile（`profiles/**/*.json` / `.jsonc`，Sch
 
 1. 从芯片厂商/Keil/Arm 官方渠道下载 CMSIS-Pack（`.pack`）。
 2. 打开 EmberDAP **设置 → 芯片支持包(&P)...**，点击“导入支持包(.pack)”。
-3. 支持包复制到用户目录（Windows `%LOCALAPPDATA%\EmberDAP\packs`，Linux
-   `~/.config/emberdap/packs`，macOS `~/Library/Application Support/EmberDAP/packs`），
-   FLM 提取缓存在同目录 `cache/`。
+3. 导入时解析 `.pack` 并提取为精简目录：
+   `<用户数据目录>/packs/<pack_id>/manifest.json` + `flm/<被引用算法>.FLM`
+   （Windows `%LOCALAPPDATA%\EmberDAP\packs`，Linux `~/.config/emberdap/packs`，
+   macOS `~/Library/Application Support/EmberDAP/packs`）。不复制原始 `.pack`。
+   已有 `.pack` 原样副本会在首次访问时自动迁移为精简目录，成功校验后删除原 `.pack`；
+   失败保留原包并记录错误；更旧版本不会覆盖已存在的更新版本。
 4. 未导入支持包或没有匹配 Profile 时界面不显示任何芯片/厂商/型号。
 5. 用户可直接把自定义 Profile JSON/JSONC 放入用户目录 `profiles/`
    （`%LOCALAPPDATA%\EmberDAP\profiles` 等）即时生效；同 `id` 覆盖内置 Profile。
+
+### CMSIS-Pack 实际使用的资源
+
+- **保留**：PDSC 里的器件元数据（厂商/系列/家族/型号、RAM base/size、Flash 范围、
+  主算法/选项算法元素与引用）→ `manifest.json`；以及被设备算法元素引用的 FLM 文件
+  （主 Flash 算法、选项算法 `*_OPT.FLM`/`*_USD.FLM`）→ `flm/`。
+- **丢弃**：原始 `.pack` 压缩包本身；未被任何设备引用的 FLM；SVD 文件；设备头文件/
+  SDK；示例、文档与其他 pack 资源；原始 PDSC XML。
+- 效果：本机 106 个支持包（约 226 MiB）精简为约 7.8 MiB（约 3.3%），并避免重复
+  保存原始压缩包；同一个厂商+包名的更新版本会原子替换旧精简目录。
+
+### 自定义 FLM 算法
+
+GUI 左侧“烧录算法”区提供“加载自定义 FLM...”与“恢复默认算法”：
+
+- 选中芯片后加载任意 `.flm`/`.FLM`；解析 `FlashAlgo` 并校验 RAM 布局（RAM 信息仍取
+  当前芯片），用于更新 Flash 映射/扇区表以及后续擦除、编程、校验、读取和烧录。
+- 自定义 FLM 的 `DevAddr` 即映射起始地址，可用于 Bootloader + 外部 Flash 映射等
+  场景（可与 Pack 算法的 `flashbase` 不同）。
+- 选择 Pack 算法列表项或点击“恢复默认算法”会清除自定义算法；切换芯片自动清除；
+  自定义 FLM 仅当前会话生效，不修改 Pack/Profile。
 
 ## 模块结构
 
@@ -167,10 +195,11 @@ src/emberdap/
     ├── interfaces.py            # ChipProvider / SupportPackLoader / OptionByteAdapter
     ├── container.py             # 轻量集合容器（集合注册 + resolve_all + metadata）
     ├── utils.py                 # 共用整数解析 helper
-    ├── cmsis_pack.py            # CMSIS-Pack 加载器（仅 .pack，封装 pyOCD CmsisPack）
+    ├── pack_store.py            # .pack 解析提取、精简 manifest + 引用 FLM 持久化、旧包迁移/版本保护
+    ├── cmsis_pack.py            # SlimPackLoader（精简目录）与 CmsisPackLoader（源 .pack 解析）
     ├── registry.py              # 支持包 + Profile(id) + Adapter 注册/匹配/错误记录
     ├── chip_catalog.py          # PackChipDatabase（查询/搜索/能力/设备列表）
-    ├── pack_manager.py          # 用户支持包导入/移除与数据库缓存签名
+    ├── pack_manager.py          # 用户支持包导入/移除/自动迁移/缓存签名
     ├── paths.py                 # 用户目录 / 内置 Profile 目录 / 有效扫描目录
     ├── plugins.py               # 用户 Adapter 插件加载
     ├── bootstrap.py             # 组合根（依赖注入装配）
@@ -180,10 +209,13 @@ src/emberdap/
         └── stm32f4.py           # STM32F2/F4 FLASH_OPTCR 专用适配器
 ```
 
-GUI（`main_window.py`、`option_bytes_dialog.py`）只依赖 `PackChipDatabase` 目录接口
+GUI（`main_window.py`、`option_bytes_dialog.py`、`custom_flm.py`）只依赖 `PackChipDatabase` 目录接口
 和 `OptionByteAdapter` 协议；具体芯片实现由 `bootstrap.py` 注入。选项字节对话框通过
 `adapter.read_source()` 展示读取来源，不再猜测 FLM 文件名或硬编码寄存器地址；无可用
 Adapter/配置加载失败时禁用读取与写入并显示原因。
+
+主窗口额外支持为当前选中芯片加载自定义 `.FLM` 文件（`gui/custom_flm.py` 负责解析/布局
+校验与提示），并让该算法用于当前芯片的全部 Flash 操作；选择 Pack 算法或切换芯片后恢复。
 
 ## Adapter 插件加载
 

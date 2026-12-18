@@ -1,0 +1,493 @@
+{
+  "schema_version": 2,
+  "id": "opt_py103xx_ob",
+  "adapter": "memory_mapped",
+  "match": {
+    "vendors": [
+      "Puya*"
+    ],
+    "families": [
+      "PY32F4 Series"
+    ],
+    "models": [
+      "PY32F410?8*",
+      "PY32F410?B*"
+    ]
+  },
+  "uid": {
+    "address": "0x1FFF1380",
+    "length_bytes": 16
+  },
+  "register_notes": [
+    "由历史资产 assets/json/PY103xx_OB.json 自动转换"
+  ],
+  "option_bytes": [
+    {
+      "name": "OPTR1",
+      "description": "选项字节1",
+      "width_bits": 16,
+      "offset": "0x0",
+      "stores_complement": false,
+      "fields": [
+        {
+          "name": "RDP",
+          "type": "enum",
+          "bit_range": [
+            7,
+            0
+          ],
+          "default": "0xAA",
+          "description": "",
+          "choices": [
+            {
+              "value": "0xAA",
+              "description": "Level 0 (无保护)"
+            },
+            {
+              "value": "0xBB",
+              "description": "Level 1 (读保护)"
+            }
+          ]
+        },
+        {
+          "name": "IWDG_STOP",
+          "type": "bool",
+          "bit_range": [
+            9,
+            9
+          ],
+          "default": "1",
+          "description": "",
+          "choices": [
+            {
+              "value": "0x1",
+              "description": "IWDG在Stop模式下正常运行"
+            },
+            {
+              "value": "0x0",
+              "description": "IWDG在Stop模式下停止运行"
+            }
+          ]
+        },
+        {
+          "name": "DFB",
+          "type": "bool",
+          "bit_range": [
+            11,
+            11
+          ],
+          "default": "0",
+          "description": "",
+          "choices": [
+            {
+              "value": "0x1",
+              "description": "从Bank1启动（Bank1映射在0x08000000，Bank0映射在0x08010000）"
+            },
+            {
+              "value": "0x0",
+              "description": "从Bank0启动（Bank0映射在0x08000000，Bank1映射在0x08010000）"
+            }
+          ]
+        },
+        {
+          "name": "IWDG_SW",
+          "type": "bool",
+          "bit_range": [
+            12,
+            12
+          ],
+          "default": "1",
+          "description": "",
+          "choices": [
+            {
+              "value": "0x1",
+              "description": "软件独立看门狗"
+            },
+            {
+              "value": "0x0",
+              "description": "硬件独立看门狗"
+            }
+          ]
+        },
+        {
+          "name": "nRST_STOP",
+          "type": "bool",
+          "bit_range": [
+            13,
+            13
+          ],
+          "default": "1",
+          "description": "",
+          "choices": [
+            {
+              "value": "0x1",
+              "description": "进入Stop模式不产生复位"
+            },
+            {
+              "value": "0x0",
+              "description": "当进入Stop模式产生复位"
+            }
+          ]
+        },
+        {
+          "name": "WWDG_SW",
+          "type": "bool",
+          "bit_range": [
+            15,
+            15
+          ],
+          "default": "1",
+          "description": "",
+          "choices": [
+            {
+              "value": "0x1",
+              "description": "软件窗口看门狗"
+            },
+            {
+              "value": "0x0",
+              "description": "硬件窗口看门狗"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "OPTR2",
+      "description": "选项字节2",
+      "width_bits": 16,
+      "offset": "0x2",
+      "stores_complement": false,
+      "fields": [
+        {
+          "name": "ACC_CTRL_0",
+          "type": "bool",
+          "bit_range": [
+            5,
+            5
+          ],
+          "default": "1",
+          "description": "",
+          "choices": [
+            {
+              "value": "0x1",
+              "description": "ACC_CTRL[0]=1"
+            },
+            {
+              "value": "0x0",
+              "description": "ACC_CTRL[0]=0"
+            }
+          ]
+        },
+        {
+          "name": "ACC_CTRL_1",
+          "type": "bool",
+          "bit_range": [
+            6,
+            6
+          ],
+          "default": "1",
+          "description": "",
+          "choices": [
+            {
+              "value": "0x1",
+              "description": "ACC_CTRL[1]=1"
+            },
+            {
+              "value": "0x0",
+              "description": "ACC_CTRL[1]=0"
+            }
+          ]
+        },
+        {
+          "name": "ACC_CTRL_2",
+          "type": "bool",
+          "bit_range": [
+            7,
+            7
+          ],
+          "default": "1",
+          "description": "",
+          "choices": [
+            {
+              "value": "0x1",
+              "description": "ACC_CTRL[2]=1"
+            },
+            {
+              "value": "0x0",
+              "description": "ACC_CTRL[2]=0"
+            }
+          ]
+        },
+        {
+          "name": "nBOOT1",
+          "type": "bool",
+          "bit_range": [
+            8,
+            8
+          ],
+          "default": "1",
+          "description": "",
+          "choices": [
+            {
+              "value": "0x1",
+              "description": "nBOOT1=1"
+            },
+            {
+              "value": "0x0",
+              "description": "nBOOT1=0"
+            }
+          ]
+        },
+        {
+          "name": "NRST_MODE",
+          "type": "enum",
+          "bit_range": [
+            10,
+            9
+          ],
+          "default": "3",
+          "description": "",
+          "choices": [
+            {
+              "value": "0x3",
+              "description": "Reset输入/输出"
+            },
+            {
+              "value": "0x2",
+              "description": "GPIO"
+            },
+            {
+              "value": "0x1",
+              "description": "Reset输入"
+            },
+            {
+              "value": "0x0",
+              "description": "Reset输入/输出"
+            }
+          ]
+        },
+        {
+          "name": "nSWBOOT0",
+          "type": "bool",
+          "bit_range": [
+            13,
+            13
+          ],
+          "default": "1",
+          "description": "",
+          "choices": [
+            {
+              "value": "0x1",
+              "description": "BOOT0取自PD3/BOOT0引脚"
+            },
+            {
+              "value": "0x0",
+              "description": "BOOT0取自选项为nBOOT0"
+            }
+          ]
+        },
+        {
+          "name": "nBOOT0",
+          "type": "bool",
+          "bit_range": [
+            14,
+            14
+          ],
+          "default": "1",
+          "description": "",
+          "choices": [
+            {
+              "value": "0x1",
+              "description": "nBOOT0=1"
+            },
+            {
+              "value": "0x0",
+              "description": "nBOOT0=0"
+            }
+          ]
+        },
+        {
+          "name": "BOOT_LOOK",
+          "type": "bool",
+          "bit_range": [
+            15,
+            15
+          ],
+          "default": "0",
+          "description": "",
+          "choices": [
+            {
+              "value": "0x1",
+              "description": "从主闪存强制启动"
+            },
+            {
+              "value": "0x0",
+              "description": "基于pad/选项位配置启动"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "BANK0_WRPR",
+      "description": "BANK0写保护配置",
+      "width_bits": 16,
+      "offset": "0x4",
+      "stores_complement": false,
+      "fields": [
+        {
+          "name": "BANK0_WPR",
+          "type": "integer",
+          "bit_range": [
+            15,
+            0
+          ],
+          "default": "0xFFFF",
+          "description": "",
+          "choices": [
+            {
+              "value": "0xFFFF",
+              "description": "写保护配置"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "BANK1_WRPR",
+      "description": "BANK1写保护配置",
+      "width_bits": 16,
+      "offset": "0x6",
+      "stores_complement": false,
+      "fields": [
+        {
+          "name": "BANK1_WPR",
+          "type": "integer",
+          "bit_range": [
+            15,
+            0
+          ],
+          "default": "0xFFFF",
+          "description": "",
+          "choices": [
+            {
+              "value": "0xFFFF",
+              "description": "写保护配置"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "FLASH_PCROP0SR",
+      "description": "FLASH_PCROP0起始地址配置",
+      "width_bits": 16,
+      "offset": "0x8",
+      "stores_complement": false,
+      "fields": [
+        {
+          "name": "FLASH_PCROP0SR",
+          "type": "integer",
+          "bit_range": [
+            8,
+            0
+          ],
+          "default": "0x1FF",
+          "description": "",
+          "choices": [
+            {
+              "value": "0x1FF",
+              "description": "配置数据"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "FLASH_PCROP0ER",
+      "description": "FLASH_PCROP0结束地址配置",
+      "width_bits": 16,
+      "offset": "0xA",
+      "stores_complement": false,
+      "fields": [
+        {
+          "name": "FLASH_PCROP0ER",
+          "type": "integer",
+          "bit_range": [
+            8,
+            0
+          ],
+          "default": "0",
+          "description": "",
+          "choices": [
+            {
+              "value": "0x0",
+              "description": "配置数据"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "FLASH_PCROP1SR",
+      "description": "FLASH_PCROP1起始地址配置",
+      "width_bits": 16,
+      "offset": "0xC",
+      "stores_complement": false,
+      "fields": [
+        {
+          "name": "FLASH_PCROP1SR",
+          "type": "integer",
+          "bit_range": [
+            8,
+            0
+          ],
+          "default": "0x1FF",
+          "description": "",
+          "choices": [
+            {
+              "value": "0x1FF",
+              "description": "配置数据"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "FLASH_PCROP1ER",
+      "description": "FLASH_PCROP1结束地址配置",
+      "width_bits": 16,
+      "offset": "0xE",
+      "stores_complement": false,
+      "fields": [
+        {
+          "name": "FLASH_PCROP1ER",
+          "type": "integer",
+          "bit_range": [
+            8,
+            0
+          ],
+          "default": "0",
+          "description": "",
+          "choices": [
+            {
+              "value": "0x0",
+              "description": "配置数据"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "memory_mapped": {
+    "base_address": "0x1FFF1100",
+    "size_bytes": 16,
+    "program_method": "flm",
+    "erase_with_flm": true,
+    "verify_readback": true,
+    "reset_after_write": true,
+    "reset_delay_ms": 100,
+    "read_source_label": "Puya PY32F4 Series 选项字节 @ 0x1FFF1100",
+    "write_result_note": "Puya PY32F4 Series 选项字节已通过 FLM 写入并校验。"
+  }
+}

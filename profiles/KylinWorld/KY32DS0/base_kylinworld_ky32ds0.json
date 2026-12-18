@@ -1,0 +1,20 @@
+{
+  "schema_version": 2,
+  "id": "base_kylinworld_ky32ds0",
+  "match": {
+    "vendors": [
+      "KylinWorld*"
+    ],
+    "families": [
+      "KY32DS0 Series"
+    ]
+  },
+  "uid": {
+    "address": "0x10001C10",
+    "length_bytes": 12
+  },
+  "register_notes": [
+    "系列基础 Profile：无选项字节定义，提供 UID/基础烧录支持。",
+    "由历史资产 chips_db.json 的 KylinWorld(其利天下) / KY32DS0 Series 自动转换"
+  ]
+}

@@ -1,0 +1,2028 @@
+{
+  "schema_version": 2,
+  "id": "opt_mm32h5420_opt",
+  "adapter": "memory_mapped",
+  "match": {
+    "vendors": [
+      "MindMotion*"
+    ],
+    "families": [
+      "MM32H5 Series"
+    ]
+  },
+  "register_notes": [
+    "由历史资产 assets/json/MM32H5420_OPT.json 自动转换"
+  ],
+  "option_bytes": [
+    {
+      "name": "RDP",
+      "description": "读保护级别",
+      "width_bits": 8,
+      "offset": "0x0",
+      "stores_complement": true,
+      "fields": [
+        {
+          "name": "RDP",
+          "type": "enum",
+          "bit_range": [
+            7,
+            0
+          ],
+          "default": "0xA5",
+          "description": "",
+          "choices": [
+            {
+              "value": "0xA5",
+              "description": "Level 0 (无保护)"
+            },
+            {
+              "value": "0x7F",
+              "description": "Level 1 (读保护)"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "USER",
+      "description": "用户配置字节",
+      "width_bits": 8,
+      "offset": "0x2",
+      "stores_complement": true,
+      "fields": [
+        {
+          "name": "WDG_SW",
+          "type": "bool",
+          "bit_range": [
+            0,
+            0
+          ],
+          "default": "1",
+          "description": "",
+          "choices": [
+            {
+              "value": "0x1",
+              "description": "IWDG软件看门狗"
+            },
+            {
+              "value": "0x0",
+              "description": "IWDG硬件看门狗"
+            }
+          ]
+        },
+        {
+          "name": "nRST_STOP",
+          "type": "bool",
+          "bit_range": [
+            1,
+            1
+          ],
+          "default": "1",
+          "description": "",
+          "choices": [
+            {
+              "value": "0x1",
+              "description": "进入停机模式不产生复位"
+            },
+            {
+              "value": "0x0",
+              "description": "当进入停机模式产生复位"
+            }
+          ]
+        },
+        {
+          "name": "nRST_STDBY",
+          "type": "bool",
+          "bit_range": [
+            2,
+            2
+          ],
+          "default": "1",
+          "description": "",
+          "choices": [
+            {
+              "value": "0x1",
+              "description": "进入待机模式不产生复位"
+            },
+            {
+              "value": "0x0",
+              "description": "当进入待机模式产生复位"
+            }
+          ]
+        },
+        {
+          "name": "AES_LOCK",
+          "type": "bool",
+          "bit_range": [
+            7,
+            7
+          ],
+          "default": "1",
+          "description": "",
+          "choices": [
+            {
+              "value": "0x1",
+              "description": "AES及OTFDEC区域、FLASH_AESK0~3、FLASH_OTFDEC_ADDR可读写"
+            },
+            {
+              "value": "0x0",
+              "description": "AES及OTFDEC区域、FLASH_AESK0~3不可读写，FLASH_OTFDEC_ADDR不可写"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "DATA0",
+      "description": "用户数据0",
+      "width_bits": 8,
+      "offset": "0x4",
+      "stores_complement": true,
+      "fields": [
+        {
+          "name": "DATA0",
+          "type": "integer",
+          "bit_range": [
+            7,
+            0
+          ],
+          "default": "0xFF",
+          "description": "",
+          "choices": [
+            {
+              "value": "0xFF",
+              "description": "用户数据"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "DATA1",
+      "description": "用户数据1",
+      "width_bits": 8,
+      "offset": "0x6",
+      "stores_complement": true,
+      "fields": [
+        {
+          "name": "DATA0_2",
+          "type": "integer",
+          "bit_range": [
+            7,
+            0
+          ],
+          "default": "0xFF",
+          "description": "",
+          "choices": [
+            {
+              "value": "0xFF",
+              "description": "用户数据"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "WPR0",
+      "description": "Flash写保护选项字节0",
+      "width_bits": 8,
+      "offset": "0x8",
+      "stores_complement": true,
+      "fields": [
+        {
+          "name": "WPR0",
+          "type": "integer",
+          "bit_range": [
+            7,
+            0
+          ],
+          "default": "0xFF",
+          "description": "",
+          "choices": [
+            {
+              "value": "0xFF",
+              "description": "写保护选项字节"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "WPR1",
+      "description": "Flash写保护选项字节1",
+      "width_bits": 8,
+      "offset": "0xA",
+      "stores_complement": true,
+      "fields": [
+        {
+          "name": "WPR1",
+          "type": "integer",
+          "bit_range": [
+            7,
+            0
+          ],
+          "default": "0xFF",
+          "description": "",
+          "choices": [
+            {
+              "value": "0xFF",
+              "description": "写保护选项字节"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "WPR2",
+      "description": "Flash写保护选项字节2",
+      "width_bits": 8,
+      "offset": "0xC",
+      "stores_complement": true,
+      "fields": [
+        {
+          "name": "WPR2",
+          "type": "integer",
+          "bit_range": [
+            7,
+            0
+          ],
+          "default": "0xFF",
+          "description": "",
+          "choices": [
+            {
+              "value": "0xFF",
+              "description": "写保护选项字节"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "WPR3",
+      "description": "Flash写保护选项字节3",
+      "width_bits": 8,
+      "offset": "0xE",
+      "stores_complement": true,
+      "fields": [
+        {
+          "name": "WPR3",
+          "type": "integer",
+          "bit_range": [
+            7,
+            0
+          ],
+          "default": "0xFF",
+          "description": "",
+          "choices": [
+            {
+              "value": "0xFF",
+              "description": "写保护选项字节"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "WPR4",
+      "description": "Flash写保护选项字节4",
+      "width_bits": 8,
+      "offset": "0x10",
+      "stores_complement": true,
+      "fields": [
+        {
+          "name": "WPR3_2",
+          "type": "integer",
+          "bit_range": [
+            7,
+            0
+          ],
+          "default": "0xFF",
+          "description": "",
+          "choices": [
+            {
+              "value": "0xFF",
+              "description": "写保护选项字节"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "WPR5",
+      "description": "Flash写保护选项字节5",
+      "width_bits": 8,
+      "offset": "0x12",
+      "stores_complement": true,
+      "fields": [
+        {
+          "name": "WPR5",
+          "type": "integer",
+          "bit_range": [
+            7,
+            0
+          ],
+          "default": "0xFF",
+          "description": "",
+          "choices": [
+            {
+              "value": "0xFF",
+              "description": "写保护选项字节"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "WPR6",
+      "description": "Flash写保护选项字节6",
+      "width_bits": 8,
+      "offset": "0x14",
+      "stores_complement": true,
+      "fields": [
+        {
+          "name": "WPR6",
+          "type": "integer",
+          "bit_range": [
+            7,
+            0
+          ],
+          "default": "0xFF",
+          "description": "",
+          "choices": [
+            {
+              "value": "0xFF",
+              "description": "写保护选项字节"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "WPR7",
+      "description": "Flash写保护选项字节7",
+      "width_bits": 8,
+      "offset": "0x16",
+      "stores_complement": true,
+      "fields": [
+        {
+          "name": "WPR7",
+          "type": "integer",
+          "bit_range": [
+            7,
+            0
+          ],
+          "default": "0xFF",
+          "description": "",
+          "choices": [
+            {
+              "value": "0xFF",
+              "description": "写保护选项字节"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "保留",
+      "description": "保留",
+      "width_bits": 16,
+      "offset": "0x18",
+      "stores_complement": false,
+      "fields": [
+        {
+          "name": "保留",
+          "type": "enum",
+          "bit_range": [
+            15,
+            0
+          ],
+          "default": "0xFFFF",
+          "description": "",
+          "choices": [
+            {
+              "value": "0xFFFF",
+              "description": "保留"
+            }
+          ]
+        }
+      ],
+      "reserved": "保留（请勿修改）"
+    },
+    {
+      "name": "保留_2",
+      "description": "保留",
+      "width_bits": 32,
+      "offset": "0x1A",
+      "stores_complement": false,
+      "fields": [
+        {
+          "name": "保留_2",
+          "type": "enum",
+          "bit_range": [
+            31,
+            0
+          ],
+          "default": "0xFFFFFFFF",
+          "description": "",
+          "choices": [
+            {
+              "value": "0xFFFFFFFF",
+              "description": "保留"
+            }
+          ]
+        }
+      ],
+      "reserved": "保留（请勿修改）"
+    },
+    {
+      "name": "保留_3",
+      "description": "保留",
+      "width_bits": 32,
+      "offset": "0x1E",
+      "stores_complement": false,
+      "fields": [
+        {
+          "name": "保留_3",
+          "type": "enum",
+          "bit_range": [
+            31,
+            0
+          ],
+          "default": "0xFFFFFFFF",
+          "description": "",
+          "choices": [
+            {
+              "value": "0xFFFFFFFF",
+              "description": "保留"
+            }
+          ]
+        }
+      ],
+      "reserved": "保留（请勿修改）"
+    },
+    {
+      "name": "保留_4",
+      "description": "保留",
+      "width_bits": 32,
+      "offset": "0x22",
+      "stores_complement": false,
+      "fields": [
+        {
+          "name": "保留_4",
+          "type": "enum",
+          "bit_range": [
+            31,
+            0
+          ],
+          "default": "0xFFFFFFFF",
+          "description": "",
+          "choices": [
+            {
+              "value": "0xFFFFFFFF",
+              "description": "保留"
+            }
+          ]
+        }
+      ],
+      "reserved": "保留（请勿修改）"
+    },
+    {
+      "name": "保留_5",
+      "description": "保留",
+      "width_bits": 32,
+      "offset": "0x26",
+      "stores_complement": false,
+      "fields": [
+        {
+          "name": "保留_5",
+          "type": "enum",
+          "bit_range": [
+            31,
+            0
+          ],
+          "default": "0xFFFFFFFF",
+          "description": "",
+          "choices": [
+            {
+              "value": "0xFFFFFFFF",
+              "description": "保留"
+            }
+          ]
+        }
+      ],
+      "reserved": "保留（请勿修改）"
+    },
+    {
+      "name": "保留_6",
+      "description": "保留",
+      "width_bits": 32,
+      "offset": "0x2A",
+      "stores_complement": false,
+      "fields": [
+        {
+          "name": "保留_6",
+          "type": "enum",
+          "bit_range": [
+            31,
+            0
+          ],
+          "default": "0xFFFFFFFF",
+          "description": "",
+          "choices": [
+            {
+              "value": "0xFFFFFFFF",
+              "description": "保留"
+            }
+          ]
+        }
+      ],
+      "reserved": "保留（请勿修改）"
+    },
+    {
+      "name": "保留_7",
+      "description": "保留",
+      "width_bits": 32,
+      "offset": "0x2E",
+      "stores_complement": false,
+      "fields": [
+        {
+          "name": "保留_7",
+          "type": "enum",
+          "bit_range": [
+            31,
+            0
+          ],
+          "default": "0xFFFFFFFF",
+          "description": "",
+          "choices": [
+            {
+              "value": "0xFFFFFFFF",
+              "description": "保留"
+            }
+          ]
+        }
+      ],
+      "reserved": "保留（请勿修改）"
+    },
+    {
+      "name": "保留_8",
+      "description": "保留",
+      "width_bits": 32,
+      "offset": "0x32",
+      "stores_complement": false,
+      "fields": [
+        {
+          "name": "保留_8",
+          "type": "enum",
+          "bit_range": [
+            31,
+            0
+          ],
+          "default": "0xFFFFFFFF",
+          "description": "",
+          "choices": [
+            {
+              "value": "0xFFFFFFFF",
+              "description": "保留"
+            }
+          ]
+        }
+      ],
+      "reserved": "保留（请勿修改）"
+    },
+    {
+      "name": "Boot_Addr[7:0]",
+      "description": "BOOT地址",
+      "width_bits": 8,
+      "offset": "0x36",
+      "stores_complement": true,
+      "fields": [
+        {
+          "name": "BOOT地址",
+          "type": "integer",
+          "bit_range": [
+            7,
+            0
+          ],
+          "default": "0",
+          "description": "",
+          "choices": [
+            {
+              "value": "0x0",
+              "description": "BOOT地址"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Boot_Addr[15:8]",
+      "description": "BOOT地址",
+      "width_bits": 8,
+      "offset": "0x38",
+      "stores_complement": true,
+      "fields": [
+        {
+          "name": "BOOT地址_2",
+          "type": "integer",
+          "bit_range": [
+            7,
+            0
+          ],
+          "default": "0",
+          "description": "",
+          "choices": [
+            {
+              "value": "0x0",
+              "description": "BOOT地址"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Boot_Addr[23:16]",
+      "description": "BOOT地址",
+      "width_bits": 8,
+      "offset": "0x3A",
+      "stores_complement": true,
+      "fields": [
+        {
+          "name": "BOOT地址_3",
+          "type": "integer",
+          "bit_range": [
+            7,
+            0
+          ],
+          "default": "0",
+          "description": "",
+          "choices": [
+            {
+              "value": "0x0",
+              "description": "BOOT地址"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Boot_Addr[31:24]",
+      "description": "BOOT地址",
+      "width_bits": 8,
+      "offset": "0x3C",
+      "stores_complement": true,
+      "fields": [
+        {
+          "name": "BOOT地址_4",
+          "type": "integer",
+          "bit_range": [
+            7,
+            0
+          ],
+          "default": "8",
+          "description": "",
+          "choices": [
+            {
+              "value": "0x8",
+              "description": "BOOT地址"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "保留_9",
+      "description": "保留",
+      "width_bits": 32,
+      "offset": "0x3E",
+      "stores_complement": false,
+      "fields": [
+        {
+          "name": "保留_9",
+          "type": "enum",
+          "bit_range": [
+            31,
+            0
+          ],
+          "default": "0xFFFFFFFF",
+          "description": "",
+          "choices": [
+            {
+              "value": "0xFFFFFFFF",
+              "description": "保留"
+            }
+          ]
+        }
+      ],
+      "reserved": "保留（请勿修改）"
+    },
+    {
+      "name": "保留_10",
+      "description": "保留",
+      "width_bits": 32,
+      "offset": "0x42",
+      "stores_complement": false,
+      "fields": [
+        {
+          "name": "保留_10",
+          "type": "enum",
+          "bit_range": [
+            31,
+            0
+          ],
+          "default": "0xFFFFFFFF",
+          "description": "",
+          "choices": [
+            {
+              "value": "0xFFFFFFFF",
+              "description": "保留"
+            }
+          ]
+        }
+      ],
+      "reserved": "保留（请勿修改）"
+    },
+    {
+      "name": "保留_11",
+      "description": "保留",
+      "width_bits": 32,
+      "offset": "0x46",
+      "stores_complement": false,
+      "fields": [
+        {
+          "name": "保留_11",
+          "type": "enum",
+          "bit_range": [
+            31,
+            0
+          ],
+          "default": "0xFFFFFFFF",
+          "description": "",
+          "choices": [
+            {
+              "value": "0xFFFFFFFF",
+              "description": "保留"
+            }
+          ]
+        }
+      ],
+      "reserved": "保留（请勿修改）"
+    },
+    {
+      "name": "保留_12",
+      "description": "保留",
+      "width_bits": 32,
+      "offset": "0x4A",
+      "stores_complement": false,
+      "fields": [
+        {
+          "name": "保留_12",
+          "type": "enum",
+          "bit_range": [
+            31,
+            0
+          ],
+          "default": "0xFFFFFFFF",
+          "description": "",
+          "choices": [
+            {
+              "value": "0xFFFFFFFF",
+              "description": "保留"
+            }
+          ]
+        }
+      ],
+      "reserved": "保留（请勿修改）"
+    },
+    {
+      "name": "保留_13",
+      "description": "保留",
+      "width_bits": 32,
+      "offset": "0x4E",
+      "stores_complement": false,
+      "fields": [
+        {
+          "name": "保留_13",
+          "type": "enum",
+          "bit_range": [
+            31,
+            0
+          ],
+          "default": "0xFFFFFFFF",
+          "description": "",
+          "choices": [
+            {
+              "value": "0xFFFFFFFF",
+              "description": "保留"
+            }
+          ]
+        }
+      ],
+      "reserved": "保留（请勿修改）"
+    },
+    {
+      "name": "保留_14",
+      "description": "保留",
+      "width_bits": 32,
+      "offset": "0x52",
+      "stores_complement": false,
+      "fields": [
+        {
+          "name": "保留_14",
+          "type": "enum",
+          "bit_range": [
+            31,
+            0
+          ],
+          "default": "0xFFFFFFFF",
+          "description": "",
+          "choices": [
+            {
+              "value": "0xFFFFFFFF",
+              "description": "保留"
+            }
+          ]
+        }
+      ],
+      "reserved": "保留（请勿修改）"
+    },
+    {
+      "name": "保留_15",
+      "description": "保留",
+      "width_bits": 32,
+      "offset": "0x56",
+      "stores_complement": false,
+      "fields": [
+        {
+          "name": "保留_15",
+          "type": "enum",
+          "bit_range": [
+            31,
+            0
+          ],
+          "default": "0xFFFFFFFF",
+          "description": "",
+          "choices": [
+            {
+              "value": "0xFFFFFFFF",
+              "description": "保留"
+            }
+          ]
+        }
+      ],
+      "reserved": "保留（请勿修改）"
+    },
+    {
+      "name": "保留_16",
+      "description": "保留",
+      "width_bits": 32,
+      "offset": "0x5A",
+      "stores_complement": false,
+      "fields": [
+        {
+          "name": "保留_16",
+          "type": "enum",
+          "bit_range": [
+            31,
+            0
+          ],
+          "default": "0xFFFFFFFF",
+          "description": "",
+          "choices": [
+            {
+              "value": "0xFFFFFFFF",
+              "description": "保留"
+            }
+          ]
+        }
+      ],
+      "reserved": "保留（请勿修改）"
+    },
+    {
+      "name": "保留_17",
+      "description": "保留",
+      "width_bits": 32,
+      "offset": "0x5E",
+      "stores_complement": false,
+      "fields": [
+        {
+          "name": "保留_17",
+          "type": "enum",
+          "bit_range": [
+            31,
+            0
+          ],
+          "default": "0xFFFFFFFF",
+          "description": "",
+          "choices": [
+            {
+              "value": "0xFFFFFFFF",
+              "description": "保留"
+            }
+          ]
+        }
+      ],
+      "reserved": "保留（请勿修改）"
+    },
+    {
+      "name": "保留_18",
+      "description": "保留",
+      "width_bits": 32,
+      "offset": "0x62",
+      "stores_complement": false,
+      "fields": [
+        {
+          "name": "保留_18",
+          "type": "enum",
+          "bit_range": [
+            31,
+            0
+          ],
+          "default": "0xFFFFFFFF",
+          "description": "",
+          "choices": [
+            {
+              "value": "0xFFFFFFFF",
+              "description": "保留"
+            }
+          ]
+        }
+      ],
+      "reserved": "保留（请勿修改）"
+    },
+    {
+      "name": "保留_19",
+      "description": "保留",
+      "width_bits": 32,
+      "offset": "0x66",
+      "stores_complement": false,
+      "fields": [
+        {
+          "name": "保留_19",
+          "type": "enum",
+          "bit_range": [
+            31,
+            0
+          ],
+          "default": "0xFFFFFFFF",
+          "description": "",
+          "choices": [
+            {
+              "value": "0xFFFFFFFF",
+              "description": "保留"
+            }
+          ]
+        }
+      ],
+      "reserved": "保留（请勿修改）"
+    },
+    {
+      "name": "保留_20",
+      "description": "保留",
+      "width_bits": 32,
+      "offset": "0x6A",
+      "stores_complement": false,
+      "fields": [
+        {
+          "name": "保留_20",
+          "type": "enum",
+          "bit_range": [
+            31,
+            0
+          ],
+          "default": "0xFFFFFFFF",
+          "description": "",
+          "choices": [
+            {
+              "value": "0xFFFFFFFF",
+              "description": "保留"
+            }
+          ]
+        }
+      ],
+      "reserved": "保留（请勿修改）"
+    },
+    {
+      "name": "保留_21",
+      "description": "保留",
+      "width_bits": 32,
+      "offset": "0x6E",
+      "stores_complement": false,
+      "fields": [
+        {
+          "name": "保留_21",
+          "type": "enum",
+          "bit_range": [
+            31,
+            0
+          ],
+          "default": "0xFFFFFFFF",
+          "description": "",
+          "choices": [
+            {
+              "value": "0xFFFFFFFF",
+              "description": "保留"
+            }
+          ]
+        }
+      ],
+      "reserved": "保留（请勿修改）"
+    },
+    {
+      "name": "保留_22",
+      "description": "保留",
+      "width_bits": 32,
+      "offset": "0x72",
+      "stores_complement": false,
+      "fields": [
+        {
+          "name": "保留_22",
+          "type": "enum",
+          "bit_range": [
+            31,
+            0
+          ],
+          "default": "0xFFFFFFFF",
+          "description": "",
+          "choices": [
+            {
+              "value": "0xFFFFFFFF",
+              "description": "保留"
+            }
+          ]
+        }
+      ],
+      "reserved": "保留（请勿修改）"
+    },
+    {
+      "name": "保留_23",
+      "description": "保留",
+      "width_bits": 32,
+      "offset": "0x76",
+      "stores_complement": false,
+      "fields": [
+        {
+          "name": "保留_23",
+          "type": "enum",
+          "bit_range": [
+            31,
+            0
+          ],
+          "default": "0xFFFFFFFF",
+          "description": "",
+          "choices": [
+            {
+              "value": "0xFFFFFFFF",
+              "description": "保留"
+            }
+          ]
+        }
+      ],
+      "reserved": "保留（请勿修改）"
+    },
+    {
+      "name": "保留_24",
+      "description": "保留",
+      "width_bits": 32,
+      "offset": "0x7A",
+      "stores_complement": false,
+      "fields": [
+        {
+          "name": "保留_24",
+          "type": "enum",
+          "bit_range": [
+            31,
+            0
+          ],
+          "default": "0xFFFFFFFF",
+          "description": "",
+          "choices": [
+            {
+              "value": "0xFFFFFFFF",
+              "description": "保留"
+            }
+          ]
+        }
+      ],
+      "reserved": "保留（请勿修改）"
+    },
+    {
+      "name": "保留_25",
+      "description": "保留",
+      "width_bits": 32,
+      "offset": "0x7E",
+      "stores_complement": false,
+      "fields": [
+        {
+          "name": "保留_25",
+          "type": "enum",
+          "bit_range": [
+            31,
+            0
+          ],
+          "default": "0xFFFFFFFF",
+          "description": "",
+          "choices": [
+            {
+              "value": "0xFFFFFFFF",
+              "description": "保留"
+            }
+          ]
+        }
+      ],
+      "reserved": "保留（请勿修改）"
+    },
+    {
+      "name": "保留_26",
+      "description": "保留",
+      "width_bits": 32,
+      "offset": "0x82",
+      "stores_complement": false,
+      "fields": [
+        {
+          "name": "保留_26",
+          "type": "enum",
+          "bit_range": [
+            31,
+            0
+          ],
+          "default": "0xFFFFFFFF",
+          "description": "",
+          "choices": [
+            {
+              "value": "0xFFFFFFFF",
+              "description": "保留"
+            }
+          ]
+        }
+      ],
+      "reserved": "保留（请勿修改）"
+    },
+    {
+      "name": "保留_27",
+      "description": "保留",
+      "width_bits": 32,
+      "offset": "0x86",
+      "stores_complement": false,
+      "fields": [
+        {
+          "name": "保留_27",
+          "type": "enum",
+          "bit_range": [
+            31,
+            0
+          ],
+          "default": "0xFFFFFFFF",
+          "description": "",
+          "choices": [
+            {
+              "value": "0xFFFFFFFF",
+              "description": "保留"
+            }
+          ]
+        }
+      ],
+      "reserved": "保留（请勿修改）"
+    },
+    {
+      "name": "保留_28",
+      "description": "保留",
+      "width_bits": 32,
+      "offset": "0x8A",
+      "stores_complement": false,
+      "fields": [
+        {
+          "name": "保留_28",
+          "type": "enum",
+          "bit_range": [
+            31,
+            0
+          ],
+          "default": "0xFFFFFFFF",
+          "description": "",
+          "choices": [
+            {
+              "value": "0xFFFFFFFF",
+              "description": "保留"
+            }
+          ]
+        }
+      ],
+      "reserved": "保留（请勿修改）"
+    },
+    {
+      "name": "AES_KEY[7:0]",
+      "description": "密钥",
+      "width_bits": 8,
+      "offset": "0x8E",
+      "stores_complement": true,
+      "fields": [
+        {
+          "name": "AES_KEY",
+          "type": "integer",
+          "bit_range": [
+            7,
+            0
+          ],
+          "default": "0xFF",
+          "description": "",
+          "choices": [
+            {
+              "value": "0xFF",
+              "description": "AES_KEY"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "AES_KEY[15:8]",
+      "description": "密钥",
+      "width_bits": 8,
+      "offset": "0x90",
+      "stores_complement": true,
+      "fields": [
+        {
+          "name": "AES_KEY_2",
+          "type": "integer",
+          "bit_range": [
+            7,
+            0
+          ],
+          "default": "0xFF",
+          "description": "",
+          "choices": [
+            {
+              "value": "0xFF",
+              "description": "AES_KEY"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "AES_KEY[23:16]",
+      "description": "密钥",
+      "width_bits": 8,
+      "offset": "0x92",
+      "stores_complement": true,
+      "fields": [
+        {
+          "name": "AES_KEY_3",
+          "type": "integer",
+          "bit_range": [
+            7,
+            0
+          ],
+          "default": "0xFF",
+          "description": "",
+          "choices": [
+            {
+              "value": "0xFF",
+              "description": "AES_KEY"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "AES_KEY[31:24]",
+      "description": "密钥",
+      "width_bits": 8,
+      "offset": "0x94",
+      "stores_complement": true,
+      "fields": [
+        {
+          "name": "AES_KEY_4",
+          "type": "integer",
+          "bit_range": [
+            7,
+            0
+          ],
+          "default": "0xFF",
+          "description": "",
+          "choices": [
+            {
+              "value": "0xFF",
+              "description": "AES_KEY"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "AES_KEY[39:32]",
+      "description": "密钥",
+      "width_bits": 8,
+      "offset": "0x96",
+      "stores_complement": true,
+      "fields": [
+        {
+          "name": "AES_KEY_5",
+          "type": "integer",
+          "bit_range": [
+            7,
+            0
+          ],
+          "default": "0xFF",
+          "description": "",
+          "choices": [
+            {
+              "value": "0xFF",
+              "description": "AES_KEY"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "AES_KEY[47:40]",
+      "description": "密钥",
+      "width_bits": 8,
+      "offset": "0x98",
+      "stores_complement": true,
+      "fields": [
+        {
+          "name": "AES_KEY_6",
+          "type": "integer",
+          "bit_range": [
+            7,
+            0
+          ],
+          "default": "0xFF",
+          "description": "",
+          "choices": [
+            {
+              "value": "0xFF",
+              "description": "AES_KEY"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "AES_KEY[55:48]",
+      "description": "密钥",
+      "width_bits": 8,
+      "offset": "0x9A",
+      "stores_complement": true,
+      "fields": [
+        {
+          "name": "AES_KEY_7",
+          "type": "integer",
+          "bit_range": [
+            7,
+            0
+          ],
+          "default": "0xFF",
+          "description": "",
+          "choices": [
+            {
+              "value": "0xFF",
+              "description": "AES_KEY"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "AES_KEY[63:56]",
+      "description": "密钥",
+      "width_bits": 8,
+      "offset": "0x9C",
+      "stores_complement": true,
+      "fields": [
+        {
+          "name": "AES_KEY_8",
+          "type": "integer",
+          "bit_range": [
+            7,
+            0
+          ],
+          "default": "0xFF",
+          "description": "",
+          "choices": [
+            {
+              "value": "0xFF",
+              "description": "AES_KEY"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "AES_KEY[71:64]",
+      "description": "密钥",
+      "width_bits": 8,
+      "offset": "0x9E",
+      "stores_complement": true,
+      "fields": [
+        {
+          "name": "AES_KEY_9",
+          "type": "integer",
+          "bit_range": [
+            7,
+            0
+          ],
+          "default": "0xFF",
+          "description": "",
+          "choices": [
+            {
+              "value": "0xFF",
+              "description": "AES_KEY"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "AES_KEY[79:72]",
+      "description": "密钥",
+      "width_bits": 8,
+      "offset": "0xA0",
+      "stores_complement": true,
+      "fields": [
+        {
+          "name": "AES_KEY_10",
+          "type": "integer",
+          "bit_range": [
+            7,
+            0
+          ],
+          "default": "0xFF",
+          "description": "",
+          "choices": [
+            {
+              "value": "0xFF",
+              "description": "AES_KEY"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "AES_KEY[87:80]",
+      "description": "密钥",
+      "width_bits": 8,
+      "offset": "0xA2",
+      "stores_complement": true,
+      "fields": [
+        {
+          "name": "AES_KEY_11",
+          "type": "integer",
+          "bit_range": [
+            7,
+            0
+          ],
+          "default": "0xFF",
+          "description": "",
+          "choices": [
+            {
+              "value": "0xFF",
+              "description": "AES_KEY"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "AES_KEY[95:88]",
+      "description": "密钥",
+      "width_bits": 8,
+      "offset": "0xA4",
+      "stores_complement": true,
+      "fields": [
+        {
+          "name": "AES_KEY_12",
+          "type": "integer",
+          "bit_range": [
+            7,
+            0
+          ],
+          "default": "0xFF",
+          "description": "",
+          "choices": [
+            {
+              "value": "0xFF",
+              "description": "AES_KEY"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "AES_KEY[103:96]",
+      "description": "密钥",
+      "width_bits": 8,
+      "offset": "0xA6",
+      "stores_complement": true,
+      "fields": [
+        {
+          "name": "AES_KEY_13",
+          "type": "integer",
+          "bit_range": [
+            7,
+            0
+          ],
+          "default": "0xFF",
+          "description": "",
+          "choices": [
+            {
+              "value": "0xFF",
+              "description": "AES_KEY"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "AES_KEY[111:104]",
+      "description": "密钥",
+      "width_bits": 8,
+      "offset": "0xA8",
+      "stores_complement": true,
+      "fields": [
+        {
+          "name": "AES_KEY_14",
+          "type": "integer",
+          "bit_range": [
+            7,
+            0
+          ],
+          "default": "0xFF",
+          "description": "",
+          "choices": [
+            {
+              "value": "0xFF",
+              "description": "AES_KEY"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "AES_KEY[119:112]",
+      "description": "密钥",
+      "width_bits": 8,
+      "offset": "0xAA",
+      "stores_complement": true,
+      "fields": [
+        {
+          "name": "AES_KEY_15",
+          "type": "integer",
+          "bit_range": [
+            7,
+            0
+          ],
+          "default": "0xFF",
+          "description": "",
+          "choices": [
+            {
+              "value": "0xFF",
+              "description": "AES_KEY"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "AES_KEY[127:120]",
+      "description": "密钥",
+      "width_bits": 8,
+      "offset": "0xAC",
+      "stores_complement": true,
+      "fields": [
+        {
+          "name": "AES_KEY_16",
+          "type": "integer",
+          "bit_range": [
+            7,
+            0
+          ],
+          "default": "0xFF",
+          "description": "",
+          "choices": [
+            {
+              "value": "0xFF",
+              "description": "AES_KEY"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "OTFDEC_START[7:0]",
+      "description": "解密开始地址",
+      "width_bits": 8,
+      "offset": "0xAE",
+      "stores_complement": true,
+      "fields": [
+        {
+          "name": "OTFDEC_START",
+          "type": "integer",
+          "bit_range": [
+            7,
+            0
+          ],
+          "default": "0xFF",
+          "description": "",
+          "choices": [
+            {
+              "value": "0xFF",
+              "description": "OTFDEC_START"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "OTFDEC_START[15:8]",
+      "description": "解密开始地址",
+      "width_bits": 8,
+      "offset": "0xB0",
+      "stores_complement": true,
+      "fields": [
+        {
+          "name": "OTFDEC_START_2",
+          "type": "integer",
+          "bit_range": [
+            7,
+            0
+          ],
+          "default": "0xFF",
+          "description": "",
+          "choices": [
+            {
+              "value": "0xFF",
+              "description": "OTFDEC_START"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "OTFDEC_END[7:0]",
+      "description": "解密结束地址",
+      "width_bits": 8,
+      "offset": "0xB2",
+      "stores_complement": true,
+      "fields": [
+        {
+          "name": "OTFDEC_END",
+          "type": "integer",
+          "bit_range": [
+            7,
+            0
+          ],
+          "default": "0xFF",
+          "description": "",
+          "choices": [
+            {
+              "value": "0xFF",
+              "description": "OTFDEC_END"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "OTFDEC_END[15:8]",
+      "description": "解密结束地址",
+      "width_bits": 8,
+      "offset": "0xB4",
+      "stores_complement": true,
+      "fields": [
+        {
+          "name": "OTFDEC_END_2",
+          "type": "integer",
+          "bit_range": [
+            7,
+            0
+          ],
+          "default": "0xFF",
+          "description": "",
+          "choices": [
+            {
+              "value": "0xFF",
+              "description": "OTFDEC_END"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "DATA2",
+      "description": "用户数据2",
+      "width_bits": 8,
+      "offset": "0xB6",
+      "stores_complement": true,
+      "fields": [
+        {
+          "name": "DATA2",
+          "type": "integer",
+          "bit_range": [
+            7,
+            0
+          ],
+          "default": "0xFF",
+          "description": "",
+          "choices": [
+            {
+              "value": "0xFF",
+              "description": "用户数据"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "DATA3",
+      "description": "用户数据3",
+      "width_bits": 8,
+      "offset": "0xB8",
+      "stores_complement": true,
+      "fields": [
+        {
+          "name": "DATA3",
+          "type": "integer",
+          "bit_range": [
+            7,
+            0
+          ],
+          "default": "0xFF",
+          "description": "",
+          "choices": [
+            {
+              "value": "0xFF",
+              "description": "用户数据"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "DATA4",
+      "description": "用户数据4",
+      "width_bits": 8,
+      "offset": "0xBA",
+      "stores_complement": true,
+      "fields": [
+        {
+          "name": "DATA4",
+          "type": "integer",
+          "bit_range": [
+            7,
+            0
+          ],
+          "default": "0xFF",
+          "description": "",
+          "choices": [
+            {
+              "value": "0xFF",
+              "description": "用户数据"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "DATA5",
+      "description": "用户数据5",
+      "width_bits": 8,
+      "offset": "0xBC",
+      "stores_complement": true,
+      "fields": [
+        {
+          "name": "DATA5",
+          "type": "integer",
+          "bit_range": [
+            7,
+            0
+          ],
+          "default": "0xFF",
+          "description": "",
+          "choices": [
+            {
+              "value": "0xFF",
+              "description": "用户数据"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "DATA6",
+      "description": "用户数据6",
+      "width_bits": 8,
+      "offset": "0xBE",
+      "stores_complement": true,
+      "fields": [
+        {
+          "name": "DATA6",
+          "type": "integer",
+          "bit_range": [
+            7,
+            0
+          ],
+          "default": "0xFF",
+          "description": "",
+          "choices": [
+            {
+              "value": "0xFF",
+              "description": "用户数据"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "DATA7",
+      "description": "用户数据7",
+      "width_bits": 8,
+      "offset": "0xC0",
+      "stores_complement": true,
+      "fields": [
+        {
+          "name": "DATA7",
+          "type": "integer",
+          "bit_range": [
+            7,
+            0
+          ],
+          "default": "0xFF",
+          "description": "",
+          "choices": [
+            {
+              "value": "0xFF",
+              "description": "用户数据"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "DATA8",
+      "description": "用户数据8",
+      "width_bits": 8,
+      "offset": "0xC2",
+      "stores_complement": true,
+      "fields": [
+        {
+          "name": "DATA8",
+          "type": "integer",
+          "bit_range": [
+            7,
+            0
+          ],
+          "default": "0xFF",
+          "description": "",
+          "choices": [
+            {
+              "value": "0xFF",
+              "description": "用户数据"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "DATA9",
+      "description": "用户数据9",
+      "width_bits": 8,
+      "offset": "0xC4",
+      "stores_complement": true,
+      "fields": [
+        {
+          "name": "DATA9",
+          "type": "integer",
+          "bit_range": [
+            7,
+            0
+          ],
+          "default": "0xFF",
+          "description": "",
+          "choices": [
+            {
+              "value": "0xFF",
+              "description": "用户数据"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "保留_29",
+      "description": "保留",
+      "width_bits": 16,
+      "offset": "0xC6",
+      "stores_complement": false,
+      "fields": [
+        {
+          "name": "保留_29",
+          "type": "enum",
+          "bit_range": [
+            15,
+            0
+          ],
+          "default": "0xFFFF",
+          "description": "",
+          "choices": [
+            {
+              "value": "0xFFFF",
+              "description": "保留"
+            }
+          ]
+        }
+      ],
+      "reserved": "保留（请勿修改）"
+    },
+    {
+      "name": "保留_30",
+      "description": "保留",
+      "width_bits": 16,
+      "offset": "0xC8",
+      "stores_complement": false,
+      "fields": [
+        {
+          "name": "保留_30",
+          "type": "enum",
+          "bit_range": [
+            15,
+            0
+          ],
+          "default": "0xFFFF",
+          "description": "",
+          "choices": [
+            {
+              "value": "0xFFFF",
+              "description": "保留"
+            }
+          ]
+        }
+      ],
+      "reserved": "保留（请勿修改）"
+    },
+    {
+      "name": "保留_31",
+      "description": "保留",
+      "width_bits": 16,
+      "offset": "0xCA",
+      "stores_complement": false,
+      "fields": [
+        {
+          "name": "保留_31",
+          "type": "enum",
+          "bit_range": [
+            15,
+            0
+          ],
+          "default": "0xFFFF",
+          "description": "",
+          "choices": [
+            {
+              "value": "0xFFFF",
+              "description": "保留"
+            }
+          ]
+        }
+      ],
+      "reserved": "保留（请勿修改）"
+    },
+    {
+      "name": "nUSER_LOCK",
+      "description": "选项字节读写控制",
+      "width_bits": 8,
+      "offset": "0xCC",
+      "stores_complement": true,
+      "fields": [
+        {
+          "name": "选项字节读写控制",
+          "type": "integer",
+          "bit_range": [
+            7,
+            0
+          ],
+          "default": "0xFF",
+          "description": "",
+          "choices": [
+            {
+              "value": "0xFF",
+              "description": "选项字节读写控制"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "memory_mapped": {
+    "base_address": "0x1FFFF800",
+    "size_bytes": 206,
+    "program_method": "flm",
+    "erase_with_flm": true,
+    "verify_readback": true,
+    "reset_after_write": true,
+    "reset_delay_ms": 100,
+    "read_source_label": "MindMotion MM32H5 Series 选项字节 @ 0x1FFFF800",
+    "write_result_note": "MindMotion MM32H5 Series 选项字节已通过 FLM 写入并校验。"
+  }
+}

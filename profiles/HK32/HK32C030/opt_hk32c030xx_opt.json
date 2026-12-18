@@ -1,0 +1,766 @@
+{
+  "schema_version": 2,
+  "id": "opt_hk32c030xx_opt",
+  "adapter": "memory_mapped",
+  "match": {
+    "vendors": [
+      "HK32*"
+    ],
+    "families": [
+      "HK32C030 Series"
+    ]
+  },
+  "uid": {
+    "address": "0x1FFFF9B8",
+    "length_bytes": 12
+  },
+  "register_notes": [
+    "由历史资产 assets/json/HK32C030xx_OPT.json 自动转换"
+  ],
+  "option_bytes": [
+    {
+      "name": "RDP",
+      "description": "读保护级别",
+      "width_bits": 8,
+      "offset": "0x0",
+      "stores_complement": true,
+      "fields": [
+        {
+          "name": "RDP",
+          "type": "enum",
+          "bit_range": [
+            7,
+            0
+          ],
+          "default": "0xAA",
+          "description": "",
+          "choices": [
+            {
+              "value": "0xAA",
+              "description": "Level 0 (无保护)"
+            },
+            {
+              "value": "0xBB",
+              "description": "Level 1 (读保护)"
+            },
+            {
+              "value": "0xCC",
+              "description": "Level 2 (完全保护)"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "USER",
+      "description": "用户配置字节",
+      "width_bits": 8,
+      "offset": "0x2",
+      "stores_complement": true,
+      "fields": [
+        {
+          "name": "WDG_SW",
+          "type": "bool",
+          "bit_range": [
+            0,
+            0
+          ],
+          "default": "1",
+          "description": "",
+          "choices": [
+            {
+              "value": "0x1",
+              "description": "IWDG软件看门狗"
+            },
+            {
+              "value": "0x0",
+              "description": "IWDG硬件看门狗"
+            }
+          ]
+        },
+        {
+          "name": "nRST_STOP",
+          "type": "bool",
+          "bit_range": [
+            1,
+            1
+          ],
+          "default": "1",
+          "description": "",
+          "choices": [
+            {
+              "value": "0x1",
+              "description": "进入停机模式是不产生复位"
+            },
+            {
+              "value": "0x0",
+              "description": "当进入停机模式是产生复位"
+            }
+          ]
+        },
+        {
+          "name": "nBOOT0",
+          "type": "bool",
+          "bit_range": [
+            3,
+            3
+          ],
+          "default": "1",
+          "description": "",
+          "choices": [
+            {
+              "value": "0x1",
+              "description": "高"
+            },
+            {
+              "value": "0x0",
+              "description": "低"
+            }
+          ]
+        },
+        {
+          "name": "nBOOT1",
+          "type": "bool",
+          "bit_range": [
+            4,
+            4
+          ],
+          "default": "1",
+          "description": "",
+          "choices": [
+            {
+              "value": "0x1",
+              "description": "高"
+            },
+            {
+              "value": "0x0",
+              "description": "低"
+            }
+          ]
+        },
+        {
+          "name": "nBOOT_BIT_SEL",
+          "type": "bool",
+          "bit_range": [
+            7,
+            7
+          ],
+          "default": "1",
+          "description": "",
+          "choices": [
+            {
+              "value": "0x1",
+              "description": "默认BOOT功能"
+            },
+            {
+              "value": "0x0",
+              "description": "结合BOOT_SEL位一起决定BOOT0脚是否作为GPIO"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "DATA0",
+      "description": "用户数据0",
+      "width_bits": 8,
+      "offset": "0x4",
+      "stores_complement": true,
+      "fields": [
+        {
+          "name": "DATA0",
+          "type": "integer",
+          "bit_range": [
+            7,
+            0
+          ],
+          "default": "0xFF",
+          "description": "",
+          "choices": [
+            {
+              "value": "0xFF",
+              "description": "用户数据"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "DATA1",
+      "description": "用户数据1",
+      "width_bits": 8,
+      "offset": "0x6",
+      "stores_complement": true,
+      "fields": [
+        {
+          "name": "DATA0_2",
+          "type": "integer",
+          "bit_range": [
+            7,
+            0
+          ],
+          "default": "0xFF",
+          "description": "",
+          "choices": [
+            {
+              "value": "0xFF",
+              "description": "用户数据"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "WPR0",
+      "description": "Flash写保护选项字节0",
+      "width_bits": 8,
+      "offset": "0x8",
+      "stores_complement": true,
+      "fields": [
+        {
+          "name": "WPR0",
+          "type": "integer",
+          "bit_range": [
+            7,
+            0
+          ],
+          "default": "0xFF",
+          "description": "",
+          "choices": [
+            {
+              "value": "0xFF",
+              "description": "写保护选项字节"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "WPR1",
+      "description": "Flash写保护选项字节1",
+      "width_bits": 8,
+      "offset": "0xA",
+      "stores_complement": true,
+      "fields": [
+        {
+          "name": "WPR1",
+          "type": "integer",
+          "bit_range": [
+            7,
+            0
+          ],
+          "default": "0xFF",
+          "description": "",
+          "choices": [
+            {
+              "value": "0xFF",
+              "description": "写保护选项字节"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "WPR2",
+      "description": "Flash写保护选项字节2",
+      "width_bits": 8,
+      "offset": "0xC",
+      "stores_complement": true,
+      "fields": [
+        {
+          "name": "WPR2",
+          "type": "integer",
+          "bit_range": [
+            7,
+            0
+          ],
+          "default": "0xFF",
+          "description": "",
+          "choices": [
+            {
+              "value": "0xFF",
+              "description": "写保护选项字节"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "WPR3",
+      "description": "Flash写保护选项字节3",
+      "width_bits": 8,
+      "offset": "0xE",
+      "stores_complement": true,
+      "fields": [
+        {
+          "name": "WPR3",
+          "type": "integer",
+          "bit_range": [
+            7,
+            0
+          ],
+          "default": "0xFF",
+          "description": "",
+          "choices": [
+            {
+              "value": "0xFF",
+              "description": "写保护选项字节"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "保留",
+      "description": "保留",
+      "width_bits": 32,
+      "offset": "0x10",
+      "stores_complement": false,
+      "fields": [
+        {
+          "name": "保留",
+          "type": "enum",
+          "bit_range": [
+            31,
+            0
+          ],
+          "default": "0xFFFFFFFF",
+          "description": "",
+          "choices": [
+            {
+              "value": "0xFFFFFFFF",
+              "description": "保留"
+            }
+          ]
+        }
+      ],
+      "reserved": "保留（请勿修改）"
+    },
+    {
+      "name": "保留_2",
+      "description": "保留",
+      "width_bits": 32,
+      "offset": "0x14",
+      "stores_complement": false,
+      "fields": [
+        {
+          "name": "保留_2",
+          "type": "enum",
+          "bit_range": [
+            31,
+            0
+          ],
+          "default": "0xFFFFFFFF",
+          "description": "",
+          "choices": [
+            {
+              "value": "0xFFFFFFFF",
+              "description": "保留"
+            }
+          ]
+        }
+      ],
+      "reserved": "保留（请勿修改）"
+    },
+    {
+      "name": "保留_3",
+      "description": "保留",
+      "width_bits": 32,
+      "offset": "0x18",
+      "stores_complement": false,
+      "fields": [
+        {
+          "name": "保留_3",
+          "type": "enum",
+          "bit_range": [
+            31,
+            0
+          ],
+          "default": "0xFFFFFFFF",
+          "description": "",
+          "choices": [
+            {
+              "value": "0xFFFFFFFF",
+              "description": "保留"
+            }
+          ]
+        }
+      ],
+      "reserved": "保留（请勿修改）"
+    },
+    {
+      "name": "保留_4",
+      "description": "保留",
+      "width_bits": 32,
+      "offset": "0x1C",
+      "stores_complement": false,
+      "fields": [
+        {
+          "name": "保留_4",
+          "type": "enum",
+          "bit_range": [
+            31,
+            0
+          ],
+          "default": "0xFFFFFFFF",
+          "description": "",
+          "choices": [
+            {
+              "value": "0xFFFFFFFF",
+              "description": "保留"
+            }
+          ]
+        }
+      ],
+      "reserved": "保留（请勿修改）"
+    },
+    {
+      "name": "保留_5",
+      "description": "保留",
+      "width_bits": 32,
+      "offset": "0x20",
+      "stores_complement": false,
+      "fields": [
+        {
+          "name": "保留_5",
+          "type": "enum",
+          "bit_range": [
+            31,
+            0
+          ],
+          "default": "0xFFFFFFFF",
+          "description": "",
+          "choices": [
+            {
+              "value": "0xFFFFFFFF",
+              "description": "保留"
+            }
+          ]
+        }
+      ],
+      "reserved": "保留（请勿修改）"
+    },
+    {
+      "name": "保留_6",
+      "description": "保留",
+      "width_bits": 32,
+      "offset": "0x24",
+      "stores_complement": false,
+      "fields": [
+        {
+          "name": "保留_6",
+          "type": "enum",
+          "bit_range": [
+            31,
+            0
+          ],
+          "default": "0xFFFFFFFF",
+          "description": "",
+          "choices": [
+            {
+              "value": "0xFFFFFFFF",
+              "description": "保留"
+            }
+          ]
+        }
+      ],
+      "reserved": "保留（请勿修改）"
+    },
+    {
+      "name": "保留_7",
+      "description": "保留",
+      "width_bits": 32,
+      "offset": "0x28",
+      "stores_complement": false,
+      "fields": [
+        {
+          "name": "保留_7",
+          "type": "enum",
+          "bit_range": [
+            31,
+            0
+          ],
+          "default": "0xFFFFFFFF",
+          "description": "",
+          "choices": [
+            {
+              "value": "0xFFFFFFFF",
+              "description": "保留"
+            }
+          ]
+        }
+      ],
+      "reserved": "保留（请勿修改）"
+    },
+    {
+      "name": "保留_8",
+      "description": "保留",
+      "width_bits": 32,
+      "offset": "0x2C",
+      "stores_complement": false,
+      "fields": [
+        {
+          "name": "保留_8",
+          "type": "enum",
+          "bit_range": [
+            31,
+            0
+          ],
+          "default": "0xFFFFFFFF",
+          "description": "",
+          "choices": [
+            {
+              "value": "0xFFFFFFFF",
+              "description": "保留"
+            }
+          ]
+        }
+      ],
+      "reserved": "保留（请勿修改）"
+    },
+    {
+      "name": "IWDG_RL_IV",
+      "description": "存储IWDG_RLR寄存器的初始值",
+      "width_bits": 16,
+      "offset": "0x30",
+      "stores_complement": false,
+      "fields": [
+        {
+          "name": "IWDG_RL_IV",
+          "type": "integer",
+          "bit_range": [
+            11,
+            0
+          ],
+          "default": "0xFFF",
+          "description": "",
+          "choices": [
+            {
+              "value": "0xFFF",
+              "description": "存储IWDG_RLR寄存器的初始值"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "IWDG_INI_KEY",
+      "description": "决定IWDG_RL_IV是否生效",
+      "width_bits": 16,
+      "offset": "0x32",
+      "stores_complement": false,
+      "fields": [
+        {
+          "name": "IWDG_INI_KEY",
+          "type": "enum",
+          "bit_range": [
+            15,
+            0
+          ],
+          "default": "0xFFFF",
+          "description": "",
+          "choices": [
+            {
+              "value": "0xFFFF",
+              "description": "IWDG_RL_IV不生效"
+            },
+            {
+              "value": "0x5B1E",
+              "description": "IWDG_RL_IV生效"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "LSI_LP_CTL_KEY",
+      "description": "决定在使能IWDG后再进入Stop模式时，是否需要被IWDG周期唤醒",
+      "width_bits": 16,
+      "offset": "0x34",
+      "stores_complement": false,
+      "fields": [
+        {
+          "name": "LSI_LP_CTL_KEY",
+          "type": "enum",
+          "bit_range": [
+            15,
+            0
+          ],
+          "default": "0xFFFF",
+          "description": "",
+          "choices": [
+            {
+              "value": "0xFFFF",
+              "description": "使能IWDG后再进入Stop模式，系统会被IWDG周期唤醒"
+            },
+            {
+              "value": "0x369C",
+              "description": "MCU进入Stop模式后IWDG时钟被关闭"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ISP_LOCK",
+      "description": "ISP解锁功能，用以确定系统存储器区域是否使用及是否当作Flash区域使用",
+      "width_bits": 16,
+      "offset": "0x36",
+      "stores_complement": false,
+      "fields": [
+        {
+          "name": "ISP_LOCK",
+          "type": "enum",
+          "bit_range": [
+            15,
+            0
+          ],
+          "default": "0xFFFF",
+          "description": "",
+          "choices": [
+            {
+              "value": "0xFFFF",
+              "description": "系统启动时保留一块3Kbyte的系统存储器区域用于存放系统自带的ISP程序"
+            },
+            {
+              "value": "0x34CB",
+              "description": "系统启动时将3Kbyte的系统存储区域转换为Flash区域(0x0801F400~0x08010000)"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "BOOT_SEL",
+      "description": "BOOT引脚工作模式配置",
+      "width_bits": 16,
+      "offset": "0x38",
+      "stores_complement": false,
+      "fields": [
+        {
+          "name": "BOOT_SEL",
+          "type": "enum",
+          "bit_range": [
+            15,
+            0
+          ],
+          "default": "0xFFFF",
+          "description": "",
+          "choices": [
+            {
+              "value": "0xFFFF",
+              "description": "BOOT引脚默认为BOOT模式"
+            },
+            {
+              "value": "0xADBC",
+              "description": "BOOT引脚替换为GPIO_PF8（同时配置nBOOT_BIT_SEL为0才有效）"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "保留_9",
+      "description": "保留",
+      "width_bits": 16,
+      "offset": "0x3A",
+      "stores_complement": false,
+      "fields": [
+        {
+          "name": "保留_9",
+          "type": "enum",
+          "bit_range": [
+            15,
+            0
+          ],
+          "default": "0xFFFF",
+          "description": "",
+          "choices": [
+            {
+              "value": "0xFFFF",
+              "description": "保留"
+            }
+          ]
+        }
+      ],
+      "reserved": "保留（请勿修改）"
+    },
+    {
+      "name": "保留_10",
+      "description": "保留",
+      "width_bits": 32,
+      "offset": "0x3C",
+      "stores_complement": false,
+      "fields": [
+        {
+          "name": "保留_10",
+          "type": "enum",
+          "bit_range": [
+            31,
+            0
+          ],
+          "default": "0xFFFFFFFF",
+          "description": "",
+          "choices": [
+            {
+              "value": "0xFFFFFFFF",
+              "description": "保留"
+            }
+          ]
+        }
+      ],
+      "reserved": "保留（请勿修改）"
+    },
+    {
+      "name": "DBG_CLK_CTL",
+      "description": "开关芯片内部调试组件的时钟",
+      "width_bits": 32,
+      "offset": "0x40",
+      "stores_complement": false,
+      "fields": [
+        {
+          "name": "开关芯片内部调试组件的时钟",
+          "type": "enum",
+          "bit_range": [
+            31,
+            0
+          ],
+          "default": "0xFFFFFFFF",
+          "description": "",
+          "choices": [
+            {
+              "value": "0xFFFFFFFF",
+              "description": "打开CPU内部Debug时钟，SWD允许访问MCU"
+            },
+            {
+              "value": "0x1234BCDE",
+              "description": "关闭CPU内部Debug时钟，SWD禁止访问MCU"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "memory_mapped": {
+    "base_address": "0x1FFFF800",
+    "size_bytes": 68,
+    "program_method": "flm",
+    "erase_with_flm": true,
+    "verify_readback": true,
+    "reset_after_write": true,
+    "reset_delay_ms": 100,
+    "read_source_label": "HK32 HK32C030 Series 选项字节 @ 0x1FFFF800",
+    "write_result_note": "HK32 HK32C030 Series 选项字节已通过 FLM 写入并校验。",
+    "guards": [
+      {
+        "kind": "field",
+        "field": "RDP",
+        "source": "both",
+        "values": [
+          "0xCC"
+        ],
+        "message": "拒绝写入 RDP 的不可恢复保护值（Level 2/完全保护），该操作可能导致芯片永久锁死"
+      }
+    ]
+  }
+}

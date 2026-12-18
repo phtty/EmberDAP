@@ -1,0 +1,86 @@
+{
+  "schema_version": 2,
+  "id": "opt_cw32l01x_opt",
+  "adapter": "memory_mapped",
+  "match": {
+    "vendors": [
+      "CW32*"
+    ],
+    "families": [
+      "CW32L0 Series"
+    ],
+    "models": [
+      "CW32L010?8*",
+      "CW32L011?8*",
+      "CW32L012?8*"
+    ]
+  },
+  "uid": {
+    "address": "0x001007B0",
+    "length_bytes": 10
+  },
+  "register_notes": [
+    "由历史资产 assets/json/CW32L01X_OPT.json 自动转换"
+  ],
+  "option_bytes": [
+    {
+      "name": "RDP",
+      "description": "读保护级别",
+      "width_bits": 8,
+      "offset": "0x0",
+      "stores_complement": false,
+      "fields": [
+        {
+          "name": "RDP",
+          "type": "enum",
+          "bit_range": [
+            1,
+            0
+          ],
+          "default": "0",
+          "description": "",
+          "choices": [
+            {
+              "value": "0x0",
+              "description": "Level0，ISP可读写，SWD可读写"
+            },
+            {
+              "value": "0x1",
+              "description": "Level1，ISP可降级，SWD可降级，数据不可读出"
+            },
+            {
+              "value": "0x2",
+              "description": "Level2，ISP可降级，SWD无功能，数据不可读出"
+            },
+            {
+              "value": "0x3",
+              "description": "Level3，ISP无功能，SWD无功能，数据不可读出"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "memory_mapped": {
+    "base_address": "0x4000431C",
+    "size_bytes": 1,
+    "program_method": "flm",
+    "erase_with_flm": true,
+    "verify_readback": true,
+    "reset_after_write": true,
+    "reset_delay_ms": 100,
+    "read_source_label": "CW32 CW32L0 Series 选项字节 @ 0x4000431C",
+    "write_result_note": "CW32 CW32L0 Series 选项字节已通过 FLM 写入并校验。",
+    "guards": [
+      {
+        "kind": "field",
+        "field": "RDP",
+        "source": "both",
+        "values": [
+          "0x2"
+        ],
+        "message": "拒绝写入 RDP 的不可恢复保护值（Level 2/完全保护），该操作可能导致芯片永久锁死"
+      }
+    ]
+  }
+}

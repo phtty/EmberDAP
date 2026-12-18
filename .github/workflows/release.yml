@@ -44,7 +44,7 @@ jobs:
         env:
           PYTHONIOENCODING: utf-8
         run: |
-          foreach ($p in @("test_core.py","test_support.py","test_runtime.py","test_pack_store.py","test_profile_library.py")) {
+          foreach ($p in @("test_core.py","test_support.py","test_runtime.py","test_pack_store.py","test_profile_library.py","test_i18n.py")) {
             python -m unittest discover -s tests -p $p
             if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           }
@@ -101,7 +101,7 @@ jobs:
         env:
           PYTHONIOENCODING: utf-8
         run: |
-          for p in test_core.py test_support.py test_runtime.py test_pack_store.py test_profile_library.py; do
+          for p in test_core.py test_support.py test_runtime.py test_pack_store.py test_profile_library.py test_i18n.py; do
             python -m unittest discover -s tests -p "$p"
           done
       - name: Build executable

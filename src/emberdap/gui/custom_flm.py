@@ -6,8 +6,12 @@ from __future__ import annotations
 from pathlib import Path
 
 from ..flm import FlashAlgo
+from ..i18n import tr
 
-FLM_FILE_FILTER = "Flash 算法 (*.flm *.FLM);;所有文件 (*)"
+
+def flm_file_filter() -> str:
+    """Return the translated file dialog filter for Keil FLM files."""
+    return tr("custom_flm.file_filter")
 
 
 def _format_size(size: int) -> str:
@@ -27,13 +31,16 @@ def _format_size(size: int) -> str:
 def custom_algo_tooltip(algo: FlashAlgo, path: Path | str) -> str:
     """Human-readable tooltip for a custom FLM list entry."""
     path = Path(path)
-    return (
-        f"自定义 FLM: {path}\n"
-        f"器件名称: {algo.name}\n"
-        f"起始地址: 0x{algo.start:08X}\n"
-        f"区域大小: 0x{algo.size:X} ({_format_size(algo.size)})\n"
-        f"编程粒度: 0x{algo.page_size:X} ({_format_size(algo.page_size)})\n"
-        f"扇区数量: {len(algo.sectors)}"
+    return tr(
+        "custom_flm.tooltip",
+        path=path,
+        name=algo.name,
+        start=algo.start,
+        size=algo.size,
+        size_text=_format_size(algo.size),
+        page_size=algo.page_size,
+        page_size_text=_format_size(algo.page_size),
+        sector_count=len(algo.sectors),
     )
 
 
@@ -45,27 +52,39 @@ def validate_custom_algo(algo: FlashAlgo, chip, path: Path | str | None = None) 
     """
     label = Path(path).name if path is not None else algo.path.name
     if algo.start < 0 or algo.start > 0xFFFFFFFF:
-        return f"{label}: 无效的起始地址 0x{algo.start:X}"
+        return tr(
+            "custom_flm.error.start_invalid", label=label, start=algo.start
+        )
     if algo.size <= 0:
-        return f"{label}: 无效的 Flash 区域大小 0x{algo.size:X}"
+        return tr(
+            "custom_flm.error.size_invalid", label=label, size=algo.size
+        )
     if algo.start + algo.size > 0x100000000:
-        return (
-            f"{label}: Flash 区域 0x{algo.start:08X} + 0x{algo.size:X} "
-            "超出 32 位地址空间"
+        return tr(
+            "custom_flm.error.region_overflow",
+            label=label,
+            start=algo.start,
+            size=algo.size,
         )
     if algo.page_size <= 0:
-        return f"{label}: 无效的编程粒度 0x{algo.page_size:X}"
+        return tr(
+            "custom_flm.error.granularity_invalid",
+            label=label,
+            page_size=algo.page_size,
+        )
     if not algo.sectors:
-        return f"{label}: 未定义任何 Flash 扇区"
+        return tr("custom_flm.error.no_sectors", label=label)
     if not algo.image:
-        return f"{label}: 算法映像为空"
+        return tr("custom_flm.error.image_empty", label=label)
 
     rambase = int(getattr(chip, "rambase", 0) or 0)
     ramsize = int(getattr(chip, "ramsize", 0) or 0)
     if ramsize <= 0:
-        return (
-            f"{label}: 当前芯片未提供有效的 RAM 布局 "
-            f"(rambase=0x{rambase:08X}, ramsize=0x{ramsize:X})"
+        return tr(
+            "custom_flm.error.ram_layout_missing",
+            label=label,
+            rambase=rambase,
+            ramsize=ramsize,
         )
     try:
         from ..flash_runner import FlashProgrammer
@@ -74,8 +93,11 @@ def validate_custom_algo(algo: FlashAlgo, chip, path: Path | str | None = None) 
         # the real flashing path, but does not open a probe or target.
         FlashProgrammer(None, algo, rambase=rambase, ramsize=ramsize)
     except Exception as exc:  # noqa: BLE001
-        return (
-            f"{label}: FLM 算法无法放入当前芯片 RAM 布局 "
-            f"(0x{rambase:08X} ~ 0x{rambase + ramsize - 1:08X}): {exc}"
+        return tr(
+            "custom_flm.error.ram_layout_fit",
+            label=label,
+            rambase=rambase,
+            ram_end=rambase + ramsize - 1,
+            error=exc,
         )
     return None

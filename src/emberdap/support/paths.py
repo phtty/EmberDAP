@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # Copyright (C) 2026 EmberDAP contributors
-"""Application data, support-pack and built-in profile path resolution."""
+"""Application data, support-pack, profile and language-pack path resolution."""
 from __future__ import annotations
 
 import os
@@ -42,6 +42,13 @@ def user_plugins_dir() -> Path:
     return path
 
 
+def user_lang_dir() -> Path:
+    """Per-user language pack directory (overrides built-in strings)."""
+    path = app_data_dir() / "lang"
+    path.mkdir(parents=True, exist_ok=True)
+    return path
+
+
 def pack_cache_dir() -> Path:
     path = app_data_dir() / "cache"
     path.mkdir(parents=True, exist_ok=True)
@@ -68,6 +75,26 @@ def builtin_profiles_dirs() -> list[Path]:
     return [d for d in dirs if d.is_dir()]
 
 
+def builtin_lang_dirs() -> list[Path]:
+    """Candidate locations of the shipped UI language packs (JSON)."""
+    dirs: list[Path] = []
+    env = os.environ.get("EMBERDAP_LANG_DIR")
+    if env:
+        dirs.append(Path(env))
+    # Source tree: src/emberdap/support/paths.py -> project root
+    dirs.append(Path(__file__).resolve().parents[3] / "assets" / "lang")
+    # PyInstaller onedir: data files are inside the extraction dir / next to _internal.
+    meipass = getattr(sys, "_MEIPASS", None)
+    if meipass:
+        dirs.append(Path(meipass) / "assets" / "lang")
+    exe = Path(sys.executable).resolve().parent
+    dirs.append(exe / "assets" / "lang")
+    dirs.append(exe / "_internal" / "assets" / "lang")
+    # Wheel/regular installation data-files: <prefix>/share/emberdap/lang
+    dirs.append(Path(sys.prefix) / "share" / "emberdap" / "lang")
+    return [d for d in dirs if d.is_dir()]
+
+
 def effective_profile_dirs(profile_dirs: list[Path] | None = None) -> list[Path]:
     """Return the profile scan roots in precedence order.
 
@@ -77,6 +104,20 @@ def effective_profile_dirs(profile_dirs: list[Path] | None = None) -> list[Path]
     """
     dirs = [Path(d) for d in profile_dirs] if profile_dirs else builtin_profiles_dirs()
     user_dir = user_profiles_dir()
+    if user_dir not in dirs:
+        dirs.append(user_dir)
+    return dirs
+
+
+def effective_lang_dirs(lang_dirs: list[Path] | None = None) -> list[Path]:
+    """Return the language pack scan roots in precedence order.
+
+    Explicit *lang_dirs* replace the built-in directories; the per-user
+    language directory is always scanned last so a user pack can override or
+    extend the built-in strings for the same locale.
+    """
+    dirs = [Path(d) for d in lang_dirs] if lang_dirs else builtin_lang_dirs()
+    user_dir = user_lang_dir()
     if user_dir not in dirs:
         dirs.append(user_dir)
     return dirs

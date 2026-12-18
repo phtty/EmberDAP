@@ -47,6 +47,8 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Any
 
+from .i18n import tr
+
 SCHEMA_VERSION = 2
 PROFILE_SUFFIXES = (".json", ".jsonc")
 
@@ -196,12 +198,14 @@ def strip_jsonc_comments(text: str) -> str:
                     out.append(text[i])
                 i += 1
             if not closed:
-                raise ValueError("未闭合的块注释 /* ... */")
+                raise ValueError(
+                    tr("option_bytes.jsonc.unterminated_block_comment")
+                )
             continue
         out.append(ch)
         i += 1
     if in_string:
-        raise ValueError("未闭合的字符串字面量")
+        raise ValueError(tr("option_bytes.jsonc.unterminated_string"))
     return "".join(out)
 
 
@@ -390,7 +394,10 @@ class OptionConfig:
 
 def _parse_int(value: Any, where: str, path: Path) -> int:
     if isinstance(value, bool):
-        raise ProfileError(path, f"{where}: 必须是整数（不能是布尔值）")
+        raise ProfileError(
+            path,
+            tr("option_bytes.error.must_be_integer_not_bool", where=where),
+        )
     if isinstance(value, int):
         return value
     if isinstance(value, str):
@@ -400,7 +407,10 @@ def _parse_int(value: Any, where: str, path: Path) -> int:
                 return int(text, 0)
             except ValueError:
                 pass
-    raise ProfileError(path, f"{where}: 无效整数: {value!r}")
+    raise ProfileError(
+        path,
+        tr("option_bytes.error.invalid_integer", where=where, value=value),
+    )
 
 
 def _require_int_range(
@@ -412,18 +422,40 @@ def _require_int_range(
     max_value: int | None = None,
 ) -> int:
     if isinstance(value, bool) or not isinstance(value, int):
-        raise ProfileError(path, f"{where}: 必须是整数，实际为 {value!r}")
+        raise ProfileError(
+            path,
+            tr("option_bytes.error.must_be_integer", where=where, value=value),
+        )
     number = value
     if min_value is not None and number < min_value:
-        raise ProfileError(path, f"{where}: 数值 {number} 小于下限 {min_value}")
+        raise ProfileError(
+            path,
+            tr(
+                "option_bytes.error.number_below_min",
+                where=where,
+                value=number,
+                min_value=min_value,
+            ),
+        )
     if max_value is not None and number > max_value:
-        raise ProfileError(path, f"{where}: 数值 {number} 大于上限 {max_value}")
+        raise ProfileError(
+            path,
+            tr(
+                "option_bytes.error.number_above_max",
+                where=where,
+                value=number,
+                max_value=max_value,
+            ),
+        )
     return number
 
 
 def _parse_bool(value: Any, where: str, path: Path) -> bool:
     if not isinstance(value, bool):
-        raise ProfileError(path, f"{where}: 必须是布尔值 true/false")
+        raise ProfileError(
+            path,
+            tr("option_bytes.error.must_be_boolean", where=where),
+        )
     return value
 
 
@@ -435,9 +467,15 @@ def _parse_str(
     non_empty: bool = True,
 ) -> str:
     if not isinstance(value, str):
-        raise ProfileError(path, f"{where}: 必须是字符串")
+        raise ProfileError(
+            path,
+            tr("option_bytes.error.must_be_string", where=where),
+        )
     if non_empty and not value.strip():
-        raise ProfileError(path, f"{where}: 不能为空字符串")
+        raise ProfileError(
+            path,
+            tr("option_bytes.error.must_not_be_empty_string", where=where),
+        )
     return value
 
 
@@ -449,9 +487,20 @@ def _parse_number(
     min_value: float | None = None,
 ) -> float:
     if isinstance(value, bool) or not isinstance(value, (int, float)):
-        raise ProfileError(path, f"{where}: 必须是数值")
+        raise ProfileError(
+            path,
+            tr("option_bytes.error.must_be_number", where=where),
+        )
     if min_value is not None and value < min_value:
-        raise ProfileError(path, f"{where}: 数值 {value} 小于下限 {min_value}")
+        raise ProfileError(
+            path,
+            tr(
+                "option_bytes.error.number_below_min",
+                where=where,
+                value=value,
+                min_value=min_value,
+            ),
+        )
     return float(value)
 
 
@@ -464,27 +513,43 @@ def _check_unknown_keys(
     unknown = sorted(set(raw) - allowed)
     if unknown:
         label = f"{where}." if where else ""
+        fields = f"{label}{', '.join(repr(k) for k in unknown)}"
         raise ProfileError(
-            path, f"未知字段 {label}{', '.join(repr(k) for k in unknown)}"
+            path, tr("option_bytes.error.unknown_keys", fields=fields)
         )
 
 
 def _require_key(raw: dict[str, Any], key: str, where: str, path: Path) -> Any:
     if key not in raw:
         prefix = f"{where}." if where else ""
-        raise ProfileError(path, f"缺少必填字段 {prefix}{key}")
+        raise ProfileError(
+            path,
+            tr(
+                "option_bytes.error.missing_required_field",
+                field=f"{prefix}{key}",
+            ),
+        )
     return raw[key]
 
 
 def _validate_expression(value: Any, where: str, path: Path) -> str:
     expr = _parse_str(value, where, path)
     if len(expr) > 1024:
-        raise ProfileError(path, f"{where}: 表达式长度超过 1024 字符限制")
+        raise ProfileError(
+            path,
+            tr("option_bytes.error.expression_too_long", where=where),
+        )
     try:
         ast.parse(expr, mode="eval")
     except SyntaxError as exc:
         raise ProfileError(
-            path, f"{where}: 表达式语法错误 {expr!r}: {exc.msg}"
+            path,
+            tr(
+                "option_bytes.error.expression_syntax_error",
+                where=where,
+                expr=expr,
+                message=exc.msg,
+            ),
         ) from exc
     return expr
 
@@ -506,14 +571,33 @@ def _validate_int_or_expr(
         if stripped.startswith("="):
             expr = stripped[1:].strip()
             if not expr:
-                raise ProfileError(path, f"{where}: 表达式不能为空")
+                raise ProfileError(
+                    path,
+                    tr("option_bytes.error.expression_empty", where=where),
+                )
             _validate_expression(expr, where, path)
             return None
     number = _parse_int(value, where, path)
     if min_value is not None and number < min_value:
-        raise ProfileError(path, f"{where}: 数值 {number} 小于下限 {min_value}")
+        raise ProfileError(
+            path,
+            tr(
+                "option_bytes.error.number_below_min",
+                where=where,
+                value=number,
+                min_value=min_value,
+            ),
+        )
     if max_value is not None and number > max_value:
-        raise ProfileError(path, f"{where}: 数值 {number} 大于上限 {max_value}")
+        raise ProfileError(
+            path,
+            tr(
+                "option_bytes.error.number_above_max",
+                where=where,
+                value=number,
+                max_value=max_value,
+            ),
+        )
     return number
 
 
@@ -529,22 +613,38 @@ def _validate_static_int(
         value, where, path, min_value=min_value, max_value=max_value
     )
     if number is None:
-        raise ProfileError(path, f"{where}: 必须是静态整数，不支持表达式")
+        raise ProfileError(
+            path,
+            tr("option_bytes.error.must_be_static_integer", where=where),
+        )
     return number
 
 
 def _validate_var_name(value: Any, where: str, path: Path) -> str:
     name = _parse_str(value, where, path)
     if not name.isidentifier() or name.startswith("_"):
-        raise ProfileError(path, f"{where}: 无效变量名 {name!r}")
+        raise ProfileError(
+            path,
+            tr("option_bytes.error.invalid_variable_name", where=where, name=name),
+        )
     if name in RESERVED_EXPR_NAMES:
-        raise ProfileError(path, f"{where}: 变量名 {name!r} 与表达式保留名冲突")
+        raise ProfileError(
+            path,
+            tr(
+                "option_bytes.error.reserved_variable_name",
+                where=where,
+                name=name,
+            ),
+        )
     return name
 
 
 def _validate_condition(raw: Any, where: str, path: Path) -> None:
     if not isinstance(raw, dict):
-        raise ProfileError(path, f"{where}: 必须是对象")
+        raise ProfileError(
+            path,
+            tr("option_bytes.error.must_be_object", where=where),
+        )
     _check_unknown_keys(raw, _CONDITION_KEYS, where, path)
     _validate_int_or_expr(
         _require_key(raw, "address", where, path), f"{where}.address", path,
@@ -564,7 +664,10 @@ def _validate_condition(raw: Any, where: str, path: Path) -> None:
 
 def _validate_variables(raw: Any, where: str, path: Path) -> None:
     if not isinstance(raw, dict):
-        raise ProfileError(path, f"{where}: 必须是对象（变量名 -> 表达式字符串）")
+        raise ProfileError(
+            path,
+            tr("option_bytes.error.must_be_object_variables", where=where),
+        )
     for name, expr in raw.items():
         key = _validate_var_name(name, f"{where}.{name}", path)
         _validate_expression(expr, f"{where}.{key}", path)
@@ -573,7 +676,10 @@ def _validate_variables(raw: Any, where: str, path: Path) -> None:
 def _validate_guard(raw: Any, where: str, path: Path,
                     field_defs: dict[str, OptionField]) -> None:
     if not isinstance(raw, dict):
-        raise ProfileError(path, f"{where}: 必须是对象")
+        raise ProfileError(
+            path,
+            tr("option_bytes.error.must_be_object", where=where),
+        )
     kind = _parse_str(_require_key(raw, "kind", where, path), f"{where}.kind", path)
     if kind == "field":
         _check_unknown_keys(raw, _GUARD_FIELD_KEYS, where, path)
@@ -582,23 +688,47 @@ def _validate_guard(raw: Any, where: str, path: Path,
         )
         field_def = field_defs.get(field_name)
         if field_def is None:
-            raise ProfileError(path, f"{where}.field: 未定义字段 {field_name!r}")
+            raise ProfileError(
+                path,
+                tr(
+                    "option_bytes.error.undefined_field",
+                    where=where,
+                    field_name=field_name,
+                ),
+            )
         source = raw.get("source", "both")
         if source not in ("old", "new", "both"):
             raise ProfileError(
-                path, f"{where}.source: 必须是 'old'、'new' 或 'both'，实际为 {source!r}"
+                path,
+                tr(
+                    "option_bytes.error.invalid_guard_source",
+                    where=where,
+                    source=source,
+                ),
             )
         values = _require_key(raw, "values", where, path)
         if not isinstance(values, list) or not values:
-            raise ProfileError(path, f"{where}.values: 必须是非空数组")
+            raise ProfileError(
+                path,
+                tr(
+                    "option_bytes.error.values_must_be_non_empty_array",
+                    where=where,
+                ),
+            )
         max_value = (1 << field_def.width) - 1
         for i, item in enumerate(values):
             number = _parse_int(item, f"{where}.values[{i}]", path)
             if number < 0 or number > max_value:
                 raise ProfileError(
                     path,
-                    f"{where}.values[{i}]: 值 {number} 超出字段 {field_name} "
-                    f"位宽范围 0..0x{max_value:X}",
+                    tr(
+                        "option_bytes.error.guard_value_out_of_field_range",
+                        where=where,
+                        i=i,
+                        number=number,
+                        field_name=field_name,
+                        max_value=max_value,
+                    ),
                 )
         if "message" in raw:
             _parse_str(raw["message"], f"{where}.message", path)
@@ -621,14 +751,22 @@ def _validate_guard(raw: Any, where: str, path: Path,
             _parse_str(raw["message"], f"{where}.message", path)
         return
     raise ProfileError(
-        path, f"{where}.kind: 必须是 'field' 或 'register_bits'，实际为 {kind!r}"
+        path,
+        tr(
+            "option_bytes.error.invalid_guard_kind",
+            where=where,
+            kind=kind,
+        ),
     )
 
 
 def _validate_guards(raw: Any, where: str, path: Path,
                      field_defs: dict[str, OptionField]) -> None:
     if not isinstance(raw, list):
-        raise ProfileError(path, f"{where}: 必须是数组")
+        raise ProfileError(
+            path,
+            tr("option_bytes.error.must_be_array", where=where),
+        )
     for i, guard in enumerate(raw):
         _validate_guard(guard, f"{where}[{i}]", path, field_defs)
 
@@ -641,7 +779,10 @@ def _validate_steps(
     option_count: int,
 ) -> None:
     if not isinstance(raw, list):
-        raise ProfileError(path, f"{where}: 必须是数组")
+        raise ProfileError(
+            path,
+            tr("option_bytes.error.must_be_array", where=where),
+        )
     for i, step in enumerate(raw):
         _validate_step(step, f"{where}[{i}]", path, option_count=option_count)
 
@@ -659,12 +800,21 @@ def _step_resolve(value: Any, key: str, where: str, path: Path,
 
 def _validate_step(step: Any, where: str, path: Path, *, option_count: int) -> None:
     if not isinstance(step, dict):
-        raise ProfileError(path, f"{where}: 步骤必须是对象")
-    op = _require_key(step, "op", where, path)
-    if not isinstance(op, str) or op not in _OP_KEYS:
         raise ProfileError(
             path,
-            f"{where}.op: 不支持的 op {op!r}（允许: {', '.join(sorted(_OP_KEYS))}）",
+            tr("option_bytes.error.step_must_be_object", where=where),
+        )
+    op = _require_key(step, "op", where, path)
+    if not isinstance(op, str) or op not in _OP_KEYS:
+        allowed_ops = ", ".join(sorted(_OP_KEYS))
+        raise ProfileError(
+            path,
+            tr(
+                "option_bytes.error.unsupported_op",
+                where=where,
+                op=op,
+                allowed=allowed_ops,
+            ),
         )
     allowed = {"op"} | _CONDITION_STEP_KEYS | _OP_KEYS[op]
     _check_unknown_keys(step, allowed, where, path)
@@ -729,9 +879,15 @@ def _validate_step(step: Any, where: str, path: Path, *, option_count: int) -> N
         has_value = "value" in step
         has_expr = "value_expression" in step
         if not has_value and not has_expr:
-            raise ProfileError(path, f"{where}: set 需要 value 或 value_expression")
+            raise ProfileError(
+                path,
+                tr("option_bytes.error.set_requires_value", where=where),
+            )
         if has_value and has_expr:
-            raise ProfileError(path, f"{where}: set 不能同时提供 value 与 value_expression")
+            raise ProfileError(
+                path,
+                tr("option_bytes.error.set_value_conflict", where=where),
+            )
         if has_expr:
             _validate_expression(step["value_expression"],
                                  f"{where}.value_expression", path)
@@ -744,11 +900,14 @@ def _validate_step(step: Any, where: str, path: Path, *, option_count: int) -> N
     elif op == "if":
         if not any(k in step for k in _CONDITION_STEP_KEYS):
             raise ProfileError(
-                path, f"{where}: if 步骤至少需要一个条件字段"
-                "（when_expression/unless_expression/when_register/unless_register）"
+                path,
+                tr("option_bytes.error.if_requires_condition", where=where),
             )
         if "then" not in step:
-            raise ProfileError(path, f"{where}: if 步骤缺少 then")
+            raise ProfileError(
+                path,
+                tr("option_bytes.error.if_missing_then", where=where),
+            )
         _validate_steps(step["then"], f"{where}.then", path, option_count=option_count)
         if "else" in step:
             _validate_steps(step["else"], f"{where}.else", path,
@@ -762,32 +921,57 @@ def _validate_step(step: Any, where: str, path: Path, *, option_count: int) -> N
         if "index_var" in step:
             _validate_var_name(step["index_var"], f"{where}.index_var", path)
         if "body" not in step:
-            raise ProfileError(path, f"{where}: repeat 步骤缺少 body")
+            raise ProfileError(
+                path,
+                tr("option_bytes.error.repeat_missing_body", where=where),
+            )
         _validate_steps(step["body"], f"{where}.body", path, option_count=option_count)
     elif op == "for_each":
         items = _require("items")
         if isinstance(items, list):
             if len(items) > 1024:
-                raise ProfileError(path, f"{where}.items: 列表长度超过 1024 限制")
+                raise ProfileError(
+                    path,
+                    tr("option_bytes.error.items_too_long", where=where),
+                )
         elif isinstance(items, str):
             expr = items.strip()
             if not expr:
-                raise ProfileError(path, f"{where}.items: 表达式不能为空")
+                raise ProfileError(
+                    path,
+                    tr(
+                        "option_bytes.error.expression_empty",
+                        where=f"{where}.items",
+                    ),
+                )
             if expr.startswith("="):
                 expr = expr[1:].strip()
                 if not expr:
-                    raise ProfileError(path, f"{where}.items: 表达式不能为空")
+                    raise ProfileError(
+                        path,
+                        tr(
+                            "option_bytes.error.expression_empty",
+                            where=f"{where}.items",
+                        ),
+                    )
             _validate_expression(expr, f"{where}.items", path)
         else:
             raise ProfileError(
-                path, f"{where}.items: 必须是数组或表达式字符串"
+                path,
+                tr(
+                    "option_bytes.error.items_must_be_array_or_expression",
+                    where=where,
+                ),
             )
         if "var" in step:
             _validate_var_name(step["var"], f"{where}.var", path)
         if "index_var" in step:
             _validate_var_name(step["index_var"], f"{where}.index_var", path)
         if "body" not in step:
-            raise ProfileError(path, f"{where}: for_each 步骤缺少 body")
+            raise ProfileError(
+                path,
+                tr("option_bytes.error.for_each_missing_body", where=where),
+            )
         _validate_steps(step["body"], f"{where}.body", path, option_count=option_count)
 
 
@@ -800,7 +984,10 @@ def _validate_step_phases(
     option_count: int,
 ) -> None:
     if not isinstance(raw, dict):
-        raise ProfileError(path, f"{where}: 必须是对象（阶段名 -> 步骤数组）")
+        raise ProfileError(
+            path,
+            tr("option_bytes.error.must_be_object_phases", where=where),
+        )
     _check_unknown_keys(raw, allowed_phases, where, path)
     for phase, steps in raw.items():
         _validate_steps(steps, f"{where}.{phase}", path, option_count=option_count)
@@ -815,7 +1002,10 @@ def _validate_memory_mapped(
 ) -> dict[str, Any]:
     where = "memory_mapped"
     if not isinstance(raw, dict):
-        raise ProfileError(path, f"{where}: 必须是对象")
+        raise ProfileError(
+            path,
+            tr("option_bytes.error.must_be_object", where=where),
+        )
     _check_unknown_keys(raw, _MM_KEYS, where, path)
     _validate_static_int(
         _require_key(raw, "base_address", where, path), f"{where}.base_address",
@@ -829,7 +1019,12 @@ def _validate_memory_mapped(
         method = _parse_str(raw["program_method"], f"{where}.program_method", path)
         if method not in ("direct", "flm"):
             raise ProfileError(
-                path, f"{where}.program_method: 必须是 'direct' 或 'flm'，实际为 {method!r}"
+                path,
+                tr(
+                    "option_bytes.error.invalid_program_method",
+                    where=where,
+                    method=method,
+                ),
             )
     if "write_width_bytes" in raw:
         unit = _require_int_range(
@@ -838,13 +1033,23 @@ def _validate_memory_mapped(
         )
         if unit not in (1, 2, 4):
             raise ProfileError(
-                path, f"{where}.write_width_bytes: 必须是 1/2/4，实际为 {unit}"
+                path,
+                tr(
+                    "option_bytes.error.invalid_write_width",
+                    where=where,
+                    unit=unit,
+                ),
             )
     if "write_scope" in raw:
         scope = _parse_str(raw["write_scope"], f"{where}.write_scope", path)
         if scope not in ("option_bytes", "all"):
             raise ProfileError(
-                path, f"{where}.write_scope: 必须是 'option_bytes' 或 'all'，实际为 {scope!r}"
+                path,
+                tr(
+                    "option_bytes.error.invalid_write_scope",
+                    where=where,
+                    scope=scope,
+                ),
             )
     for bool_key in ("skip_ff_chunks", "erase_with_flm", "reset_after_write",
                      "verify_readback"):
@@ -869,14 +1074,20 @@ def _validate_memory_mapped(
     for i, ob in enumerate(option_bytes):
         if ob.offset is None:
             raise ProfileError(
-                path, f"option_bytes[{i}].offset: memory_mapped 模式必须提供字节偏移"
+                path,
+                tr("option_bytes.error.mm_offset_required", i=i),
             )
         footprint = 2 if (ob.stores_complement and ob.width_bits <= 8) else ob.width_bits // 8
         if ob.offset < 0 or ob.offset + footprint > size_bytes:
             raise ProfileError(
                 path,
-                f"option_bytes[{i}].offset: 偏移 0x{ob.offset:X} + {footprint} 字节"
-                f" 超出 size_bytes={size_bytes} (0x{size_bytes:X})",
+                tr(
+                    "option_bytes.error.mm_offset_out_of_range",
+                    i=i,
+                    offset=ob.offset,
+                    footprint=footprint,
+                    size_bytes=size_bytes,
+                ),
             )
         intervals.append((ob.offset, ob.offset + footprint, ob.name))
     intervals.sort()
@@ -884,8 +1095,15 @@ def _validate_memory_mapped(
         if s2 < e1:
             raise ProfileError(
                 path,
-                f"option_bytes offset 重叠: {n1} [0x{s1:X},0x{e1:X}) 与 "
-                f"{n2} [0x{s2:X},0x{e2:X})",
+                tr(
+                    "option_bytes.error.offset_overlap",
+                    n1=n1,
+                    s1=s1,
+                    e1=e1,
+                    n2=n2,
+                    s2=s2,
+                    e2=e2,
+                ),
             )
     if "steps" in raw:
         _validate_step_phases(
@@ -904,7 +1122,10 @@ def _validate_register_sequence(
 ) -> dict[str, Any]:
     where = "register_sequence"
     if not isinstance(raw, dict):
-        raise ProfileError(path, f"{where}: 必须是对象")
+        raise ProfileError(
+            path,
+            tr("option_bytes.error.must_be_object", where=where),
+        )
     _check_unknown_keys(raw, _RS_KEYS, where, path)
     _require_key(raw, "words", where, path)
     if "variables" in raw:
@@ -927,17 +1148,27 @@ def _validate_register_sequence(
         )
     words = raw["words"]
     if not isinstance(words, list):
-        raise ProfileError(path, f"{where}.words: 必须是数组")
+        raise ProfileError(
+            path,
+            tr("option_bytes.error.must_be_array", where=f"{where}.words"),
+        )
     if len(words) != len(option_bytes):
         raise ProfileError(
             path,
-            f"{where}.words: 数量 {len(words)} 与 option_bytes 数量 "
-            f"{len(option_bytes)} 不一致",
+            tr(
+                "option_bytes.error.words_count_mismatch",
+                where=where,
+                word_count=len(words),
+                option_count=len(option_bytes),
+            ),
         )
     for i, word in enumerate(words):
         wwhere = f"{where}.words[{i}]"
         if not isinstance(word, dict):
-            raise ProfileError(path, f"{wwhere}: 必须是对象")
+            raise ProfileError(
+                path,
+                tr("option_bytes.error.must_be_object", where=wwhere),
+            )
         _check_unknown_keys(word, _WORD_KEYS, wwhere, path)
         skip = _parse_bool(word["skip"], f"{wwhere}.skip", path) if "skip" in word else False
         if not skip:
@@ -985,18 +1216,31 @@ def _parse_option_bytes(
 ) -> tuple[list[OptionByte], dict[str, OptionField]]:
     where = "option_bytes"
     if not isinstance(raw, list):
-        raise ProfileError(path, "option_bytes: 必须是数组")
+        raise ProfileError(
+            path,
+            tr("option_bytes.error.must_be_array", where="option_bytes"),
+        )
     option_bytes: list[OptionByte] = []
     ob_names: set[str] = set()
     field_defs: dict[str, OptionField] = {}
     for ob_index, raw_ob in enumerate(raw):
         ow = f"{where}[{ob_index}]"
         if not isinstance(raw_ob, dict):
-            raise ProfileError(path, f"{ow}: 必须是对象")
+            raise ProfileError(
+                path,
+                tr("option_bytes.error.must_be_object", where=ow),
+            )
         _check_unknown_keys(raw_ob, _OB_KEYS, ow, path)
         name = _parse_str(_require_key(raw_ob, "name", ow, path), f"{ow}.name", path)
         if name in ob_names:
-            raise ProfileError(path, f"{ow}.name: 选项字名称重复 {name!r}")
+            raise ProfileError(
+                path,
+                tr(
+                    "option_bytes.error.duplicate_option_word_name",
+                    where=ow,
+                    name=name,
+                ),
+            )
         ob_names.add(name)
         description = ""
         if "description" in raw_ob:
@@ -1009,13 +1253,25 @@ def _parse_option_bytes(
         )
         if width_bits not in (8, 16, 32):
             raise ProfileError(
-                path, f"{ow}.width_bits: 必须是 8/16/32，实际为 {width_bits}"
+                path,
+                tr(
+                    "option_bytes.error.invalid_width_bits",
+                    where=ow,
+                    width_bits=width_bits,
+                ),
             )
         offset: int | None = None
         if "offset" in raw_ob:
             offset = _parse_int(raw_ob["offset"], f"{ow}.offset", path)
             if offset < 0:
-                raise ProfileError(path, f"{ow}.offset: 数值 {offset} 不能为负")
+                raise ProfileError(
+                    path,
+                    tr(
+                        "option_bytes.error.offset_negative",
+                        where=ow,
+                        value=offset,
+                    ),
+                )
         stores_complement = False
         if "stores_complement" in raw_ob:
             stores_complement = _parse_bool(
@@ -1024,8 +1280,11 @@ def _parse_option_bytes(
         if stores_complement and width_bits != 8:
             raise ProfileError(
                 path,
-                f"{ow}.stores_complement: 仅 8 位选项字节支持值+反码存储"
-                f"（width_bits={width_bits}）",
+                tr(
+                    "option_bytes.error.stores_complement_requires_8bit",
+                    where=ow,
+                    width_bits=width_bits,
+                ),
             )
         reserved = ""
         if "reserved" in raw_ob:
@@ -1033,16 +1292,25 @@ def _parse_option_bytes(
                 raw_ob["reserved"], f"{ow}.reserved", path, non_empty=False
             )
         if "fields" not in raw_ob:
-            raise ProfileError(path, f"{ow}.fields: 缺少必填字段 fields")
+            raise ProfileError(
+                path,
+                tr("option_bytes.error.fields_required", where=ow),
+            )
         raw_fields = raw_ob["fields"]
         if not isinstance(raw_fields, list):
-            raise ProfileError(path, f"{ow}.fields: 必须是数组")
+            raise ProfileError(
+                path,
+                tr("option_bytes.error.must_be_array", where=f"{ow}.fields"),
+            )
         fields: list[OptionField] = []
         used_mask = 0
         for fi, raw_field in enumerate(raw_fields):
             fw = f"{ow}.fields[{fi}]"
             if not isinstance(raw_field, dict):
-                raise ProfileError(path, f"{fw}: 必须是对象")
+                raise ProfileError(
+                    path,
+                    tr("option_bytes.error.must_be_object", where=fw),
+                )
             _check_unknown_keys(raw_field, _FIELD_KEYS, fw, path)
             fname = _parse_str(
                 _require_key(raw_field, "name", fw, path), f"{fw}.name", path
@@ -1050,17 +1318,32 @@ def _parse_option_bytes(
             if not fname.isidentifier():
                 raise ProfileError(
                     path,
-                    f"{fw}.name: 字段名必须是合法标识符，实际为 {fname!r}",
+                    tr(
+                        "option_bytes.error.invalid_field_name",
+                        where=fw,
+                        fname=fname,
+                    ),
                 )
             if fname in field_defs:
-                raise ProfileError(path, f"{fw}.name: 字段名重复 {fname!r}")
+                raise ProfileError(
+                    path,
+                    tr(
+                        "option_bytes.error.duplicate_field_name",
+                        where=fw,
+                        fname=fname,
+                    ),
+                )
             ftype = _parse_str(
                 _require_key(raw_field, "type", fw, path), f"{fw}.type", path
             )
             if ftype not in _FIELD_TYPES:
                 raise ProfileError(
                     path,
-                    f"{fw}.type: 必须是 enum/bool/integer，实际为 {ftype!r}",
+                    tr(
+                        "option_bytes.error.invalid_field_type",
+                        where=fw,
+                        ftype=ftype,
+                    ),
                 )
             bit_range = _require_key(raw_field, "bit_range", fw, path)
             if (
@@ -1069,23 +1352,44 @@ def _parse_option_bytes(
                 or any(isinstance(v, bool) or not isinstance(v, int) for v in bit_range)
             ):
                 raise ProfileError(
-                    path, f"{fw}.bit_range: 必须是 [msb, lsb] 两个整数"
+                    path,
+                    tr(
+                        "option_bytes.error.bit_range_two_integers",
+                        where=fw,
+                    ),
                 )
             msb, lsb = bit_range
             if msb < lsb:
                 raise ProfileError(
-                    path, f"{fw}.bit_range: 必须满足 msb >= lsb，实际为 [{msb}, {lsb}]"
+                    path,
+                    tr(
+                        "option_bytes.error.bit_range_order",
+                        where=fw,
+                        msb=msb,
+                        lsb=lsb,
+                    ),
                 )
             if lsb < 0 or msb >= width_bits:
                 raise ProfileError(
                     path,
-                    f"{fw}.bit_range: [{msb}, {lsb}] 超出 width_bits={width_bits}",
+                    tr(
+                        "option_bytes.error.bit_range_out_of_width",
+                        where=fw,
+                        msb=msb,
+                        lsb=lsb,
+                        width_bits=width_bits,
+                    ),
                 )
             field_width = msb - lsb + 1
             max_value = (1 << field_width) - 1
             if ftype == "bool" and field_width != 1:
                 raise ProfileError(
-                    path, f"{fw}.bit_range: bool 字段位宽必须为 1，实际为 {field_width}"
+                    path,
+                    tr(
+                        "option_bytes.error.bool_field_width",
+                        where=fw,
+                        field_width=field_width,
+                    ),
                 )
             default = _parse_int(
                 _require_key(raw_field, "default", fw, path), f"{fw}.default", path
@@ -1093,7 +1397,12 @@ def _parse_option_bytes(
             if default < 0 or default > max_value:
                 raise ProfileError(
                     path,
-                    f"{fw}.default: 值 {default} 超出字段位宽范围 0..0x{max_value:X}",
+                    tr(
+                        "option_bytes.error.field_value_out_of_range",
+                        where=f"{fw}.default",
+                        value=default,
+                        max_value=max_value,
+                    ),
                 )
             fdesc = ""
             if "description" in raw_field:
@@ -1105,12 +1414,21 @@ def _parse_option_bytes(
             if "choices" in raw_field:
                 raw_choices = raw_field["choices"]
                 if not isinstance(raw_choices, list):
-                    raise ProfileError(path, f"{fw}.choices: 必须是数组")
+                    raise ProfileError(
+                        path,
+                        tr(
+                            "option_bytes.error.must_be_array",
+                            where=f"{fw}.choices",
+                        ),
+                    )
                 seen_choice: set[int] = set()
                 for ci, raw_choice in enumerate(raw_choices):
                     cw = f"{fw}.choices[{ci}]"
                     if not isinstance(raw_choice, dict):
-                        raise ProfileError(path, f"{cw}: 必须是对象")
+                        raise ProfileError(
+                            path,
+                            tr("option_bytes.error.must_be_object", where=cw),
+                        )
                     _check_unknown_keys(raw_choice, _CHOICE_KEYS, cw, path)
                     value = _parse_int(
                         _require_key(raw_choice, "value", cw, path),
@@ -1119,11 +1437,21 @@ def _parse_option_bytes(
                     if value < 0 or value > max_value:
                         raise ProfileError(
                             path,
-                            f"{cw}.value: 值 {value} 超出字段位宽范围 0..0x{max_value:X}",
+                            tr(
+                                "option_bytes.error.field_value_out_of_range",
+                                where=f"{cw}.value",
+                                value=value,
+                                max_value=max_value,
+                            ),
                         )
                     if value in seen_choice:
                         raise ProfileError(
-                            path, f"{cw}.value: 选项值重复 {value} (0x{value:X})"
+                            path,
+                            tr(
+                                "option_bytes.error.duplicate_choice_value",
+                                where=cw,
+                                value=value,
+                            ),
                         )
                     seen_choice.add(value)
                     cdesc = _parse_str(
@@ -1133,16 +1461,33 @@ def _parse_option_bytes(
                     choices.append((value, cdesc))
             if ftype in ("enum", "bool"):
                 if not choices:
-                    raise ProfileError(path, f"{fw}.choices: {ftype} 字段必须提供 choices")
+                    raise ProfileError(
+                        path,
+                        tr(
+                            "option_bytes.error.choices_required",
+                            where=fw,
+                            ftype=ftype,
+                        ),
+                    )
                 if default not in {v for v, _ in choices}:
                     raise ProfileError(
                         path,
-                        f"{fw}.default: {ftype} 字段默认值 {default} 未出现在 choices 中",
+                        tr(
+                            "option_bytes.error.default_not_in_choices",
+                            where=fw,
+                            ftype=ftype,
+                            default=default,
+                        ),
                     )
             field_mask = ((1 << field_width) - 1) << lsb
             if used_mask & field_mask:
                 raise ProfileError(
-                    path, f"{fw}.bit_range: 字段 {fname!r} 与同一选项字内的其他字段重叠"
+                    path,
+                    tr(
+                        "option_bytes.error.field_overlap",
+                        where=fw,
+                        fname=fname,
+                    ),
                 )
             used_mask |= field_mask
             option_field = OptionField(
@@ -1173,11 +1518,21 @@ def _parse_profile(path: Path, raw: dict[str, Any]) -> OptionConfig:
     raw_schema = _require_key(raw, "schema_version", "", path)
     if isinstance(raw_schema, bool) or not isinstance(raw_schema, int):
         raise ProfileError(
-            path, f"schema_version: 必须是整数 {SCHEMA_VERSION}，实际为 {raw_schema!r}"
+            path,
+            tr(
+                "option_bytes.error.schema_version_type",
+                version=SCHEMA_VERSION,
+                actual=raw_schema,
+            ),
         )
     if raw_schema != SCHEMA_VERSION:
         raise ProfileError(
-            path, f"schema_version: 必须为 {SCHEMA_VERSION}，实际为 {raw_schema}"
+            path,
+            tr(
+                "option_bytes.error.schema_version_unsupported",
+                version=SCHEMA_VERSION,
+                actual=raw_schema,
+            ),
         )
     schema_version = raw_schema
 
@@ -1185,24 +1540,41 @@ def _parse_profile(path: Path, raw: dict[str, Any]) -> OptionConfig:
     if not _ID_RE.match(profile_id):
         raise ProfileError(
             path,
-            f"id: 必须是 [A-Za-z0-9_.-] 组成的标识符（不能含空白或特殊字符），"
-            f"实际为 {profile_id!r}",
+            tr(
+                "option_bytes.error.invalid_profile_id",
+                profile_id=profile_id,
+            ),
         )
 
     packs: list[str] = []
     if "packs" in raw:
         raw_packs = raw["packs"]
         if not isinstance(raw_packs, list):
-            raise ProfileError(path, "packs: 必须是字符串数组")
+            raise ProfileError(
+                path,
+                tr("option_bytes.error.must_be_string_array", where="packs"),
+            )
         seen_packs: set[str] = set()
         for i, item in enumerate(raw_packs):
             pack_name = _parse_str(item, f"packs[{i}]", path)
             if not _ID_RE.match(pack_name):
                 raise ProfileError(
-                    path, f"packs[{i}]: 无效的 CMSIS-Pack 名称 {pack_name!r}"
+                    path,
+                    tr(
+                        "option_bytes.error.invalid_pack_name",
+                        i=i,
+                        pack_name=pack_name,
+                    ),
                 )
             if pack_name in seen_packs:
-                raise ProfileError(path, f"packs[{i}]: Pack 名称重复 {pack_name!r}")
+                raise ProfileError(
+                    path,
+                    tr(
+                        "option_bytes.error.duplicate_pack_name",
+                        i=i,
+                        pack_name=pack_name,
+                    ),
+                )
             seen_packs.add(pack_name)
             packs.append(pack_name)
 
@@ -1210,15 +1582,25 @@ def _parse_profile(path: Path, raw: dict[str, Any]) -> OptionConfig:
     if "adapter" in raw:
         adapter_id = _parse_str(raw["adapter"], "adapter", path)
         if not _ID_RE.match(adapter_id):
-            raise ProfileError(path, f"adapter: 无效的适配器 ID {adapter_id!r}")
+            raise ProfileError(
+                path,
+                tr(
+                    "option_bytes.error.invalid_adapter_id",
+                    adapter_id=adapter_id,
+                ),
+            )
 
     raw_match = _require_key(raw, "match", "", path)
     if not isinstance(raw_match, dict):
-        raise ProfileError(path, "match: 必须是对象")
+        raise ProfileError(
+            path,
+            tr("option_bytes.error.must_be_object", where="match"),
+        )
     _check_unknown_keys(raw_match, _MATCH_KEYS, "match", path)
     if not raw_match:
         raise ProfileError(
-            path, "match: 至少需要 vendors/families/models 中的一组非空匹配规则"
+            path,
+            tr("option_bytes.error.match_requires_rules"),
         )
     match: dict[str, list[str]] = {}
     for key in ("vendors", "families", "models"):
@@ -1226,7 +1608,13 @@ def _parse_profile(path: Path, raw: dict[str, Any]) -> OptionConfig:
             continue
         patterns = raw_match[key]
         if not isinstance(patterns, list) or not patterns:
-            raise ProfileError(path, f"match.{key}: 必须是非空字符串数组")
+            raise ProfileError(
+                path,
+                tr(
+                    "option_bytes.error.match_rules_non_empty_array",
+                    rule=key,
+                ),
+            )
         cleaned: list[str] = []
         for i, pattern in enumerate(patterns):
             cleaned.append(_parse_str(pattern, f"match.{key}[{i}]", path))
@@ -1237,7 +1625,10 @@ def _parse_profile(path: Path, raw: dict[str, Any]) -> OptionConfig:
     if "uid" in raw:
         raw_uid = raw["uid"]
         if not isinstance(raw_uid, dict):
-            raise ProfileError(path, "uid: 必须是对象")
+            raise ProfileError(
+                path,
+                tr("option_bytes.error.must_be_object", where="uid"),
+            )
         _check_unknown_keys(raw_uid, _UID_KEYS, "uid", path)
         uid_address = _validate_static_int(
             _require_key(raw_uid, "address", "uid", path), "uid.address", path,
@@ -1262,7 +1653,13 @@ def _parse_profile(path: Path, raw: dict[str, Any]) -> OptionConfig:
     if "register_notes" in raw:
         raw_notes = raw["register_notes"]
         if not isinstance(raw_notes, list):
-            raise ProfileError(path, "register_notes: 必须是字符串数组")
+            raise ProfileError(
+                path,
+                tr(
+                    "option_bytes.error.must_be_string_array",
+                    where="register_notes",
+                ),
+            )
         for i, note in enumerate(raw_notes):
             register_notes.append(_parse_str(note, f"register_notes[{i}]", path,
                                              non_empty=False))
@@ -1278,64 +1675,91 @@ def _parse_profile(path: Path, raw: dict[str, Any]) -> OptionConfig:
     register_sequence: dict[str, Any] | None = None
 
     if has_mm and has_rs:
-        raise ProfileError(path, "memory_mapped 与 register_sequence 不能同时出现")
+        raise ProfileError(
+            path,
+            tr("option_bytes.error.mm_rs_mutually_exclusive"),
+        )
     if adapter_id == "memory_mapped":
         if not has_mm:
             raise ProfileError(
-                path, "adapter='memory_mapped' 必须提供 memory_mapped 段"
+                path,
+                tr("option_bytes.error.mm_adapter_requires_section"),
             )
         if not option_bytes:
             raise ProfileError(
-                path, "adapter='memory_mapped' 必须提供非空 option_bytes"
+                path,
+                tr("option_bytes.error.mm_adapter_requires_option_bytes"),
             )
         if address is not None:
             raise ProfileError(
                 path,
-                "adapter='memory_mapped' 不允许顶层 address"
-                "（请使用 memory_mapped.base_address / size_bytes）",
+                tr("option_bytes.error.mm_adapter_forbids_top_address"),
             )
     elif adapter_id == "register_sequence":
         if not has_rs:
             raise ProfileError(
-                path, "adapter='register_sequence' 必须提供 register_sequence 段"
+                path,
+                tr("option_bytes.error.rs_adapter_requires_section"),
             )
         if not option_bytes:
             raise ProfileError(
-                path, "adapter='register_sequence' 必须提供非空 option_bytes"
+                path,
+                tr("option_bytes.error.rs_adapter_requires_option_bytes"),
             )
         if address is not None:
             raise ProfileError(
-                path, "adapter='register_sequence' 不允许顶层 address"
+                path,
+                tr("option_bytes.error.rs_adapter_forbids_top_address"),
             )
     elif adapter_id == "stm32f4":
         if has_mm or has_rs:
             raise ProfileError(
-                path, "adapter='stm32f4' 不允许 memory_mapped/register_sequence 段"
+                path,
+                tr("option_bytes.error.stm32f4_forbids_sections"),
             )
         if address is None:
-            raise ProfileError(path, "adapter='stm32f4' 必须提供顶层 address")
+            raise ProfileError(
+                path,
+                tr("option_bytes.error.stm32f4_requires_address"),
+            )
         if len(option_bytes) < 2:
             raise ProfileError(
-                path, "adapter='stm32f4' 至少需要 2 个 option_bytes（OPTCR 两个半字）"
+                path,
+                tr("option_bytes.error.stm32f4_requires_two_option_bytes"),
             )
     elif adapter_id:
         if has_mm or has_rs:
             raise ProfileError(
                 path,
-                f"adapter={adapter_id!r} 不接受 memory_mapped/register_sequence 段"
-                "（仅内置通用适配器使用这两个段）",
+                tr(
+                    "option_bytes.error.unknown_adapter_forbids_sections",
+                    adapter_id=adapter_id,
+                ),
             )
         if not option_bytes:
-            raise ProfileError(path, f"adapter={adapter_id!r} 必须提供非空 option_bytes")
+            raise ProfileError(
+                path,
+                tr(
+                    "option_bytes.error.adapter_requires_option_bytes",
+                    adapter_id=adapter_id,
+                ),
+            )
     else:
         if has_mm or has_rs:
             raise ProfileError(
-                path, "未指定 adapter 时不允许 memory_mapped/register_sequence 段"
+                path,
+                tr("option_bytes.error.no_adapter_forbids_sections"),
             )
         if option_bytes:
-            raise ProfileError(path, "未指定 adapter 时不允许 option_bytes")
+            raise ProfileError(
+                path,
+                tr("option_bytes.error.no_adapter_forbids_option_bytes"),
+            )
         if address is not None:
-            raise ProfileError(path, "未指定 adapter 时不允许顶层 address")
+            raise ProfileError(
+                path,
+                tr("option_bytes.error.no_adapter_forbids_address"),
+            )
 
     if has_mm:
         memory_mapped = _validate_memory_mapped(
@@ -1372,31 +1796,50 @@ def load_option_config(path: Path | str | None) -> OptionConfig:
     Raises :class:`ProfileError` with ``"<path>: <reason>"`` on any failure.
     """
     if path is None:
-        raise ProfileError("<未指定>", "缺少 Profile 文件路径")
+        raise ProfileError(
+            tr("option_bytes.error.path_unspecified"),
+            tr("option_bytes.error.missing_profile_path"),
+        )
     p = Path(path)
     if not p.is_file():
-        raise ProfileError(p, "文件不存在或不是普通文件")
+        raise ProfileError(p, tr("option_bytes.error.file_not_found"))
     if not is_profile_file(p):
         raise ProfileError(
             p,
-            "不是可加载的 Profile 文件（模板/隐藏文件或扩展名不受支持；"
-            f"允许扩展名: {', '.join(PROFILE_SUFFIXES)}）",
+            tr(
+                "option_bytes.error.not_loadable_profile_file",
+                extensions=", ".join(PROFILE_SUFFIXES),
+            ),
         )
     try:
         text = p.read_text(encoding="utf-8-sig")
     except OSError as exc:
-        raise ProfileError(p, f"读取文件失败: {exc}") from exc
+        raise ProfileError(
+            p,
+            tr("option_bytes.error.read_file_failed", error=exc),
+        ) from exc
     try:
         stripped = strip_jsonc_comments(text)
     except ValueError as exc:
-        raise ProfileError(p, f"JSONC 注释解析失败: {exc}") from exc
+        raise ProfileError(
+            p,
+            tr("option_bytes.error.jsonc_parse_failed", error=exc),
+        ) from exc
     try:
         raw = json.loads(stripped)
     except json.JSONDecodeError as exc:
         raise ProfileError(
             p,
-            f"JSON 语法错误（第 {exc.lineno} 行第 {exc.colno} 列）: {exc.msg}",
+            tr(
+                "option_bytes.error.json_syntax_error",
+                line=exc.lineno,
+                column=exc.colno,
+                message=exc.msg,
+            ),
         ) from exc
     if not isinstance(raw, dict):
-        raise ProfileError(p, "顶层必须是 JSON 对象")
+        raise ProfileError(
+            p,
+            tr("option_bytes.error.top_level_must_be_object"),
+        )
     return _parse_profile(p, raw)

@@ -265,11 +265,12 @@ def main() -> None:
                             continue
                         act.trigger()
                         QTest.qWait(100)
-                # language menu actions were removed from the UI
-                assert not [
-                    act for act in win.findChildren(QAction)
-                    if act.text() in ("中文", "English (TODO)")
-                ]
+                # language submenu exposes the built-in locales (covered without
+                # switching away from the default Chinese UI mid-test)
+                language_actions = win._language_menu.actions()
+                assert [act.data() for act in language_actions] == ["zh-CN", "en-US"]
+                for act in language_actions:
+                    mark(act)
                 # theme toggle twice through menu action
                 mark(win.act_dark)
                 win.act_dark.trigger()

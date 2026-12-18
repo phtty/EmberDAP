@@ -1,6 +1,10 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # Copyright (C) 2026 EmberDAP contributors
-"""Application name and user-facing branding constants."""
+"""Application name and default (zh-CN) branding constants.
+
+Runtime UI text comes from the JSON language packs under ``assets/lang``; these
+constants remain the stable defaults for compatibility and CLI/docs use.
+"""
 
 from . import __version__
 

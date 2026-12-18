@@ -3,13 +3,14 @@
 """EmberDAP main window (PySide6)."""
 from __future__ import annotations
 
+import os
 import sys
 import time
 from contextlib import contextmanager
 from pathlib import Path
 
 from PySide6.QtCore import Qt, QThread, Signal, QSettings, QSize, QPoint, QEvent, QUrl
-from PySide6.QtGui import QAction, QKeySequence, QFont, QDesktopServices
+from PySide6.QtGui import QAction, QKeySequence, QFont, QDesktopServices, QPainter
 from PySide6.QtWidgets import (
     QApplication, QMainWindow, QWidget, QVBoxLayout, QHBoxLayout, QGroupBox,
     QFormLayout, QGridLayout, QLabel, QComboBox, QPushButton, QToolBar, QListWidget,
@@ -25,12 +26,14 @@ from ..firmware import FirmwareImage, Segment
 from ..dap import CmsisDapProbe
 from .theme import disable_tooltip_animation, get_qss
 from .icons import make_icon, set_icon_color
-from .logo import logo_pixmap, make_app_icon
+from .logo import logo_pixmap, make_app_icon, watermark_pixmap
+from .translations import LanguageMenu, WidgetTranslations
 from .hex_view import HexDocument, HexViewWidget
 from .probe_utils import close_probe_safe, probe_entries
 from .resources import find_resource
-from .custom_flm import FLM_FILE_FILTER, custom_algo_tooltip, validate_custom_algo
-from ..branding import APP_NAME, APP_SUBTITLE, APP_TITLE, APP_VERSION
+from .custom_flm import custom_algo_tooltip, flm_file_filter, validate_custom_algo
+from ..branding import APP_NAME, APP_VERSION
+from ..i18n import DEFAULT_LOCALE
 
 MAX_DISPLAY_SPAN = 64 * 1024 * 1024
 
@@ -61,14 +64,37 @@ def _parse_hex_int(text: str) -> int:
     return int(text.strip(), 16)
 
 
-def _make_action(parent, icon_name: str, text: str, slot=None, checkable: bool = False) -> QAction:
-    act = QAction(make_icon(icon_name), text, parent)
-    act.setProperty("icon_name", icon_name)
-    if slot is not None:
-        act.triggered.connect(slot)
-    if checkable:
-        act.setCheckable(True)
-    return act
+class _BackgroundCentral(QWidget):
+    """Central widget that paints the old emblem as a low-contrast watermark."""
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self._dark = False
+        self.setAttribute(Qt.WA_StyledBackground, True)
+
+    def set_dark(self, dark: bool) -> None:
+        dark = bool(dark)
+        if dark != self._dark:
+            self._dark = dark
+            self.update()
+
+    def paintEvent(self, event):  # noqa: N802
+        super().paintEvent(event)
+        rect = self.rect()
+        if rect.width() <= 0 or rect.height() <= 0:
+            return
+        size = max(1, int(min(rect.width(), rect.height()) * 0.92))
+        dpr = float(self.devicePixelRatioF() or 1.0)
+        pixmap = watermark_pixmap(size, self._dark, dpr)
+        if pixmap.isNull():
+            return
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.SmoothPixmapTransform, True)
+        x = (rect.width() - size) // 2
+        y = (rect.height() - size) // 2
+        painter.drawPixmap(x, y, pixmap)
+        painter.end()
+
 
 class TaskWorker(QThread):
     log = Signal(str)
@@ -92,12 +118,16 @@ class MainWindow(QMainWindow):
         super().__init__()
         self._using_packs = False
         self._pack_errors: list[tuple[str, str]] = []
-        self._pack_summary = ""
         self._pack_file_count = 0
         self._plugin_errors: list[str] = []
         self._readme_path = find_resource("README.md")
         self._app_filter_installed = False
         disable_tooltip_animation()
+        self._i18n = WidgetTranslations(self)
+        self._translator = self._i18n.translator
+        self._dark = False
+        self._flash_values: tuple[str, str, str, str] = ("—", "—", "—", "0")
+        self._device_entries: list | None = []
         from ..support.pack_manager import SupportPackManager
         self._pack_manager = SupportPackManager()
         self.db = self._create_database()
@@ -116,7 +146,12 @@ class MainWindow(QMainWindow):
         self._busy = False
         self._worker: TaskWorker | None = None
         self.settings = QSettings(APP_NAME, APP_NAME)
-        self.setWindowTitle(APP_TITLE)
+        saved_lang = str(self.settings.value("ui/language", "") or "").strip()
+        requested_lang = saved_lang or os.environ.get("EMBERDAP_LANG") or DEFAULT_LOCALE
+        self._translator.start_watching()
+        self._translator.set_locale(requested_lang)
+        self._translator.reloadFailed.connect(self._on_language_reload_failed)
+        self._i18n.bind_window_title(self, "app.title")
         self.setWindowIcon(make_app_icon())
         self.resize(1360, 860)
         self.setMinimumSize(940, 560)
@@ -138,6 +173,7 @@ class MainWindow(QMainWindow):
         self._init_db_views()
         self._refresh_devices()
         self._show_db_error_status()
+        self._i18n.bind_call(self._retranslate_dynamic)
         dark = str(self.settings.value("ui/theme", "light")).strip().lower() == "dark"
         self._apply_theme(dark)
 
@@ -168,67 +204,105 @@ class MainWindow(QMainWindow):
             self.move(x, y)
 
     # ------------------------------------------------------------------ UI
+    def _make_action(
+        self,
+        icon_name: str,
+        text_key: str,
+        slot=None,
+        checkable: bool = False,
+        tooltip_key: str | None = None,
+    ) -> QAction:
+        act = QAction(make_icon(icon_name), "", self)
+        act.setProperty("icon_name", icon_name)
+        self._i18n.bind_text(act, text_key)
+        if tooltip_key is not None:
+            self._i18n.bind_tooltip(act, tooltip_key)
+        if slot is not None:
+            act.triggered.connect(slot)
+        if checkable:
+            act.setCheckable(True)
+        return act
+
     def _build_ui(self) -> None:
         # ---------- actions ----------
-        self.act_open = _make_action(self, "open", "打开固件(&O)...", self.open_firmware)
+        self.act_open = self._make_action(
+            "open", "main.action.open", self.open_firmware, tooltip_key="main.action.open_tooltip"
+        )
         self.act_open.setShortcut(QKeySequence.Open)
-        self.act_open.setToolTip("打开 HEX / BIN / ELF / AXF 固件文件")
-        self.act_merge = _make_action(self, "merge", "合并固件(&M)...", self.merge_firmware)
-        self.act_save = _make_action(self, "save", "保存固件(&S)...", self.save_firmware)
-        self.act_exit = _make_action(self, "exit", "退出(&X)", self.close)
+        self.act_merge = self._make_action("merge", "main.action.merge", self.merge_firmware)
+        self.act_save = self._make_action("save", "main.action.save", self.save_firmware)
+        self.act_exit = self._make_action("exit", "main.action.exit", self.close)
 
-        self.act_connect = _make_action(self, "connect", "连接设备(&C)", self.action_connect)
-        self.act_read_id = _make_action(self, "read_id", "读取调试器 ID(&I)", self.action_read_id)
-        self.act_read_id.setToolTip("读取调试器信息、DPIDR 与目标 CPUID")
-        self.act_uid = _make_action(self, "uid", "读取芯片 UID(&U)", self.action_uid)
-        self.act_uid.setToolTip("读取目标芯片唯一 UID")
-        self.act_reset = _make_action(self, "reset", "复位(&R)", self.action_reset)
-        self.act_halt = _make_action(self, "halt", "HALT(&H)", self.action_halt)
+        self.act_connect = self._make_action("connect", "main.action.connect", self.action_connect)
+        self.act_read_id = self._make_action(
+            "read_id", "main.action.read_id", self.action_read_id,
+            tooltip_key="main.action.read_id_tooltip",
+        )
+        self.act_uid = self._make_action(
+            "uid", "main.action.uid", self.action_uid, tooltip_key="main.action.uid_tooltip"
+        )
+        self.act_reset = self._make_action("reset", "main.action.reset", self.action_reset)
+        self.act_halt = self._make_action("halt", "main.action.halt", self.action_halt)
 
-        self.act_rtt = _make_action(self, "rtt", "RTT 控制台...", self.action_rtt)
-        self.act_jscope = _make_action(self, "jscope", "JScope 波形...", self._open_jscope_dialog)
-        self.act_multi = _make_action(self, "multi", "量产多路烧录...", self._open_multi_flash_dialog)
+        self.act_rtt = self._make_action("rtt", "main.action.rtt", self.action_rtt)
+        self.act_jscope = self._make_action("jscope", "main.action.jscope", self._open_jscope_dialog)
+        self.act_multi = self._make_action("multi", "main.action.multi", self._open_multi_flash_dialog)
 
-        self.act_ob = _make_action(self, "config", "选项字节配置...", self.action_option_bytes)
-        self.act_support_packs = _make_action(
-            self, "open", "芯片支持包(&P)...", self._open_support_packs_dialog)
-        self.act_auto_reset = _make_action(
-            self, "settings", "烧录完成后自动复位",
-            self._set_flash_auto_reset, checkable=True)
-        self.act_auto_reset.setToolTip("控制“烧录”和“量产”完成后是否自动复位目标")
+        self.act_ob = self._make_action("config", "main.action.option_bytes", self.action_option_bytes)
+        self.act_support_packs = self._make_action(
+            "open", "main.action.support_packs", self._open_support_packs_dialog)
+        self.act_auto_reset = self._make_action(
+            "settings", "main.action.auto_reset",
+            self._set_flash_auto_reset, checkable=True,
+            tooltip_key="main.action.auto_reset_tooltip",
+        )
         self.act_auto_reset.setChecked(self._flash_auto_reset_enabled())
-        self.act_dark = _make_action(self, "settings", "橙黑主题（深色）", self._apply_theme, checkable=True)
-        self.act_about = _make_action(self, "about", "关于(&A)", self.action_about)
-        self.act_license = _make_action(self, "about", "开源许可(&L)...", self.action_license)
+        self.act_dark = self._make_action(
+            "settings", "main.action.dark_theme", self._apply_theme, checkable=True
+        )
+        self._i18n.bind_call(self._update_theme_action)
+        self.act_about = self._make_action("about", "main.action.about", self.action_about)
+        self.act_license = self._make_action("about", "main.action.license", self.action_license)
         self.act_doc = None
         if self._readme_path is not None:
-            self.act_doc = _make_action(self, "open", "打开 README", self._open_readme)
+            self.act_doc = self._make_action("open", "main.action.readme", self._open_readme)
             self.act_doc.setToolTip(str(self._readme_path))
 
         # ---------- menu bar ----------
         mb = self.menuBar()
-        m_file = mb.addMenu("文件(&F)")
+        m_file = mb.addMenu("")
+        self._i18n.bind_title(m_file, "main.menu.file")
         m_file.addActions([self.act_open, self.act_merge, self.act_save])
         m_file.addSeparator()
         m_file.addAction(self.act_exit)
-        m_target = mb.addMenu("目标(&T)")
+        m_target = mb.addMenu("")
+        self._i18n.bind_title(m_target, "main.menu.target")
         m_target.addAction(self.act_connect)
         m_target.addSeparator()
         m_target.addActions([self.act_read_id, self.act_uid, self.act_reset, self.act_halt])
-        m_tools = mb.addMenu("工具(&U)")
+        m_tools = mb.addMenu("")
+        self._i18n.bind_title(m_tools, "main.menu.tools")
         m_tools.addActions([self.act_rtt, self.act_jscope, self.act_multi])
-        m_settings = mb.addMenu("设置(&S)")
+        m_settings = mb.addMenu("")
+        self._i18n.bind_title(m_settings, "main.menu.settings")
         m_settings.addActions([self.act_ob, self.act_support_packs])
         m_settings.addSeparator()
         m_settings.addActions([self.act_auto_reset, self.act_dark])
-        m_help = mb.addMenu("帮助(&H)")
+        self._language_menu = LanguageMenu(
+            self, translator=self._translator, translations=self._i18n
+        )
+        self._language_menu.localeRequested.connect(self._change_language)
+        m_settings.addMenu(self._language_menu)
+        m_help = mb.addMenu("")
+        self._i18n.bind_title(m_help, "main.menu.help")
         help_actions = [self.act_doc, self.act_license] if self.act_doc is not None else [self.act_license]
         m_help.addActions(help_actions)
         m_help.addSeparator()
         m_help.addAction(self.act_about)
 
         # ---------- grouped toolbar ----------
-        tb = QToolBar("主工具栏", self)
+        tb = QToolBar("", self)
+        self._i18n.bind_window_title(tb, "main.toolbar.title")
         tb.setObjectName("mainToolBar")
         tb.setMovable(False)
         tb.setFloatable(False)
@@ -236,40 +310,39 @@ class MainWindow(QMainWindow):
         tb.setIconSize(QSize(24, 24))
         self.addToolBar(tb)
 
-        def add_tb(icon_name, text, slot, tip=None):
-            act = _make_action(self, icon_name, text, slot)
-            if tip:
-                act.setToolTip(tip)
+        def add_tb(icon_name, text_key, slot, tip_key=None):
+            act = self._make_action(icon_name, text_key, slot, tooltip_key=tip_key)
             tb.addAction(act)
             return act
 
-        add_tb("open", "打开", self.open_firmware, "打开固件")
-        add_tb("save", "保存", self.save_firmware, "保存固件")
+        add_tb("open", "main.toolbar.open", self.open_firmware, "main.toolbar.open_tip")
+        add_tb("save", "main.toolbar.save", self.save_firmware, "main.toolbar.save_tip")
         tb.addSeparator()
-        add_tb("connect", "连接", self.action_connect, "连接设备并读取调试器 ID / CPUID")
-        add_tb("read_id", "调试器ID", self.action_read_id, "读取调试器信息、DPIDR 与目标 CPUID")
-        add_tb("uid", "芯片UID", self.action_uid, "读取目标芯片唯一 UID")
-        add_tb("reset", "复位", self.action_reset, "复位目标")
-        add_tb("halt", "HALT", self.action_halt, "暂停目标 CPU")
+        add_tb("connect", "main.toolbar.connect", self.action_connect, "main.toolbar.connect_tip")
+        add_tb("read_id", "main.toolbar.read_id", self.action_read_id, "main.action.read_id_tooltip")
+        add_tb("uid", "main.toolbar.uid", self.action_uid, "main.action.uid_tooltip")
+        add_tb("reset", "main.toolbar.reset", self.action_reset, "main.toolbar.reset_tip")
+        add_tb("halt", "main.toolbar.halt", self.action_halt, "main.toolbar.halt_tip")
         tb.addSeparator()
-        add_tb("erase", "擦除", self.action_erase_chip, "擦除全片")
-        add_tb("program", "编程", self.action_program, "擦除并编程固件")
-        add_tb("verify", "校验", self.action_verify, "校验固件")
-        add_tb("read", "读取", self.action_read_flash, "读取 Flash")
-        self.act_flash = add_tb("flash", "烧录", self.action_flash, "擦除 + 编程 + 校验 + 复位")
+        add_tb("erase", "main.toolbar.erase", self.action_erase_chip, "main.toolbar.erase_tip")
+        add_tb("program", "main.toolbar.program", self.action_program, "main.toolbar.program_tip")
+        add_tb("verify", "main.toolbar.verify", self.action_verify, "main.toolbar.verify_tip")
+        add_tb("read", "main.toolbar.read", self.action_read_flash, "main.toolbar.read_tip")
+        self.act_flash = add_tb("flash", "main.toolbar.flash", self.action_flash, "main.toolbar.flash_tip")
         self._update_flash_action_tip()
         tb.addSeparator()
-        add_tb("config", "选项字节", self.action_option_bytes, "选项字节配置 / 读保护解锁")
+        add_tb("config", "main.toolbar.option_bytes", self.action_option_bytes, "main.toolbar.option_bytes_tip")
         tb.addSeparator()
-        add_tb("rtt", "RTT", self.action_rtt, "RTT 控制台")
-        add_tb("jscope", "JScope", self._open_jscope_dialog, "JScope 波形")
-        add_tb("multi", "量产", self._open_multi_flash_dialog, "量产多路烧录")
+        add_tb("rtt", "main.toolbar.rtt", self.action_rtt, "main.toolbar.rtt_tip")
+        add_tb("jscope", "main.toolbar.jscope", self._open_jscope_dialog, "main.toolbar.jscope_tip")
+        add_tb("multi", "main.toolbar.multi", self._open_multi_flash_dialog, "main.toolbar.multi_tip")
         tb.addSeparator()
-        self.act_clear_log = add_tb("log_clear", "清除日志", self.clear_log, "清空运行日志")
+        self.act_clear_log = add_tb("log_clear", "main.toolbar.clear_log", self.clear_log, "main.toolbar.clear_log_tip")
 
         # ---------- central layout ----------
-        central = QWidget(self)
+        central = _BackgroundCentral(self)
         central.setObjectName("central")
+        self._central = central
         self.setCentralWidget(central)
         root = QVBoxLayout(central)
         root.setContentsMargins(14, 8, 14, 10)
@@ -288,7 +361,8 @@ class MainWindow(QMainWindow):
         hl.addWidget(self.logo_label)
         lbl_title = QLabel(APP_NAME)
         lbl_title.setObjectName("appTitle")
-        lbl_sub = QLabel(f"{APP_SUBTITLE} · Windows / Linux")
+        lbl_sub = QLabel()
+        self._i18n.bind_text(lbl_sub, "app.header.subtitle")
         lbl_sub.setObjectName("appSubtitle")
         lbl_ver = QLabel(APP_VERSION)
         lbl_ver.setObjectName("versionBadge")
@@ -316,7 +390,8 @@ class MainWindow(QMainWindow):
         lv.setContentsMargins(0, 0, 0, 0)
         lv.setSpacing(6)
 
-        g_dev = QGroupBox("设备接入")
+        g_dev = QGroupBox()
+        self._i18n.bind_title(g_dev, "main.group.devices")
         dl = QVBoxLayout(g_dev)
         dl.setContentsMargins(0, 0, 0, 0)
         dl.setSpacing(8)
@@ -331,17 +406,19 @@ class MainWindow(QMainWindow):
                 self.dev_combo.itemData(self.dev_combo.currentIndex(), Qt.ToolTipRole)
                 or self.dev_combo.currentText()))
         row.addWidget(self.dev_combo, 1)
-        btn_refresh = QPushButton(make_icon("refresh"), "刷新")
+        btn_refresh = QPushButton(make_icon("refresh"), "")
+        self._i18n.bind_text(btn_refresh, "main.button.refresh")
         btn_refresh.setProperty("icon_name", "refresh")
         btn_refresh.setIconSize(QSize(16, 16))
         btn_refresh.setObjectName("subtleButton")
-        btn_refresh.setToolTip("重新枚举 CMSIS-DAP 探针")
+        self._i18n.bind_tooltip(btn_refresh, "main.tooltip.refresh_devices")
         btn_refresh.clicked.connect(self._refresh_devices)
         row.addWidget(btn_refresh)
         dl.addLayout(row)
         lv.addWidget(g_dev)
 
-        g_basic = QGroupBox("连接与调试设置")
+        g_basic = QGroupBox()
+        self._i18n.bind_title(g_basic, "main.group.connection")
         fl = QGridLayout(g_basic)
         fl.setContentsMargins(0, 0, 0, 0)
         fl.setHorizontalSpacing(6)
@@ -358,22 +435,25 @@ class MainWindow(QMainWindow):
         self.speed_combo.setSizeAdjustPolicy(QComboBox.AdjustToMinimumContentsLengthWithIcon)
         self.speed_combo.setMinimumContentsLength(3)
         self.speed_combo.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Fixed)
-        lbl_port = QLabel("接口"); lbl_port.setAlignment(Qt.AlignRight | Qt.AlignVCenter)
-        lbl_speed = QLabel("速度"); lbl_speed.setAlignment(Qt.AlignRight | Qt.AlignVCenter)
+        lbl_port = QLabel(); self._i18n.bind_text(lbl_port, "main.label.interface")
+        lbl_port.setAlignment(Qt.AlignRight | Qt.AlignVCenter)
+        lbl_speed = QLabel(); self._i18n.bind_text(lbl_speed, "main.label.speed")
+        lbl_speed.setAlignment(Qt.AlignRight | Qt.AlignVCenter)
         fl.addWidget(lbl_port, 0, 0); fl.addWidget(self.port_combo, 0, 1)
         fl.addWidget(lbl_speed, 0, 2); fl.addWidget(self.speed_combo, 0, 3)
         fl.setColumnStretch(1, 1)
         fl.setColumnStretch(3, 1)
         lv.addWidget(g_basic)
 
-        g_chip = QGroupBox("器件选择")
+        g_chip = QGroupBox()
+        self._i18n.bind_title(g_chip, "main.group.chip")
         cl = QFormLayout(g_chip)
         cl.setContentsMargins(0, 0, 0, 0)
         cl.setLabelAlignment(Qt.AlignRight | Qt.AlignVCenter)
         cl.setHorizontalSpacing(8)
         cl.setVerticalSpacing(4)
         self.search_edit = QLineEdit()
-        self.search_edit.setPlaceholderText("输入型号搜索，如 F407ZG / STM32F407")
+        self.search_edit.setPlaceholderText("")
         self.search_edit.setClearButtonEnabled(True)
         self.search_edit.returnPressed.connect(self._on_search)
         self.vendor_combo = QComboBox()
@@ -388,13 +468,19 @@ class MainWindow(QMainWindow):
         self.model_combo.setSizeAdjustPolicy(QComboBox.AdjustToMinimumContentsLengthWithIcon)
         self.model_combo.setMinimumContentsLength(8)
         self.model_combo.currentIndexChanged.connect(self._on_model_changed)
-        cl.addRow("搜索芯片", self.search_edit)
-        cl.addRow("厂商", self.vendor_combo)
-        cl.addRow("系列", self.series_combo)
-        cl.addRow("型号", self.model_combo)
+        for text_key, field in (
+            ("main.label.search_chip", self.search_edit),
+            ("main.label.vendor", self.vendor_combo),
+            ("main.label.series", self.series_combo),
+            ("main.label.model", self.model_combo),
+        ):
+            label = QLabel()
+            self._i18n.bind_text(label, text_key)
+            cl.addRow(label, field)
         lv.addWidget(g_chip)
 
-        g_algo = QGroupBox("烧录算法")
+        g_algo = QGroupBox()
+        self._i18n.bind_title(g_algo, "main.group.algorithm")
         al = QVBoxLayout(g_algo)
         al.setContentsMargins(0, 0, 0, 0)
         al.setSpacing(6)
@@ -405,20 +491,18 @@ class MainWindow(QMainWindow):
         self.algo_list.setSpacing(2)
         self.algo_list.currentRowChanged.connect(self._on_algo_selected)
         al.addWidget(self.algo_list)
-        self.btn_load_custom_flm = QPushButton(make_icon("open"), "加载自定义 FLM...")
+        self.btn_load_custom_flm = QPushButton(make_icon("open"), "")
+        self._i18n.bind_text(self.btn_load_custom_flm, "main.button.load_custom_flm")
         self.btn_load_custom_flm.setProperty("icon_name", "open")
         self.btn_load_custom_flm.setIconSize(QSize(15, 15))
-        self.btn_load_custom_flm.setToolTip(
-            "为当前芯片加载用户指定的 Keil FLM 算法文件（.flm / .FLM）"
-        )
+        self._i18n.bind_tooltip(self.btn_load_custom_flm, "main.tooltip.load_custom_flm")
         self.btn_load_custom_flm.clicked.connect(self.action_load_custom_flm)
         al.addWidget(self.btn_load_custom_flm)
-        self.btn_restore_default_algo = QPushButton(make_icon("refresh"), "恢复默认算法")
+        self.btn_restore_default_algo = QPushButton(make_icon("refresh"), "")
+        self._i18n.bind_text(self.btn_restore_default_algo, "main.button.restore_default_algo")
         self.btn_restore_default_algo.setProperty("icon_name", "refresh")
         self.btn_restore_default_algo.setIconSize(QSize(15, 15))
-        self.btn_restore_default_algo.setToolTip(
-            "清除自定义 FLM，恢复当前芯片的默认 Pack 烧录算法"
-        )
+        self._i18n.bind_tooltip(self.btn_restore_default_algo, "main.tooltip.restore_default_algo")
         self.btn_restore_default_algo.clicked.connect(self.action_restore_default_algo)
         al.addWidget(self.btn_restore_default_algo)
         self._update_algo_controls_state()
@@ -443,14 +527,17 @@ class MainWindow(QMainWindow):
         self.ph_icon = QLabel()
         self.ph_icon.setPixmap(make_icon("open", size=64).pixmap(64, 64))
         self.ph_icon.setAlignment(Qt.AlignCenter)
-        ph_title = QLabel("还没有打开文件")
+        ph_title = QLabel()
+        self._i18n.bind_text(ph_title, "main.placeholder.no_file_title")
         ph_title.setObjectName("placeholderTitle")
         ph_title.setAlignment(Qt.AlignCenter)
-        ph_sub = QLabel("支持 BIN / HEX / AXF / ELF 格式")
+        ph_sub = QLabel()
+        self._i18n.bind_text(ph_sub, "main.placeholder.no_file_subtitle")
         ph_sub.setObjectName("placeholderSubtitle")
         ph_sub.setAlignment(Qt.AlignCenter)
         ph_sub.setWordWrap(True)
-        ph_btn = QPushButton("打开文件")
+        ph_btn = QPushButton()
+        self._i18n.bind_text(ph_btn, "main.button.open_file")
         ph_btn.setObjectName("primaryButton")
         ph_btn.setFixedWidth(96)
         ph_btn.clicked.connect(self.open_firmware)
@@ -491,16 +578,21 @@ class MainWindow(QMainWindow):
         rv.setContentsMargins(0, 0, 0, 0)
         rv.setSpacing(10)
 
-        g_map = QGroupBox("闪存映射")
+        g_map = QGroupBox()
+        self._i18n.bind_title(g_map, "main.group.flash_map")
         ml = QVBoxLayout(g_map)
         ml.setSpacing(10)
         info_grid = QGridLayout()
         info_grid.setHorizontalSpacing(8)
         info_grid.setVerticalSpacing(8)
-        self.lbl_flash_start = QLabel("起始地址: —")
-        self.lbl_flash_size = QLabel("设备大小: —")
-        self.lbl_page_size = QLabel("编程粒度: —")
-        self.lbl_sector_cnt = QLabel("扇区数量: 0")
+        self.lbl_flash_start = QLabel()
+        self.lbl_flash_size = QLabel()
+        self.lbl_page_size = QLabel()
+        self.lbl_sector_cnt = QLabel()
+        self._i18n.bind_setter(self.lbl_flash_start.setText, "main.stat.flash_start", start="—")
+        self._i18n.bind_setter(self.lbl_flash_size.setText, "main.stat.flash_size", size="—")
+        self._i18n.bind_setter(self.lbl_page_size.setText, "main.stat.page_size", page="—")
+        self._i18n.bind_setter(self.lbl_sector_cnt.setText, "main.stat.sector_count", count="0")
         for i, w in enumerate((self.lbl_flash_start, self.lbl_flash_size, self.lbl_page_size, self.lbl_sector_cnt)):
             w.setObjectName("statCard")
             w.setAlignment(Qt.AlignCenter)
@@ -509,7 +601,7 @@ class MainWindow(QMainWindow):
         ml.addLayout(info_grid)
 
         self.sector_table = QTableWidget(0, 3)
-        self.sector_table.setHorizontalHeaderLabels(["选择", "地址", "大小"])
+        self._i18n.bind_call(self._retranslate_sector_headers)
         self.sector_table.horizontalHeader().setSectionResizeMode(0, QHeaderView.ResizeToContents)
         self.sector_table.horizontalHeader().setSectionResizeMode(1, QHeaderView.Stretch)
         self.sector_table.horizontalHeader().setSectionResizeMode(2, QHeaderView.Stretch)
@@ -524,16 +616,20 @@ class MainWindow(QMainWindow):
 
         sel_row = QHBoxLayout()
         sel_row.setSpacing(8)
-        lbl_sel = QLabel("扇区选择")
+        lbl_sel = QLabel()
+        self._i18n.bind_text(lbl_sel, "main.label.sector_select")
         lbl_sel.setObjectName("rowLabel")
-        sel_row.addWidget(lbl_sel)
-        b_all = QPushButton(make_icon("select_all"), "全部选中")
+        ml.addWidget(lbl_sel)
+        b_all = QPushButton(make_icon("select_all"), "")
+        self._i18n.bind_text(b_all, "main.button.select_all")
         b_all.setProperty("icon_name", "select_all")
         b_all.clicked.connect(lambda: self._select_sectors("all"))
-        b_inv = QPushButton(make_icon("invert"), "反向选中")
+        b_inv = QPushButton(make_icon("invert"), "")
+        self._i18n.bind_text(b_inv, "main.button.select_invert")
         b_inv.setProperty("icon_name", "invert")
         b_inv.clicked.connect(lambda: self._select_sectors("invert"))
-        b_none = QPushButton(make_icon("none"), "取消选中")
+        b_none = QPushButton(make_icon("none"), "")
+        self._i18n.bind_text(b_none, "main.button.select_none")
         b_none.setProperty("icon_name", "none")
         b_none.clicked.connect(lambda: self._select_sectors("none"))
         for b in (b_all, b_inv, b_none):
@@ -545,16 +641,20 @@ class MainWindow(QMainWindow):
 
         erase_row = QHBoxLayout()
         erase_row.setSpacing(8)
-        lbl_erase = QLabel("擦除操作")
+        lbl_erase = QLabel()
+        self._i18n.bind_text(lbl_erase, "main.label.erase_actions")
         lbl_erase.setObjectName("rowLabel")
-        erase_row.addWidget(lbl_erase)
-        b_erase_sel = QPushButton(make_icon("erase"), "擦除选中")
+        ml.addWidget(lbl_erase)
+        b_erase_sel = QPushButton(make_icon("erase"), "")
+        self._i18n.bind_text(b_erase_sel, "main.button.erase_selected")
         b_erase_sel.setProperty("icon_name", "erase")
         b_erase_sel.clicked.connect(self.action_erase_selected)
-        b_erase_rng = QPushButton(make_icon("range"), "擦除范围")
+        b_erase_rng = QPushButton(make_icon("range"), "")
+        self._i18n.bind_text(b_erase_rng, "main.button.erase_range")
         b_erase_rng.setProperty("icon_name", "range")
         b_erase_rng.clicked.connect(self.action_erase_range)
-        b_erase_chip = QPushButton(make_icon("chip"), "擦除全片")
+        b_erase_chip = QPushButton(make_icon("chip"), "")
+        self._i18n.bind_text(b_erase_chip, "main.button.erase_chip")
         b_erase_chip.setProperty("icon_name", "chip")
         b_erase_chip.clicked.connect(self.action_erase_chip)
         for b in (b_erase_sel, b_erase_rng, b_erase_chip):
@@ -567,7 +667,8 @@ class MainWindow(QMainWindow):
         right_scroll.setWidget(right)
         body.addWidget(right_scroll)
 
-        log_group = QGroupBox("运行日志")
+        log_group = QGroupBox()
+        self._i18n.bind_title(log_group, "main.group.log")
         log_group.setMaximumHeight(176)
         gl = QVBoxLayout(log_group)
         gl.setContentsMargins(4, 4, 4, 4)
@@ -580,35 +681,121 @@ class MainWindow(QMainWindow):
         root.addWidget(log_group)
 
         self.setStatusBar(QStatusBar(self))
-        self.statusBar().showMessage("就绪")
-        self.log(f"{APP_NAME} {APP_VERSION} 已启动。")
+        self.statusBar().showMessage(self._i18n.tr("main.status.ready"))
+        self.log(self._i18n.tr("main.log.started", name=APP_NAME, version=APP_VERSION))
         self.log(self._db_source_message())
         for path, err in self._pack_errors[:3]:
-            self.log(f"支持包错误: {Path(path).name}: {err}")
+            self.log(self._i18n.tr("main.log.pack_error", name=Path(path).name, error=err))
         for err in self._plugin_errors[:5]:
-            self.log(f"插件加载失败: {err}")
+            self.log(self._i18n.tr("main.log.plugin_error", error=err))
 
     # ---------------------------------------------------------- database
     def _show_db_error_status(self) -> None:
         if self._pack_errors:
             self.statusBar().showMessage(self._db_source_message(), 10000)
         elif self._plugin_errors:
-            self.statusBar().showMessage(f"插件加载失败: {self._plugin_errors[0]}", 10000)
+            self.statusBar().showMessage(
+                self._i18n.tr("main.log.plugin_error", error=self._plugin_errors[0]), 10000
+            )
+
+    def _update_search_placeholder(self) -> None:
+        if not hasattr(self, "search_edit"):
+            return
+        db = getattr(self, "db", None)
+        has_data = bool(db.vendors()) if db is not None else False
+        key = "main.placeholder.search" if has_data else "main.placeholder.search_no_packs"
+        self.search_edit.setPlaceholderText(self._i18n.tr(key))
+
+    def _retranslate_sector_headers(self) -> None:
+        if not hasattr(self, "sector_table"):
+            return
+        self.sector_table.setHorizontalHeaderLabels([
+            self._i18n.tr("main.sector.header.select"),
+            self._i18n.tr("main.sector.header.address"),
+            self._i18n.tr("main.sector.header.size"),
+        ])
+        self._retranslate_sector_tooltips()
+
+    def _retranslate_sector_tooltips(self) -> None:
+        table = getattr(self, "sector_table", None)
+        if table is None:
+            return
+        for row in range(table.rowCount()):
+            check_item = table.item(row, 0)
+            if check_item is not None:
+                check_item.setToolTip(self._i18n.tr("main.sector.check_tooltip"))
+            size_item = table.item(row, 2)
+            if size_item is not None:
+                size = size_item.data(Qt.UserRole)
+                if isinstance(size, int):
+                    size_item.setToolTip(self._i18n.tr(
+                        "main.sector.size_tooltip", bytes=size, hex=size
+                    ))
+
+    def _update_window_title(self) -> None:
+        widget = self.doc_tabs.currentWidget() if hasattr(self, "doc_tabs") else None
+        if isinstance(widget, HexViewWidget):
+            self.setWindowTitle(
+                self._i18n.tr("app.title_with_file", filename=widget.doc.filename)
+            )
+        else:
+            self.setWindowTitle(self._i18n.tr("app.title"))
+
+    def _update_theme_action(self) -> None:
+        if not hasattr(self, "act_dark"):
+            return
+        key = "main.action.light_theme" if self._dark else "main.action.dark_theme"
+        self.act_dark.blockSignals(True)
+        self.act_dark.setChecked(self._dark)
+        self.act_dark.setText(self._i18n.tr(key))
+        self.act_dark.blockSignals(False)
+
+    def _change_language(self, locale: str) -> None:
+        resolved = self._translator.set_locale(locale)
+        if hasattr(self, "settings"):
+            self.settings.setValue("ui/language", resolved)
+            self.settings.sync()
+        self.log(self._i18n.tr(
+            "main.log.language_changed",
+            language=self._translator.locale_name(resolved),
+        ))
+
+    def _on_language_reload_failed(self, message: str) -> None:
+        self.log(self._i18n.tr("main.log.language_reload_failed", error=message))
+
+    def _retranslate_dynamic(self) -> None:
+        self._update_search_placeholder()
+        self._update_window_title()
+        self._retranslate_sector_headers()
+        self._set_flash_labels(*self._flash_values)
+        self._update_flash_action_tip()
+        self._update_theme_action()
+        self._populate_device_combo()
+        if getattr(self, "chip", None) is not None and hasattr(self, "algo_list"):
+            current_key = self._algo_list_items.get(self.algo_list.currentRow())
+            self._rebuild_algo_list(current_key)
+        self._update_algo_tooltip()
 
     def _db_source_message(self) -> str:
         if self._using_packs:
-            msg = f"已加载芯片支持包: {self._pack_summary}"
+            summary = self._i18n.tr(
+                "main.pack.summary", packs=self._pack_counts[0], models=self._pack_counts[1]
+            )
+            msg = self._i18n.tr("main.pack.loaded", summary=summary)
             if self._pack_errors:
-                msg += f"（{len(self._pack_errors)} 个支持包解析失败）"
+                msg = self._i18n.tr(
+                    "main.pack.loaded_with_errors",
+                    summary=summary,
+                    count=len(self._pack_errors),
+                )
             return msg
         if self._pack_errors:
-            return f"芯片支持包加载失败: {self._pack_errors[0][1]}"
+            return self._i18n.tr("main.pack.load_failed", error=self._pack_errors[0][1])
         if self._pack_file_count:
-            return (
-                f"已加载 {self._pack_file_count} 个支持包，但没有匹配当前内置 "
-                "Profile/Adapter 的器件；可选器件为空，请检查支持包或添加对应适配器。"
+            return self._i18n.tr(
+                "main.pack.no_matching_devices", count=self._pack_file_count
             )
-        return "尚未加载芯片支持包：请在“设置 → 芯片支持包”导入 CMSIS-Pack；当前可选器件为空。"
+        return self._i18n.tr("main.pack.none_loaded")
 
     def _create_database(self):
         """Build the support-pack chip catalog (empty when no packs match)."""
@@ -618,7 +805,7 @@ class MainWindow(QMainWindow):
 
         self._using_packs = False
         self._pack_errors = []
-        self._pack_summary = ""
+        self._pack_counts = (0, 0)
         self._pack_file_count = 0
         self._plugin_errors = []
         pdb = None
@@ -626,7 +813,7 @@ class MainWindow(QMainWindow):
             self._pack_file_count = len(self._pack_manager.pack_files())
             pdb = self._pack_manager.database()
         except Exception as exc:  # noqa: BLE001
-            self._pack_errors = [("支持包", f"{type(exc).__name__}: {exc}")]
+            self._pack_errors = [(self._i18n.tr("main.pack.error_source"), f"{type(exc).__name__}: {exc}")]
         if pdb is None:
             # Fallback: canonical composition over an empty pack directory.
             try:
@@ -638,7 +825,7 @@ class MainWindow(QMainWindow):
                     cache_dir=self._pack_manager.cache_dir,
                 )
             except Exception as exc:  # noqa: BLE001
-                self._pack_errors.append(("数据库", f"{type(exc).__name__}: {exc}"))
+                self._pack_errors.append((self._i18n.tr("main.pack.error_database"), f"{type(exc).__name__}: {exc}"))
                 pdb = PackChipDatabase(
                     SupportRegistry([], [], [], self._pack_manager.cache_dir)
                 )
@@ -647,14 +834,11 @@ class MainWindow(QMainWindow):
         stats = pdb.stats()
         if stats["models"] > 0:
             self._using_packs = True
-            self._pack_summary = (
-                f"{len(pdb.registry.loaded_packs)} 个支持包 / "
-                f"{stats['models']} 个受支持型号"
-            )
+            self._pack_counts = (len(pdb.registry.loaded_packs), stats["models"])
         return pdb
 
     def _open_support_packs_dialog(self) -> None:
-        if not self._ensure_idle("芯片支持包"):
+        if not self._ensure_idle(self._i18n.tr("main.task.support_packs")):
             return
         from .support_packs_dialog import SupportPacksDialog
 
@@ -678,15 +862,7 @@ class MainWindow(QMainWindow):
             self.algo_list.clear()
             self.algo_list.blockSignals(False)
             self.algo_list.setToolTip("")
-        for name, text in (
-            ("lbl_flash_start", "起始地址: —"),
-            ("lbl_flash_size", "设备大小: —"),
-            ("lbl_page_size", "编程粒度: —"),
-            ("lbl_sector_cnt", "扇区数量: 0"),
-        ):
-            w = getattr(self, name, None)
-            if w is not None:
-                w.setText(text)
+        self._set_flash_labels("—", "—", "—", "0")
         if hasattr(self, "sector_table"):
             self.sector_table.setRowCount(0)
         self._update_algo_controls_state()
@@ -702,9 +878,9 @@ class MainWindow(QMainWindow):
         self._init_db_views()
         self.log(self._db_source_message())
         for path, err in self._pack_errors[:3]:
-            self.log(f"支持包错误: {Path(path).name}: {err}")
+            self.log(self._i18n.tr("main.log.pack_error", name=Path(path).name, error=err))
         for err in self._plugin_errors[:5]:
-            self.log(f"插件加载失败: {err}")
+            self.log(self._i18n.tr("main.log.plugin_error", error=err))
         self._show_db_error_status()
 
     # ------------------------------------------------------------ DB views
@@ -714,8 +890,7 @@ class MainWindow(QMainWindow):
         for w in (self.vendor_combo, self.series_combo, self.model_combo):
             w.setEnabled(has_data)
         self.search_edit.setEnabled(has_data)
-        self.search_edit.setPlaceholderText(
-            "输入型号搜索，如 F407ZG / STM32F407" if has_data else "请先导入芯片支持包")
+        self._update_search_placeholder()
         if not has_data:
             self.series_combo.blockSignals(True)
             self.series_combo.clear()
@@ -890,7 +1065,10 @@ class MainWindow(QMainWindow):
             algo = chip.algoprog[0].algorithm if chip.algoprog else "—"
             item = QListWidgetItem(f"{chip.model}    {chip.vendor} / {chip.series}")
             item.setData(Qt.UserRole, chip)
-            item.setToolTip(f"{chip.model}\n厂商: {chip.vendor}\n系列: {chip.series}\n算法: {algo}")
+            item.setToolTip(self._i18n.tr(
+                "main.search.item_tooltip",
+                model=chip.model, vendor=chip.vendor, series=chip.series, algorithm=algo,
+            ))
             self.search_popup.addItem(item)
         current_vendor = self.vendor_combo.currentText()
         default_row = 0
@@ -960,7 +1138,10 @@ class MainWindow(QMainWindow):
             for combo in combos:
                 combo.blockSignals(False)
         self._on_model_changed()
-        self.log(f"已选择芯片: {chip.vendor} / {chip.series} / {chip.model}")
+        self.log(self._i18n.tr(
+            "main.log.chip_selected",
+            vendor=chip.vendor, series=chip.series, model=chip.model,
+        ))
 
     def _on_search(self) -> None:
         q = self.search_edit.text().strip()
@@ -972,7 +1153,7 @@ class MainWindow(QMainWindow):
             return
         candidates = self._search_candidates or self.db.search_models(q, limit=1)
         if not candidates:
-            self.log(f"未找到匹配芯片: {q}")
+            self.log(self._i18n.tr("main.log.chip_not_found", query=q))
             return
         self._select_search_chip(candidates[0])
 
@@ -995,19 +1176,23 @@ class MainWindow(QMainWindow):
                 entries.append((
                     ("pack", index),
                     f"{prog.algorithm}  @0x{prog.flashbase:08X}",
-                    f"编程算法: {prog.algorithm}\n起始地址: 0x{prog.flashbase:08X}\n"
-                    f"区域大小: 0x{prog.flashsize:X}",
+                    self._i18n.tr(
+                        "main.algo.pack_tooltip",
+                        algorithm=prog.algorithm,
+                        base=prog.flashbase,
+                        size=prog.flashsize,
+                    ),
                 ))
             if chip.algooptb:
                 entries.append((
                     ("option", None),
-                    f"选项: {chip.algooptb}",
-                    f"选项字节算法: {chip.algooptb}",
+                    self._i18n.tr("main.algo.option_entry", name=chip.algooptb),
+                    self._i18n.tr("main.algo.option_tooltip", name=chip.algooptb),
                 ))
             if self._custom_algo is not None and self._custom_algo_path is not None:
                 entries.append((
                     ("custom", None),
-                    f"自定义: {self._custom_algo_path.name}",
+                    self._i18n.tr("main.algo.custom_entry", name=self._custom_algo_path.name),
                     custom_algo_tooltip(self._custom_algo, self._custom_algo_path),
                 ))
             for key, text, tip in entries:
@@ -1050,15 +1235,20 @@ class MainWindow(QMainWindow):
             return
         if self._custom_algo is not None and self._custom_algo_path is not None:
             self.algo_list.setToolTip(
-                f"当前算法: 自定义 {self._custom_algo_path.name}\n"
-                f"路径: {self._custom_algo_path}"
+                self._i18n.tr(
+                    "main.algo.current_custom_tooltip",
+                    name=self._custom_algo_path.name,
+                    path=self._custom_algo_path,
+                )
             )
             return
         if self.algo_name:
             path = self.db.flm_path(self.algo_name) if self.chip is not None else None
-            tip = f"当前算法: {self.algo_name}"
+            tip = self._i18n.tr("main.algo.current_tooltip", name=self.algo_name)
             if path is not None:
-                tip += f"\n路径: {path}"
+                tip = self._i18n.tr(
+                    "main.algo.current_tooltip_with_path", name=self.algo_name, path=path
+                )
             self.algo_list.setToolTip(tip)
         else:
             self.algo_list.setToolTip("")
@@ -1108,7 +1298,7 @@ class MainWindow(QMainWindow):
             self._custom_algo_path = None
             self._custom_algo_chip_key = None
             self._rebuild_algo_list(("pack", index))
-            self.log("已清除自定义 FLM，切换为 Pack 算法。")
+            self.log(self._i18n.tr("main.log.custom_flm_cleared_pack"))
         prog = self.chip.algoprog[index]
         self._current_prog = prog
         self.algo_name = prog.algorithm
@@ -1118,9 +1308,11 @@ class MainWindow(QMainWindow):
             try:
                 self.algo = self._parse_flm_cached(path)
             except Exception as exc:  # noqa: BLE001
-                self.log(f"解析 FLM 失败 {self.algo_name}: {exc}")
+                self.log(self._i18n.tr(
+                    "main.log.flm_parse_failed", name=self.algo_name, error=exc
+                ))
         else:
-            self.log(f"FLM 文件缺失: {self.algo_name}")
+            self.log(self._i18n.tr("main.log.flm_missing", name=self.algo_name))
         self._update_algo_tooltip()
         self._populate_flash_map()
         self._update_algo_controls_state()
@@ -1140,14 +1332,18 @@ class MainWindow(QMainWindow):
     def load_custom_flm(self, path: str | Path | None = None) -> bool:
         """Load a user-supplied FLM file for the currently selected chip."""
         if self.chip is None:
-            self.log("请先选择芯片，再加载自定义 FLM。")
-            QMessageBox.information(self, "提示", "请先选择芯片。")
+            self.log(self._i18n.tr("main.log.select_chip_for_custom_flm"))
+            QMessageBox.information(
+                self,
+                self._i18n.tr("main.dialog.notice"),
+                self._i18n.tr("main.message.select_chip_first"),
+            )
             return False
-        if not self._ensure_idle("加载自定义 FLM"):
+        if not self._ensure_idle(self._i18n.tr("main.task.load_custom_flm")):
             return False
         if path is None:
             selected, _ = QFileDialog.getOpenFileName(
-                self, "加载自定义 FLM 算法", "", FLM_FILE_FILTER
+                self, self._i18n.tr("main.dialog.load_custom_flm_title"), "", flm_file_filter()
             )
             if not selected:
                 return False
@@ -1155,24 +1351,35 @@ class MainWindow(QMainWindow):
         else:
             flm_path = Path(path)
         if not flm_path.is_file():
-            msg = f"FLM 文件不存在: {flm_path}"
-            self.log(f"加载自定义 FLM 失败: {msg}")
-            QMessageBox.warning(self, "加载自定义 FLM 失败", msg)
+            msg = self._i18n.tr("main.message.flm_not_found", path=flm_path)
+            self.log(self._i18n.tr("main.log.load_custom_flm_failed", message=msg))
+            QMessageBox.warning(
+                self, self._i18n.tr("main.dialog.load_custom_flm_failed"), msg
+            )
             return False
         try:
             algo = parse_flm(flm_path)
         except Exception as exc:  # noqa: BLE001
-            msg = f"无法解析 FLM 文件 {flm_path.name}: {exc}"
-            self.log(f"加载自定义 FLM 失败: {msg}")
-            QMessageBox.warning(self, "加载自定义 FLM 失败", msg)
+            msg = self._i18n.tr(
+                "main.message.flm_parse_error", name=flm_path.name, error=exc
+            )
+            self.log(self._i18n.tr("main.log.load_custom_flm_failed", message=msg))
+            QMessageBox.warning(
+                self, self._i18n.tr("main.dialog.load_custom_flm_failed"), msg
+            )
             return False
         try:
             error = validate_custom_algo(algo, self.chip, flm_path)
         except Exception as exc:  # noqa: BLE001
-            error = f"{flm_path.name}: 校验自定义 FLM 失败: {type(exc).__name__}: {exc}"
+            error = self._i18n.tr(
+                "main.message.flm_validate_error",
+                name=flm_path.name, type=type(exc).__name__, error=exc,
+            )
         if error is not None:
-            self.log(f"自定义 FLM 不可用: {error}")
-            QMessageBox.warning(self, "自定义 FLM 不可用", error)
+            self.log(self._i18n.tr("main.log.custom_flm_unavailable", error=error))
+            QMessageBox.warning(
+                self, self._i18n.tr("main.dialog.custom_flm_unavailable"), error
+            )
             return False
         self._custom_algo = algo
         self._custom_algo_path = flm_path
@@ -1190,9 +1397,15 @@ class MainWindow(QMainWindow):
             self._populate_flash_map()
             self._update_algo_controls_state()
         self.log(
-            f"已加载自定义 FLM: {flm_path.name} ({flm_path})，"
-            f"起始地址 0x{algo.start:08X}，大小 {_format_size(algo.size)}，"
-            f"编程粒度 {_format_size(algo.page_size)}，扇区 {len(algo.sectors)} 个"
+            self._i18n.tr(
+                "main.log.custom_flm_loaded",
+                name=flm_path.name,
+                path=flm_path,
+                start=algo.start,
+                size=_format_size(algo.size),
+                page_size=_format_size(algo.page_size),
+                sectors=len(algo.sectors),
+            )
         )
         return True
 
@@ -1201,8 +1414,12 @@ class MainWindow(QMainWindow):
 
     def restore_default_algo(self) -> bool:
         if self.chip is None:
-            self.log("请先选择芯片。")
-            QMessageBox.information(self, "提示", "请先选择芯片。")
+            self.log(self._i18n.tr("main.log.select_chip_first"))
+            QMessageBox.information(
+                self,
+                self._i18n.tr("main.dialog.notice"),
+                self._i18n.tr("main.message.select_chip_first"),
+            )
             return False
         had_custom = self._custom_algo is not None
         self._custom_algo = None
@@ -1210,10 +1427,14 @@ class MainWindow(QMainWindow):
         self._custom_algo_chip_key = None
         self._load_chip_algorithms()
         if self.chip.algoprog:
-            prefix = "已清除自定义 FLM，" if had_custom else ""
-            self.log(f"{prefix}当前算法: {self.algo_name}")
+            if had_custom:
+                self.log(self._i18n.tr(
+                    "main.log.custom_flm_cleared_current", name=self.algo_name
+                ))
+            else:
+                self.log(self._i18n.tr("main.log.current_algo", name=self.algo_name))
             return True
-        self.log("当前芯片没有可用的 Pack 默认算法。")
+        self.log(self._i18n.tr("main.log.no_default_algo"))
         return False
 
     def _default_flash_base(self) -> int:
@@ -1269,10 +1490,11 @@ class MainWindow(QMainWindow):
             self.sector_table.setUpdatesEnabled(True)
 
     def _set_flash_labels(self, start: str, size: str, page: str, count: str) -> None:
-        self.lbl_flash_start.setText(f"起始地址: {start}")
-        self.lbl_flash_size.setText(f"设备大小: {size}")
-        self.lbl_page_size.setText(f"编程粒度: {page}")
-        self.lbl_sector_cnt.setText(f"扇区数量: {count}")
+        self._flash_values = (start, size, page, count)
+        self.lbl_flash_start.setText(self._i18n.tr("main.stat.flash_start", start=start))
+        self.lbl_flash_size.setText(self._i18n.tr("main.stat.flash_size", size=size))
+        self.lbl_page_size.setText(self._i18n.tr("main.stat.page_size", page=page))
+        self.lbl_sector_cnt.setText(self._i18n.tr("main.stat.sector_count", count=count))
 
     def _set_sector_rows(self, sectors: list[tuple[int, int]]) -> None:
         self.sector_table.setRowCount(len(sectors))
@@ -1285,7 +1507,7 @@ class MainWindow(QMainWindow):
             Qt.ItemIsUserCheckable | Qt.ItemIsEnabled | Qt.ItemIsSelectable
         )
         check_item.setCheckState(Qt.Checked)
-        check_item.setToolTip("选择该扇区")
+        check_item.setToolTip(self._i18n.tr("main.sector.check_tooltip"))
         check_item.setData(Qt.UserRole, addr)
         self.sector_table.setItem(row, 0, check_item)
         addr_item = QTableWidgetItem(f"{addr:08X}")
@@ -1293,7 +1515,9 @@ class MainWindow(QMainWindow):
         addr_item.setToolTip(f"0x{addr:08X}")
         size_item = QTableWidgetItem(_format_size(size))
         size_item.setData(Qt.UserRole, size)
-        size_item.setToolTip(f"{size} 字节 (0x{size:X})")
+        size_item.setToolTip(self._i18n.tr(
+            "main.sector.size_tooltip", bytes=size, hex=size
+        ))
         self.sector_table.setItem(row, 1, addr_item)
         self.sector_table.setItem(row, 2, size_item)
 
@@ -1335,10 +1559,33 @@ class MainWindow(QMainWindow):
         try:
             devs = CmsisDapProbe.list_devices()
         except Exception as exc:  # noqa: BLE001
-            self.log(f"枚举设备失败: {exc}")
-            self.dev_combo.addItem("枚举设备失败", "")
+            self.log(self._i18n.tr("main.log.enumerate_devices_failed", error=exc))
+            self._device_entries = None
+            self._populate_device_combo()
             return
         entries = probe_entries(devs)
+        self._device_entries = entries
+        self._populate_device_combo()
+        if not devs:
+            self.log(self._i18n.tr("main.log.no_probe"))
+        else:
+            self.log(self._i18n.tr("main.log.probes_detected", count=len(devs)))
+            bad = [e for e in entries if e.reason]
+            if bad:
+                self.log(self._i18n.tr("main.log.probe_uid_warning", count=len(bad)))
+
+    def _populate_device_combo(self) -> None:
+        if not hasattr(self, "dev_combo"):
+            return
+        selected = self.dev_combo.currentData() or ""
+        self.dev_combo.blockSignals(True)
+        self.dev_combo.clear()
+        if self._device_entries is None:
+            self.dev_combo.addItem(self._i18n.tr("main.device.enumerate_failed"), "")
+            self.dev_combo.blockSignals(False)
+            return
+        entries = self._device_entries
+        uid_unavailable = self._i18n.tr("main.device.uid_unavailable")
         for entry in entries:
             name = entry.name
             uid = entry.uid
@@ -1349,18 +1596,17 @@ class MainWindow(QMainWindow):
                     display += f"（{entry.reason}）"
                     short += f"（{entry.reason}）"
             else:
-                display = f"{name}（{entry.reason or 'UID 不可用'}）"
-                short = f"{name}（{entry.reason or 'UID 不可用'}）"
+                display = f"{name}（{entry.reason or uid_unavailable}）"
+                short = f"{name}（{entry.reason or uid_unavailable}）"
             self.dev_combo.addItem(short, uid)
             self.dev_combo.setItemData(self.dev_combo.count() - 1, display, Qt.ToolTipRole)
-        if not devs:
-            self.dev_combo.addItem("未检测到 CMSIS-DAP", "")
-            self.log("未检测到 CMSIS-DAP 探针。")
-        else:
-            self.log(f"已检测到 {len(devs)} 个 CMSIS-DAP 探针。")
-            bad = [e for e in entries if e.reason]
-            if bad:
-                self.log(f"注意：{len(bad)} 个探针 UID 不可用或重复，可能无法唯一选择。")
+        if not entries:
+            self.dev_combo.addItem(self._i18n.tr("main.device.none_detected"), "")
+        elif selected:
+            idx = self.dev_combo.findData(selected)
+            if idx >= 0:
+                self.dev_combo.setCurrentIndex(idx)
+        self.dev_combo.blockSignals(False)
 
     def _selected_probe_id(self) -> str:
         return self.dev_combo.currentData() or ""
@@ -1404,19 +1650,21 @@ class MainWindow(QMainWindow):
 
     def _ensure_idle(self, action: str = "") -> bool:
         if self._is_busy():
-            msg = "当前有任务在执行，请稍候。"
+            msg = self._i18n.tr("main.status.busy")
             if action:
-                msg = f"{action}：{msg}"
+                msg = self._i18n.tr(
+                    "main.status.busy_with_action", action=action, message=msg
+                )
             self.log(msg)
             return False
         return True
 
     def _run_task(self, title: str, fn, on_ok) -> None:
         if self._is_busy():
-            self.log("当前有任务在执行，请稍候。")
+            self.log(self._i18n.tr("main.status.busy"))
             return
         self._busy = True
-        self.statusBar().showMessage(title + " ...")
+        self.statusBar().showMessage(self._i18n.tr("main.status.task_running", title=title))
         worker = TaskWorker(fn)
         self._worker = worker
         worker.log.connect(self.log)
@@ -1428,16 +1676,16 @@ class MainWindow(QMainWindow):
 
         def done_ok(res):
             finish()
-            self.statusBar().showMessage(title + " 完成")
+            self.statusBar().showMessage(self._i18n.tr("main.status.task_done", title=title))
             try:
                 on_ok(res)
             except Exception as exc:  # noqa: BLE001
-                self.log(f"处理结果失败: {exc}")
+                self.log(self._i18n.tr("main.log.result_failed", error=exc))
 
         def done_fail(err):
             finish()
-            self.statusBar().showMessage(title + " 失败")
-            self.log(f"{title} 失败: {err}")
+            self.statusBar().showMessage(self._i18n.tr("main.status.task_failed", title=title))
+            self.log(self._i18n.tr("main.log.task_failed", title=title, error=err))
 
         worker.ok.connect(done_ok)
         worker.failed.connect(done_fail)
@@ -1454,8 +1702,8 @@ class MainWindow(QMainWindow):
     # ------------------------------------------------------------- firmware
     def open_firmware(self) -> None:
         paths, _ = QFileDialog.getOpenFileNames(
-            self, "打开文件", "",
-            "固件/二进制文件 (*.bin *.hex *.ihex *.elf *.axf);;所有文件 (*)"
+            self, self._i18n.tr("main.dialog.open_file"), "",
+            self._i18n.tr("main.filter.firmware_binary")
         )
         if not paths:
             return
@@ -1465,13 +1713,22 @@ class MainWindow(QMainWindow):
             base: int | None = None
             if suffix not in (".hex", ".ihex", ".elf", ".axf"):
                 default = self._default_flash_base()
-                text, ok = QInputDialog.getText(self, "基地址", "地址（16进制）：", text=f"{default:08X}")
+                text, ok = QInputDialog.getText(
+                    self,
+                    self._i18n.tr("main.dialog.base_address"),
+                    self._i18n.tr("main.input.base_address_hex"),
+                    text=f"{default:08X}",
+                )
                 if not ok:
                     continue
                 try:
                     base = int(text.strip(), 16)
                 except Exception:
-                    QMessageBox.warning(self, "基址错误", f"无效的十六进制地址: {text!r}")
+                    QMessageBox.warning(
+                        self,
+                        self._i18n.tr("main.dialog.base_error"),
+                        self._i18n.tr("main.message.invalid_hex_address", text=text),
+                    )
                     continue
             self._open_file_into_tab(path, base)
 
@@ -1481,7 +1738,7 @@ class MainWindow(QMainWindow):
             if suffix in (".hex", ".ihex"):
                 img = FirmwareImage.from_hex(path)
                 if not img.segments:
-                    self.log(f"HEX 文件没有数据: {path}")
+                    self.log(self._i18n.tr("main.log.hex_no_data", path=path))
                     return False
                 img = self._limit_distant_segments(img, "HEX")
                 min_base = min(s.address for s in img.segments)
@@ -1495,7 +1752,7 @@ class MainWindow(QMainWindow):
             elif suffix in (".elf", ".axf"):
                 img = FirmwareImage.from_elf(path)
                 if not img.segments:
-                    self.log(f"ELF/AXF 文件没有可加载数据: {path}")
+                    self.log(self._i18n.tr("main.log.elf_no_data", path=path))
                     return False
                 img = self._limit_distant_segments(img, "ELF/AXF")
                 min_base = min(s.address for s in img.segments)
@@ -1507,7 +1764,7 @@ class MainWindow(QMainWindow):
                 )
                 doc.firmware = img
                 seg_desc = ", ".join(f"0x{s.address:08X}+0x{len(s.data):X}" for s in img.segments[:8])
-                self.log(f"ELF/AXF 加载段: {seg_desc}")
+                self.log(self._i18n.tr("main.log.elf_segments", segments=seg_desc))
             else:
                 if base is None:
                     base = self._default_flash_base()
@@ -1528,10 +1785,12 @@ class MainWindow(QMainWindow):
             self._on_doc_tab_changed(idx)
             end = doc.base_addr + len(doc.data) - 1
             self.log(f"[0x{doc.base_addr:08X} ~ 0x{end:08X}] {len(doc.data)} Bytes")
-            self.log(f"解析完毕！{path}")
+            self.log(self._i18n.tr("main.log.parsed", path=path))
             return True
         except Exception as exc:  # noqa: BLE001
-            QMessageBox.warning(self, "打开失败", f"{path}: {exc}")
+            QMessageBox.warning(
+                self, self._i18n.tr("main.dialog.open_failed"), f"{path}: {exc}"
+            )
             return False
 
     def _limit_distant_segments(self, img: FirmwareImage, label: str) -> FirmwareImage:
@@ -1554,17 +1813,17 @@ class MainWindow(QMainWindow):
                 if any(lo < seg.end and seg.address < lo + size for lo, size in ranges):
                     kept.append(seg)
         if kept:
-            self.log(f"{label} 段跨度过大，仅加载与当前芯片 Flash 区域相交的段。")
+            self.log(self._i18n.tr("main.log.segments_wide_filtered", label=label))
             return FirmwareImage(kept)
         first = min(img.segments, key=lambda s: s.address)
-        self.log(f"{label} 段跨度过大，标签页仅显示第一个加载段。")
+        self.log(self._i18n.tr("main.log.segments_wide_first", label=label))
         return FirmwareImage([first])
 
     def _on_doc_tab_changed(self, idx: int) -> None:
         w = self.doc_tabs.widget(idx)
         if isinstance(w, HexViewWidget):
             self.firmware = w.doc.firmware
-            self.setWindowTitle(f"{APP_NAME} · {w.doc.filename}")
+            self._update_window_title()
         elif idx < 0:
             self.firmware = None
 
@@ -1576,7 +1835,7 @@ class MainWindow(QMainWindow):
         self.doc_tabs.setTabText(idx, f"{len(doc.data)} Bytes @ {doc.filename}")
         self.doc_tabs.setTabToolTip(idx, str(doc.path) if doc.path is not None else doc.filename)
         if self.doc_tabs.currentWidget() is w:
-            self.setWindowTitle(f"{APP_NAME} · {doc.filename}")
+            self._update_window_title()
 
     def _on_doc_changed(self) -> None:
         w = self.doc_tabs.currentWidget()
@@ -1595,7 +1854,9 @@ class MainWindow(QMainWindow):
         w = self.doc_tabs.widget(idx)
         if isinstance(w, HexViewWidget) and w.doc.dirty:
             ans = QMessageBox.question(
-                self, "关闭标签页", f"{w.doc.filename} 已修改，关闭前是否保存？",
+                self,
+                self._i18n.tr("main.dialog.close_tab"),
+                self._i18n.tr("main.message.close_dirty_tab", filename=w.doc.filename),
                 QMessageBox.Yes | QMessageBox.No | QMessageBox.Cancel, QMessageBox.Yes,
             )
             if ans == QMessageBox.Cancel:
@@ -1610,20 +1871,29 @@ class MainWindow(QMainWindow):
         if self.doc_tabs.count() == 0:
             self.doc_stack.setCurrentWidget(self.doc_placeholder)
             self.firmware = None
-            self.setWindowTitle(APP_TITLE)
+            self._update_window_title()
         else:
             self._on_doc_tab_changed(self.doc_tabs.currentIndex())
 
     def merge_firmware(self) -> None:
         if self.firmware is None:
-            QMessageBox.information(self, "提示", "请先打开主固件。")
+            QMessageBox.information(
+                self,
+                self._i18n.tr("main.dialog.notice"),
+                self._i18n.tr("main.message.open_main_firmware_first"),
+            )
             return
         w = self.doc_tabs.currentWidget()
         if not isinstance(w, HexViewWidget):
-            QMessageBox.information(self, "提示", "请先打开主固件标签页。")
+            QMessageBox.information(
+                self,
+                self._i18n.tr("main.dialog.notice"),
+                self._i18n.tr("main.message.open_main_firmware_tab_first"),
+            )
             return
         path, _ = QFileDialog.getOpenFileName(
-            self, "选择要合并的固件", "", "固件文件 (*.hex *.bin *.elf *.axf);;所有文件 (*)"
+            self, self._i18n.tr("main.dialog.select_merge_firmware"), "",
+            self._i18n.tr("main.filter.firmware")
         )
         if not path:
             return
@@ -1631,7 +1901,12 @@ class MainWindow(QMainWindow):
             base = 0
             if path.lower().endswith(".bin"):
                 default = self._default_flash_base()
-                text, ok = QInputDialog.getText(self, "BIN 基地址", "输入 BIN 文件基地址(hex):", text=f"0x{default:08X}")
+                text, ok = QInputDialog.getText(
+                    self,
+                    self._i18n.tr("main.dialog.bin_base_address"),
+                    self._i18n.tr("main.input.bin_base_address_hex"),
+                    text=f"0x{default:08X}",
+                )
                 if not ok:
                     return
                 base = _parse_hex_int(text)
@@ -1640,16 +1915,20 @@ class MainWindow(QMainWindow):
             current = doc.firmware or self.firmware
             merged = current.merge(other)
             if not merged.segments:
-                QMessageBox.warning(self, "合并失败", "合并结果没有有效数据段。")
+                QMessageBox.warning(
+                    self,
+                    self._i18n.tr("main.dialog.merge_failed"),
+                    self._i18n.tr("main.message.merge_no_segments"),
+                )
                 return
             min_base = min(s.address for s in merged.segments)
             max_end = max(s.end for s in merged.segments)
             span = max_end - min_base
             if span > MAX_DISPLAY_SPAN:
                 QMessageBox.warning(
-                    self, "合并失败",
-                    "合并后的固件地址跨度过大（超过 64 MB），无法在单个标签页中显示。\n"
-                    "请分次合并相邻地址区域的固件。",
+                    self,
+                    self._i18n.tr("main.dialog.merge_failed"),
+                    self._i18n.tr("main.message.merge_span_too_large"),
                 )
                 return
             doc.firmware = merged
@@ -1662,15 +1941,28 @@ class MainWindow(QMainWindow):
             w.refresh()
             self.firmware = merged
             self._update_doc_tab_title(w)
-            self.log(f"已合并固件: {path} -> 共 {len(merged.segments)} 段")
+            self.log(self._i18n.tr(
+                "main.log.merged", path=path, segments=len(merged.segments)
+            ))
         except Exception as exc:  # noqa: BLE001
-            QMessageBox.warning(self, "合并失败", str(exc))
+            QMessageBox.warning(
+                self, self._i18n.tr("main.dialog.merge_failed"), str(exc)
+            )
 
     def save_firmware(self) -> None:
         if self.firmware is None:
-            QMessageBox.information(self, "提示", "没有可保存的固件。")
+            QMessageBox.information(
+                self,
+                self._i18n.tr("main.dialog.notice"),
+                self._i18n.tr("main.message.no_firmware_to_save"),
+            )
             return
-        path, _ = QFileDialog.getSaveFileName(self, "保存固件", "merged.hex", "Intel HEX (*.hex);;二进制 BIN (*.bin)")
+        path, _ = QFileDialog.getSaveFileName(
+            self,
+            self._i18n.tr("main.dialog.save_firmware"),
+            "merged.hex",
+            self._i18n.tr("main.filter.save_firmware"),
+        )
         if not path:
             return
         try:
@@ -1678,9 +1970,11 @@ class MainWindow(QMainWindow):
                 self.firmware.save_bin(path)
             else:
                 self.firmware.save_hex(path)
-            self.log(f"固件已保存: {path}")
+            self.log(self._i18n.tr("main.log.firmware_saved", path=path))
         except Exception as exc:  # noqa: BLE001
-            QMessageBox.warning(self, "保存失败", str(exc))
+            QMessageBox.warning(
+                self, self._i18n.tr("main.dialog.save_failed"), str(exc)
+            )
 
     # -------------------------------------------------------------- actions
     def action_option_bytes(self) -> None:
@@ -1690,7 +1984,9 @@ class MainWindow(QMainWindow):
         self._open_rtt_dialog()
 
     def action_connect(self) -> None:
-        self._run_task("连接设备", self._do_connect_and_id, self._show_connect_result)
+        self._run_task(
+            self._i18n.tr("main.task.connect"), self._do_connect_and_id, self._show_connect_result
+        )
 
     def _do_connect_and_id(self, log):
         from ..target import CortexMTarget
@@ -1704,8 +2000,14 @@ class MainWindow(QMainWindow):
 
     def _show_connect_result(self, res) -> None:
         self.log(
-            f"已连接: 调试器 {res['product']} 探针ID={res['uid']} 协议={res['protocol']} "
-            f"DPIDR=0x{res['dpidr']:08X} 目标CPUID=0x{res['cpuid']:08X}"
+            self._i18n.tr(
+                "main.log.connected",
+                product=res["product"],
+                uid=res["uid"],
+                protocol=res["protocol"],
+                dpidr=res["dpidr"],
+                cpuid=res["cpuid"],
+            )
         )
 
     def action_read_id(self) -> None:
@@ -1713,11 +2015,15 @@ class MainWindow(QMainWindow):
 
     def action_uid(self) -> None:
         if self.chip is None:
-            QMessageBox.information(self, "提示", "请先选择芯片。")
+            QMessageBox.information(
+                self,
+                self._i18n.tr("main.dialog.notice"),
+                self._i18n.tr("main.message.select_chip_first"),
+            )
             return
         chip = self.chip
         if chip.uid_addr == 0 or chip.uid_size == 0:
-            self.log(f"{chip.model} 无 UID 地址（当前 Profile 未提供 UID 配置）")
+            self.log(self._i18n.tr("main.log.no_uid_address", model=chip.model))
             return
 
         def job(log):
@@ -1728,12 +2034,25 @@ class MainWindow(QMainWindow):
                     return t.read_uid(chip.uid_addr, chip.uid_size)
             except Exception as exc:
                 raise RuntimeError(
-                    f"读取 {chip.model} UID @ 0x{chip.uid_addr:08X} 失败："
-                    "请确认界面所选芯片型号与实际目标板一致、开发板供电和 SWD 连接正常；"
-                    f"底层错误: {type(exc).__name__}: {exc}"
+                    self._i18n.tr(
+                        "main.message.uid_read_failed",
+                        model=chip.model,
+                        addr=chip.uid_addr,
+                        type=type(exc).__name__,
+                        error=exc,
+                    )
                 ) from exc
 
-        self._run_task("读取 UID", job, lambda uid: self.log(f"芯片 {chip.model} UID @ 0x{chip.uid_addr:08X}: {uid.hex(' ').upper()}"))
+        self._run_task(
+            self._i18n.tr("main.task.read_uid"),
+            job,
+            lambda uid: self.log(self._i18n.tr(
+                "main.log.uid_read",
+                model=chip.model,
+                addr=chip.uid_addr,
+                uid=uid.hex(" ").upper(),
+            )),
+        )
 
     def action_reset(self) -> None:
         def job(log):
@@ -1741,7 +2060,11 @@ class MainWindow(QMainWindow):
             with self._probe_session() as probe:
                 CortexMTarget(probe).reset()
             return True
-        self._run_task("复位", job, lambda _: self.log("已发送复位请求。"))
+        self._run_task(
+            self._i18n.tr("main.task.reset"),
+            job,
+            lambda _: self.log(self._i18n.tr("main.log.reset_sent")),
+        )
 
     def action_halt(self) -> None:
         def job(log):
@@ -1749,11 +2072,19 @@ class MainWindow(QMainWindow):
             with self._probe_session() as probe:
                 t = CortexMTarget(probe); t.halt()
                 return t.read_core_reg("pc")
-        self._run_task("HALT", job, lambda pc: self.log(f"已 HALT，PC=0x{pc:08X}"))
+        self._run_task(
+            self._i18n.tr("main.task.halt"),
+            job,
+            lambda pc: self.log(self._i18n.tr("main.log.halted", pc=pc)),
+        )
 
     def action_read_flash(self) -> None:
         if self.chip is None or self.algo is None:
-            QMessageBox.information(self, "提示", "请先选择芯片并确认 FLM 可用。")
+            QMessageBox.information(
+                self,
+                self._i18n.tr("main.dialog.notice"),
+                self._i18n.tr("main.message.select_chip_and_flm_first"),
+            )
             return
         if not self._ensure_idle():
             return
@@ -1761,18 +2092,32 @@ class MainWindow(QMainWindow):
         delta = self._algo_delta
         display_start = algo.start + delta
         if algo.size <= 0:
-            QMessageBox.information(self, "提示", "当前 FLM 未提供有效的 Flash 区域大小。")
+            QMessageBox.information(
+                self,
+                self._i18n.tr("main.dialog.notice"),
+                self._i18n.tr("main.message.invalid_flash_size_dot"),
+            )
             return
         if display_start < 0 or display_start + algo.size > 0x100000000:
-            QMessageBox.warning(self, "范围错误", "Flash 读取范围超出 32 位地址空间。")
+            QMessageBox.warning(
+                self,
+                self._i18n.tr("main.dialog.range_error"),
+                self._i18n.tr("main.message.flash_read_out_of_32bit"),
+            )
             return
         prog = None if self._custom_algo is not None else self._current_prog
         if prog is not None and prog.flashsize > 0:
             if display_start < prog.flashbase or display_start + algo.size > prog.flashbase + prog.flashsize:
                 QMessageBox.warning(
-                    self, "范围错误",
-                    f"读取范围 0x{display_start:08X} ~ 0x{display_start + algo.size - 1:08X} "
-                    f"超出当前算法区域 0x{prog.flashbase:08X} ~ 0x{prog.flashbase + prog.flashsize - 1:08X}。",
+                    self,
+                    self._i18n.tr("main.dialog.range_error"),
+                    self._i18n.tr(
+                        "main.message.flash_read_range_error",
+                        start=display_start,
+                        end=display_start + algo.size - 1,
+                        algo_start=prog.flashbase,
+                        algo_end=prog.flashbase + prog.flashsize - 1,
+                    ),
                 )
                 return
 
@@ -1783,40 +2128,58 @@ class MainWindow(QMainWindow):
                 return t.read_memory_block8(algo.start, algo.size)
 
         def on_ok(data):
-            self.log(f"读取完成: {_format_size(len(data))} @ 0x{display_start:08X}")
-            path, _ = QFileDialog.getSaveFileName(self, "保存读取结果", "readback.bin", "BIN (*.bin);;Intel HEX (*.hex)")
+            self.log(self._i18n.tr(
+                "main.log.read_complete",
+                size=_format_size(len(data)),
+                address=display_start,
+            ))
+            path, _ = QFileDialog.getSaveFileName(
+                self,
+                self._i18n.tr("main.dialog.save_read_result"),
+                "readback.bin",
+                self._i18n.tr("main.filter.save_read_result"),
+            )
             if path:
                 img = FirmwareImage([Segment(display_start, data)])
                 if path.lower().endswith(".hex"):
                     img.save_hex(path)
                 else:
                     img.save_bin(path)
-                self.log(f"读取结果已保存: {path}")
+                self.log(self._i18n.tr("main.log.read_result_saved", path=path))
 
-        self._run_task("读取 Flash", job, on_ok)
+        self._run_task(self._i18n.tr("main.task.read_flash"), job, on_ok)
 
     def _erase(self, addresses: list[int] | None, chip_erase: bool) -> None:
         scope = self._erase_scope
         self._erase_scope = None
         if self.chip is None or self.algo is None:
-            QMessageBox.information(self, "提示", "请先选择芯片并确认 FLM 可用。")
+            QMessageBox.information(
+                self,
+                self._i18n.tr("main.dialog.notice"),
+                self._i18n.tr("main.message.select_chip_and_flm_first"),
+            )
             return
         if not self._ensure_idle():
             return
         targets = list(addresses or [])
         if not chip_erase and not targets:
-            QMessageBox.information(self, "提示", "未选中或指定任何扇区。")
+            QMessageBox.information(
+                self,
+                self._i18n.tr("main.dialog.notice"),
+                self._i18n.tr("main.message.no_sectors_selected"),
+            )
             return
         chip, algo = self.chip, self.algo
         delta = self._algo_delta
         if scope is None:
-            scope = "擦除全片" if chip_erase else f"擦除选中的 {len(targets)} 个扇区"
-        msg = (
-            f"{scope}。\n"
-            "确认对目标芯片执行擦除？此操作会清空对应 Flash 区域且不可撤销。"
-        )
+            scope = (
+                self._i18n.tr("main.scope.erase_chip")
+                if chip_erase
+                else self._i18n.tr("main.scope.erase_selected", count=len(targets))
+            )
+        msg = self._i18n.tr("main.message.confirm_erase", scope=scope)
         if QMessageBox.question(
-            self, "确认擦除", msg,
+            self, self._i18n.tr("main.dialog.confirm_erase"), msg,
             QMessageBox.Yes | QMessageBox.No, QMessageBox.No,
         ) != QMessageBox.Yes:
             return
@@ -1830,19 +2193,27 @@ class MainWindow(QMainWindow):
                 fp = FlashProgrammer(t, algo, rambase=chip.rambase, ramsize=chip.ramsize,
                                      log=log)
                 if chip_erase:
-                    log("擦除全片...")
+                    log(self._i18n.tr("main.log.erasing_chip"))
                     fp.erase_chip()
                 else:
                     for adr in targets:
-                        log(f"擦除扇区 0x{adr:08X}...")
+                        log(self._i18n.tr("main.log.erasing_sector", address=adr))
                         fp.erase_sector(adr - delta)
                 t.reset()
                 return count
 
         if chip_erase:
-            self._run_task("擦除", job, lambda _n: self.log("擦除完成（全片）"))
+            self._run_task(
+                self._i18n.tr("main.task.erase"),
+                job,
+                lambda _n: self.log(self._i18n.tr("main.log.erase_done_chip")),
+            )
         else:
-            self._run_task("擦除", job, lambda n: self.log(f"擦除完成（{n} 个扇区）"))
+            self._run_task(
+                self._i18n.tr("main.task.erase"),
+                job,
+                lambda n: self.log(self._i18n.tr("main.log.erase_done_sectors", count=n)),
+            )
 
     def action_erase_chip(self) -> None:
         self._erase_scope = None
@@ -1851,14 +2222,18 @@ class MainWindow(QMainWindow):
     def action_erase_selected(self) -> None:
         sel = self._checked_sectors()
         if not sel:
-            self.log("未选中扇区。")
+            self.log(self._i18n.tr("main.log.no_sectors_selected"))
             return
-        self._erase_scope = f"擦除选中的 {len(sel)} 个扇区"
+        self._erase_scope = self._i18n.tr("main.scope.erase_selected", count=len(sel))
         self._erase([a for a, _ in sel], False)
 
     def action_erase_range(self) -> None:
         if self.chip is None or self.algo is None:
-            QMessageBox.information(self, "提示", "请先选择芯片并确认 FLM 可用。")
+            QMessageBox.information(
+                self,
+                self._i18n.tr("main.dialog.notice"),
+                self._i18n.tr("main.message.select_chip_and_flm_first"),
+            )
             return
         if not self._ensure_idle():
             return
@@ -1866,78 +2241,107 @@ class MainWindow(QMainWindow):
         delta = self._algo_delta
         display_start = algo.start + delta
         display_end = display_start + algo.size
-        prompt = (
-            "输入起始地址和大小(hex，以空格分隔):\n"
-            f"当前算法范围: 0x{display_start:08X} ~ 0x{display_end - 1:08X}"
+        prompt = self._i18n.tr(
+            "main.input.erase_range_prompt",
+            start=display_start,
+            end=display_end - 1,
         )
-        text, ok = QInputDialog.getText(self, "擦除范围", prompt)
+        text, ok = QInputDialog.getText(
+            self, self._i18n.tr("main.button.erase_range"), prompt
+        )
         if not ok:
             return
         try:
             parts = text.split()
             if len(parts) < 2:
-                raise ValueError("请输入起始地址和大小，以空格分隔")
+                raise ValueError(self._i18n.tr("main.message.erase_range_missing_args"))
             start = _parse_hex_int(parts[0])
             size = _parse_hex_int(parts[1])
             if size <= 0:
-                raise ValueError("擦除大小必须大于 0")
+                raise ValueError(self._i18n.tr("main.message.erase_size_positive"))
             end = start + size
             if algo.size <= 0:
-                raise ValueError("当前 FLM 未提供有效的 Flash 区域大小")
+                raise ValueError(self._i18n.tr("main.message.invalid_flash_size"))
             if start < display_start or end > display_end:
                 raise ValueError(
-                    f"范围 0x{start:08X} ~ 0x{end - 1:08X} 超出当前算法区域 "
-                    f"0x{display_start:08X} ~ 0x{display_end - 1:08X}"
+                    self._i18n.tr(
+                        "main.message.erase_range_out_of_bounds",
+                        start=start,
+                        end=end - 1,
+                        algo_start=display_start,
+                        algo_end=display_end - 1,
+                    )
                 )
             sectors = algo.sectors_for_range(start - delta, size)
             if not sectors:
-                self.log(f"范围 0x{start:08X} ~ 0x{end - 1:08X} 内没有可擦除的扇区。")
+                self.log(self._i18n.tr(
+                    "main.log.no_erasable_sectors",
+                    start=start, end=end - 1,
+                ))
                 return
         except Exception as exc:  # noqa: BLE001
-            QMessageBox.warning(self, "输入错误", str(exc))
+            QMessageBox.warning(
+                self, self._i18n.tr("main.dialog.input_error"), str(exc)
+            )
             return
-        self._erase_scope = (
-            f"擦除范围 0x{start:08X} ~ 0x{end - 1:08X} 内的 {len(sectors)} 个扇区"
+        self._erase_scope = self._i18n.tr(
+            "main.scope.erase_range",
+            start=start, end=end - 1, count=len(sectors),
         )
         self._erase([s.start + delta for s in sectors], False)
 
     def _firmware_range_error(self, firmware: FirmwareImage, algo: FlashAlgo, delta: int) -> str | None:
         if not firmware.segments:
-            return "固件没有可烧录的数据段。"
+            return self._i18n.tr("main.message.firmware_no_segments")
         if algo.size <= 0:
-            return "当前 FLM 未提供有效的 Flash 区域大小。"
+            return self._i18n.tr("main.message.invalid_flash_size")
         if algo.page_size <= 0:
-            return "当前 FLM 未提供有效的编程粒度。"
+            return self._i18n.tr("main.message.invalid_page_size")
         low = algo.start + delta
         high = low + algo.size
         bad = [s for s in firmware.segments if s.address < low or s.end > high]
         if not bad:
             return None
-        spans = "、".join(f"0x{s.address:08X}~0x{s.end - 1:08X}" for s in bad[:4])
-        more = f" 等 {len(bad)} 段" if len(bad) > 4 else ""
-        return (
-            f"固件数据段超出当前芯片 Flash 范围 0x{low:08X}~0x{high - 1:08X}："
-            f"{spans}{more}。请检查芯片选择、固件地址或合并结果。"
+        separator = self._i18n.tr("main.message.segment_separator")
+        spans = separator.join(f"0x{s.address:08X}~0x{s.end - 1:08X}" for s in bad[:4])
+        more = self._i18n.tr("main.message.more_segments", count=len(bad)) if len(bad) > 4 else ""
+        return self._i18n.tr(
+            "main.message.firmware_range_error",
+            low=low,
+            high=high - 1,
+            spans=spans,
+            more=more,
         )
 
     def _verify_or_program(self, do_erase: bool, do_program: bool, do_verify: bool, do_reset: bool) -> None:
         if self.firmware is None:
-            QMessageBox.information(self, "提示", "请先打开固件。")
+            QMessageBox.information(
+                self,
+                self._i18n.tr("main.dialog.notice"),
+                self._i18n.tr("main.message.open_firmware_first"),
+            )
             return
         if self.chip is None or self.algo is None:
-            QMessageBox.information(self, "提示", "请先选择芯片并确认 FLM 可用。")
+            QMessageBox.information(
+                self,
+                self._i18n.tr("main.dialog.notice"),
+                self._i18n.tr("main.message.select_chip_and_flm_first"),
+            )
             return
         if not self._ensure_idle():
             return
         error = self._firmware_range_error(self.firmware, self.algo, self._algo_delta)
         if error is not None:
-            QMessageBox.warning(self, "固件范围错误", error)
+            QMessageBox.warning(
+                self, self._i18n.tr("main.dialog.firmware_range_error"), error
+            )
             self.log(error)
             return
         if do_program or do_erase:
             if QMessageBox.question(
-                self, "确认操作",
-                "确认对目标芯片执行擦除/编程？目标 Flash 将被改写且不可撤销。",
+                self,
+                self._i18n.tr("main.dialog.confirm_operation"),
+                self._i18n.tr("main.message.confirm_program"),
                 QMessageBox.Yes | QMessageBox.No, QMessageBox.No,
             ) != QMessageBox.Yes:
                 return
@@ -1956,25 +2360,29 @@ class MainWindow(QMainWindow):
                 needed = [FlashSector(s.start - delta, s.size) for s in needed_disp]
                 if do_erase:
                     fp.erase_sectors(needed)
-                    log(f"已擦除 {len(needed)} 个扇区")
+                    log(self._i18n.tr("main.log.erased_sectors", count=len(needed)))
                 if do_program:
                     chunks = fw.page_chunks(algo.page_size)
-                    log(f"开始编程 {len(chunks)} 页...")
+                    log(self._i18n.tr("main.log.programming_pages", count=len(chunks)))
                     fp_algo_chunks = [(addr - delta, data) for addr, data in chunks]
                     fp.program_pages(fp_algo_chunks)
-                    log(f"编程完成: {len(chunks)} 页")
+                    log(self._i18n.tr("main.log.programmed_pages", count=len(chunks)))
                 if do_verify:
                     if not fp.verify_pages([(addr - delta, data) for addr, data in fw.page_chunks(algo.page_size)]):
-                        raise RuntimeError("校验失败")
-                    log("校验通过")
+                        raise RuntimeError(self._i18n.tr("main.message.verify_failed"))
+                    log(self._i18n.tr("main.log.verify_passed"))
                 if do_reset:
                     t.reset()
-                    log("已复位目标")
+                    log(self._i18n.tr("main.log.target_reset"))
                 elif do_verify and do_program:
-                    log("未自动复位目标（可在 设置 → 烧录完成后自动复位 中开启）")
+                    log(self._i18n.tr("main.log.auto_reset_disabled_hint"))
                 return True
 
-        self._run_task("烧录", job, lambda _: self.log("操作完成。"))
+        self._run_task(
+            self._i18n.tr("main.task.flash"),
+            job,
+            lambda _: self.log(self._i18n.tr("main.log.operation_done")),
+        )
 
     def action_program(self) -> None:
         self._verify_or_program(True, True, False, False)
@@ -1996,40 +2404,53 @@ class MainWindow(QMainWindow):
         self.settings.setValue("flash/auto_reset", checked)
         self.settings.sync()
         self._update_flash_action_tip()
-        self.log(f"烧录完成后自动复位: {'开启' if checked else '关闭'}")
+        self.log(self._i18n.tr(
+            "main.log.auto_reset_changed",
+            state=self._i18n.tr("main.state.on" if checked else "main.state.off"),
+        ))
 
     def _update_flash_action_tip(self) -> None:
         if not hasattr(self, "act_flash"):
             return
         if self._flash_auto_reset_enabled():
-            self.act_flash.setToolTip("擦除 + 编程 + 校验 + 复位")
+            self.act_flash.setToolTip(self._i18n.tr("main.toolbar.flash_tip"))
         else:
-            self.act_flash.setToolTip("擦除 + 编程 + 校验（不复位）")
+            self.act_flash.setToolTip(self._i18n.tr("main.toolbar.flash_tip_no_reset"))
 
     # ------------------------------------------------------ optional dialogs
     def _open_option_bytes_dialog(self, preset_rdp_level0: bool = False) -> None:
         if self.chip is None:
-            QMessageBox.information(self, "提示", "请先选择芯片。")
+            QMessageBox.information(
+                self,
+                self._i18n.tr("main.dialog.notice"),
+                self._i18n.tr("main.message.select_chip_first"),
+            )
             return
-        if not self._ensure_idle("选项字节配置"):
+        if not self._ensure_idle(self._i18n.tr("main.task.option_bytes")):
             return
         caps = self.db.capabilities(self.chip)
         if not caps.option_bytes:
             QMessageBox.information(
-                self, "提示",
-                "当前芯片族尚未配置选项字节 Profile/Adapter，仅支持基础烧录功能。",
+                self,
+                self._i18n.tr("main.dialog.notice"),
+                self._i18n.tr("main.message.no_option_bytes_profile"),
             )
-            self.log(f"{self.chip.model} 未配置选项字节 Profile/Adapter")
+            self.log(self._i18n.tr(
+                "main.log.no_option_bytes_profile", model=self.chip.model
+            ))
             return
         cfg_path = self.db.obconfig_path(self.chip.obconfig) if self.chip.obconfig else None
         opt_flm = self.db.flm_path(self.chip.algooptb) if self.chip.algooptb else None
         adapter = self.db.option_adapter(self.chip)
         if adapter is None:
             QMessageBox.information(
-                self, "提示",
-                "当前芯片族尚未配置选项字节 Adapter，仅支持基础烧录功能。",
+                self,
+                self._i18n.tr("main.dialog.notice"),
+                self._i18n.tr("main.message.no_option_bytes_adapter"),
             )
-            self.log(f"{self.chip.model} 未配置可用的选项字节 Adapter")
+            self.log(self._i18n.tr(
+                "main.log.no_option_bytes_adapter", model=self.chip.model
+            ))
             return
         from .option_bytes_dialog import OptionBytesDialog
         dlg = OptionBytesDialog(self, cfg_path, self.chip, self._selected_probe_id(), self._clock_hz(),
@@ -2039,9 +2460,13 @@ class MainWindow(QMainWindow):
 
     def _open_rtt_dialog(self) -> None:
         if self.chip is None:
-            QMessageBox.information(self, "提示", "请先选择芯片。")
+            QMessageBox.information(
+                self,
+                self._i18n.tr("main.dialog.notice"),
+                self._i18n.tr("main.message.select_chip_first"),
+            )
             return
-        if not self._ensure_idle("RTT 控制台"):
+        if not self._ensure_idle(self._i18n.tr("main.task.rtt")):
             return
         from .rtt_dialog import RttDialog
         dlg = RttDialog(self, self.chip, self._selected_probe_id(), self._clock_hz(), self._port_name())
@@ -2049,9 +2474,13 @@ class MainWindow(QMainWindow):
 
     def _open_jscope_dialog(self) -> None:
         if self.chip is None:
-            QMessageBox.information(self, "提示", "请先选择芯片。")
+            QMessageBox.information(
+                self,
+                self._i18n.tr("main.dialog.notice"),
+                self._i18n.tr("main.message.select_chip_first"),
+            )
             return
-        if not self._ensure_idle("JScope 波形"):
+        if not self._ensure_idle(self._i18n.tr("main.task.jscope")):
             return
         from .jscope_dialog import JScopeDialog
         dlg = JScopeDialog(self, self.chip, self._selected_probe_id(), self._clock_hz(), self._port_name())
@@ -2059,12 +2488,20 @@ class MainWindow(QMainWindow):
 
     def _open_multi_flash_dialog(self) -> None:
         if self.chip is None or self.algo is None:
-            QMessageBox.information(self, "提示", "请先选择芯片并确认 FLM 可用。")
+            QMessageBox.information(
+                self,
+                self._i18n.tr("main.dialog.notice"),
+                self._i18n.tr("main.message.select_chip_and_flm_first"),
+            )
             return
         if self.firmware is None:
-            QMessageBox.information(self, "提示", "请先打开固件。")
+            QMessageBox.information(
+                self,
+                self._i18n.tr("main.dialog.notice"),
+                self._i18n.tr("main.message.open_firmware_first"),
+            )
             return
-        if not self._ensure_idle("量产多路烧录"):
+        if not self._ensure_idle(self._i18n.tr("main.task.multi_flash")):
             return
         from .multi_flash_dialog import MultiFlashDialog
         dlg = MultiFlashDialog(self, self.chip, self.algo, self.firmware, self._algo_delta,
@@ -2074,6 +2511,7 @@ class MainWindow(QMainWindow):
 
     def _apply_theme(self, dark: bool = False) -> None:
         dark = bool(dark)
+        self._dark = dark
         set_icon_color("#ffa24a" if dark else "#2563eb")
         qss = get_qss(dark)
         app = QApplication.instance()
@@ -2084,8 +2522,10 @@ class MainWindow(QMainWindow):
         self.setWindowIcon(make_app_icon())
         if hasattr(self, "logo_label"):
             dpr = float(self.devicePixelRatioF() or 1.0)
-            tint = "#ff9f2e" if dark else "#1d4ed8"
-            self.logo_label.setPixmap(logo_pixmap(32, tint, dpr))
+            self.logo_label.setPixmap(logo_pixmap(32, dpr))
+        if hasattr(self, "_central"):
+            self._central.set_dark(dark)
+            self._central.update()
         for act in self.findChildren(QAction):
             name = act.property("icon_name")
             if name:
@@ -2097,24 +2537,21 @@ class MainWindow(QMainWindow):
                     btn.setIcon(make_icon(str(name)))
         if hasattr(self, "ph_icon"):
             self.ph_icon.setPixmap(make_icon("open", size=64).pixmap(64, 64))
-        if hasattr(self, "act_dark"):
-            self.act_dark.blockSignals(True)
-            self.act_dark.setChecked(dark)
-            self.act_dark.setText("浅色主题" if dark else "橙黑主题（深色）")
-            self.act_dark.blockSignals(False)
+        self._update_theme_action()
         if hasattr(self, "settings"):
             self.settings.setValue("ui/theme", "dark" if dark else "light")
             self.settings.sync()
 
     def action_about(self) -> None:
         QMessageBox.about(
-            self, "关于",
-            f"{APP_NAME} {APP_VERSION}\n"
-            f"{APP_SUBTITLE}\n"
-            "\n本程序是自由软件：你可以依据 GNU 通用公共许可证第 3 版（GPL-3.0-only）\n"
-            "重新分发和/或修改它；本程序不附带任何担保。\n"
-            "详见“帮助 → 开源许可”。\n\n"
-            "支持 Windows / Linux，CMSIS-DAP v1/v2。"
+            self,
+            self._i18n.tr("main.dialog.about"),
+            self._i18n.tr(
+                "main.message.about",
+                name=APP_NAME,
+                version=APP_VERSION,
+                subtitle=self._i18n.tr("app.subtitle"),
+            ),
         )
 
     def action_license(self) -> None:
@@ -2129,15 +2566,20 @@ class MainWindow(QMainWindow):
         if self._readme_path is None:
             return
         if not QDesktopServices.openUrl(QUrl.fromLocalFile(str(self._readme_path))):
-            QMessageBox.warning(self, "打开失败", f"无法打开 README:\n{self._readme_path}")
+            QMessageBox.warning(
+                self,
+                self._i18n.tr("main.dialog.open_failed"),
+                self._i18n.tr("main.message.open_readme_failed", path=self._readme_path),
+            )
             return
-        self.log(f"已打开 README: {self._readme_path}")
+        self.log(self._i18n.tr("main.log.readme_opened", path=self._readme_path))
 
     def closeEvent(self, event) -> None:  # noqa: N802
         if self._is_busy():
             QMessageBox.information(
-                self, "任务进行中",
-                "当前有任务正在执行，请等待任务完成后再关闭窗口。",
+                self,
+                self._i18n.tr("main.dialog.task_in_progress"),
+                self._i18n.tr("main.message.close_while_busy"),
             )
             event.ignore()
             return

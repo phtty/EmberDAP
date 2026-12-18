@@ -34,7 +34,8 @@
 - `test_small_screen.py` / `test_screens.py`：默认窗口尺寸、小分辨率/小屏布局与截图
 - `test_ui_fixes.py`：扇区勾选框、帮助菜单与主题图标
 - `test_license.py`：许可证对话框与 `pyproject.toml` 元数据
-- `test_logo.py`：矢量 Logo、应用图标、窗口标题栏 Logo 与 QSettings 隔离
+- `test_logo.py`：Logo 资源、应用图标、主题自适应背景水印、窗口标题栏 Logo 与 QSettings 隔离
+- `test_i18n_ui.py`：运行时中英文切换、打开对话框实时重翻译、语言包热加载/错误回退/新增语言与设置持久化
 - `test_algo_switch.py`：夹具多算法设备（1024 KB / 512 KB）切换与扇区表更新
 - `test_dialogs.py` / `test_dialogs2.py` / `test_ob_unlock_ui.py`：选项字节（Profile + stm32f4 适配器）、
   RDP 预置解锁、RTT/JScope/量产对话框冒烟

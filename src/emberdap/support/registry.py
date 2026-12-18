@@ -7,6 +7,7 @@ from dataclasses import replace
 from pathlib import Path
 
 from ..chips import ChipInfo
+from ..i18n import tr
 from ..option_bytes import (
     OptionConfig,
     ProfileError,
@@ -61,7 +62,11 @@ def _scan_profiles(
                 if source_tier[cfg.id] == tier:
                     errors.append((
                         str(path),
-                        f"重复的 Profile id '{cfg.id}'（已由 {existing.path} 定义）",
+                        tr(
+                            "support.registry.duplicate_profile_id_in_dir",
+                            profile_id=cfg.id,
+                            path=existing.path,
+                        ),
                     ))
                     continue
                 # Later directory tier overrides earlier definition.
@@ -91,11 +96,18 @@ class SupportRegistry:
         self._profile_by_id: dict[str, OptionConfig] = {}
         for prof in self.profiles:
             if not prof.id:
-                raise ValueError(f"Profile 缺少必填 id: {prof.path}")
+                raise ValueError(
+                    tr("support.registry.profile_missing_id", path=prof.path)
+                )
             if prof.id in self._profile_by_id:
                 other = self._profile_by_id[prof.id]
                 raise ValueError(
-                    f"重复的 Profile id '{prof.id}': {other.path} 与 {prof.path}"
+                    tr(
+                        "support.registry.duplicate_profile_id",
+                        profile_id=prof.id,
+                        first_path=other.path,
+                        second_path=prof.path,
+                    )
                 )
             self._profile_by_id[prof.id] = prof
         self._adapter_by_id = {a.adapter_id: a for a in self.adapters}
@@ -136,7 +148,9 @@ class SupportRegistry:
                 self.loaded_packs.append(pack)
                 self._devices = None
                 return pack
-        raise ValueError(f"没有加载器支持该支持包: {source.name}")
+        raise ValueError(
+            tr("support.registry.no_loader_supports_pack", name=source.name)
+        )
 
     def clear_packs(self) -> None:
         self.loaded_packs.clear()
@@ -260,7 +274,9 @@ class SupportRegistry:
     def register_profile(self, profile: OptionConfig) -> None:
         """Register an additional sidecar profile (or replace by path/id)."""
         if not profile.id:
-            raise ValueError(f"Profile 缺少必填 id: {profile.path}")
+            raise ValueError(
+                tr("support.registry.profile_missing_id", path=profile.path)
+            )
         self.profiles = [
             p for p in self.profiles
             if p.path != profile.path and p.id != profile.id

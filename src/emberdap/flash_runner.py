@@ -12,6 +12,7 @@ import time
 from typing import Callable
 
 from .flm import FlashAlgo, FlashSector
+from .i18n import tr
 from .target import CortexMTarget
 
 # Flash operation codes passed to Init()
@@ -64,8 +65,11 @@ class FlashProgrammer:
         self.end_used = self.stub_addr + len(_BKPT_STUB)
         if self.end_used > rambase + ramsize:
             raise FlashAlgoError(
-                f"flash algorithm does not fit in RAM: need 0x{self.end_used - rambase:X}, "
-                f"have 0x{ramsize:X}"
+                tr(
+                    "flash.algo_ram_overflow",
+                    need=self.end_used - rambase,
+                    have=ramsize,
+                )
             )
         self.static_base = self.code_addr + algo.rw_start
 
@@ -102,7 +106,9 @@ class FlashProgrammer:
                 time.sleep(self.retry_delay)
             return True
         except Exception as exc:  # noqa: BLE001
-            self._log(f"自动重连失败: {type(exc).__name__}: {exc}")
+            self._log(
+                tr("flash.recover_failed", exc_type=type(exc).__name__, exc=exc)
+            )
             return False
 
     def _safe_uninit(self) -> None:
@@ -112,7 +118,9 @@ class FlashProgrammer:
             self.uninit()
         except Exception as exc:  # noqa: BLE001
             self._prepared = False
-            self._log(f"UnInit 清理失败: {type(exc).__name__}: {exc}")
+            self._log(
+                tr("flash.uninit_cleanup_failed", exc_type=type(exc).__name__, exc=exc)
+            )
 
     def _sector_bounds(self, addr: int) -> tuple[int, int] | None:
         for sector in self.algo.sectors:
@@ -123,7 +131,7 @@ class FlashProgrammer:
     def _fn(self, name: str) -> int:
         off = self.algo.symbol(name)
         if off is None:
-            raise FlashAlgoError(f"algorithm missing symbol {name}")
+            raise FlashAlgoError(tr("flash.missing_symbol", name=name))
         return self.code_addr + off
 
     def prepare(self) -> None:
@@ -148,7 +156,11 @@ class FlashProgrammer:
                 t.write_memory(ccr_addr, ccr & ~cache_mask)
         except Exception as exc:  # noqa: BLE001
             self._log(
-                f"警告: 关闭 SCB->CCR 缓存位失败: {type(exc).__name__}: {exc}"
+                tr(
+                    "flash.cache_disable_warning",
+                    exc_type=type(exc).__name__,
+                    exc=exc,
+                )
             )
         # download algo image at code_addr
         t.write_memory_block8(self.code_addr, self.algo.image)
@@ -188,7 +200,11 @@ class FlashProgrammer:
                     t.write_core_reg("xpsr", saved_xpsr)
             except Exception as exc:  # noqa: BLE001
                 self._log(
-                    f"警告: 恢复 CFBP/XPSR 失败: {type(exc).__name__}: {exc}"
+                    tr(
+                        "flash.restore_regs_warning",
+                        exc_type=type(exc).__name__,
+                        exc=exc,
+                    )
                 )
 
     def init(self, operation: int) -> None:
@@ -196,7 +212,9 @@ class FlashProgrammer:
         self.target.halt()
         res = self._call(self._fn("Init"), self.algo.start, 1_000_000, operation, 0)
         if res != 0:
-            raise FlashAlgoError(f"Init(op={operation}) failed: 0x{res:08X}")
+            raise FlashAlgoError(
+                tr("flash.init_failed", operation=operation, res=res)
+            )
 
     def uninit(self) -> None:
         if not self._prepared:
@@ -205,11 +223,11 @@ class FlashProgrammer:
             self.target.halt()
             res = self._call(self._fn("UnInit"), 0, 0, 0, 0, timeout=10.0)
             if res != 0:
-                raise FlashAlgoError(f"UnInit failed: 0x{res:08X}")
+                raise FlashAlgoError(tr("flash.uninit_failed", res=res))
 
     def erase_chip(self) -> None:
         if self.algo.symbol("EraseChip") is None:
-            raise FlashAlgoError("algorithm has no EraseChip")
+            raise FlashAlgoError(tr("flash.no_erase_chip"))
         last_exc: Exception | None = None
         for attempt in range(self.retries + 1):
             try:
@@ -219,7 +237,7 @@ class FlashProgrammer:
                     timeout=max(self.algo.erase_timeout_ms / 1000 * 4, 30),
                 )
                 if res != 0:
-                    raise FlashAlgoError(f"EraseChip failed: 0x{res:08X}")
+                    raise FlashAlgoError(tr("flash.erase_chip_failed", res=res))
                 # Calling UnInit immediately after a mass erase (while the vector
                 # table is blank) is unreliable on some targets. Reset instead.
                 try:
@@ -239,12 +257,17 @@ class FlashProgrammer:
                 if not self._recover():
                     continue
                 self._log(
-                    f"EraseChip 通信失败，已自动重连重试 "
-                    f"({attempt + 1}/{self.retries}): {type(exc).__name__}: {exc}"
+                    tr(
+                        "flash.erase_chip_retry",
+                        attempt=attempt + 1,
+                        retries=self.retries,
+                        exc_type=type(exc).__name__,
+                        exc=exc,
+                    )
                 )
         if last_exc is not None:
             raise last_exc
-        raise FlashAlgoError("EraseChip 失败但未捕获异常")
+        raise FlashAlgoError(tr("flash.erase_chip_failed_no_exception"))
 
     def erase_sector(self, addr: int) -> None:
         last_exc: Exception | None = None
@@ -258,7 +281,7 @@ class FlashProgrammer:
                     )
                     if res != 0:
                         raise FlashAlgoError(
-                            f"EraseSector(0x{addr:08X}) failed: 0x{res:08X}"
+                            tr("flash.erase_sector_failed", addr=addr, res=res)
                         )
                 finally:
                     self.uninit()
@@ -273,12 +296,20 @@ class FlashProgrammer:
                 if not self._recover():
                     continue
                 self._log(
-                    f"擦除扇区 0x{addr:08X} 通信失败，已自动重连重试 "
-                    f"({attempt + 1}/{self.retries}): {type(exc).__name__}: {exc}"
+                    tr(
+                        "flash.erase_sector_retry",
+                        addr=addr,
+                        attempt=attempt + 1,
+                        retries=self.retries,
+                        exc_type=type(exc).__name__,
+                        exc=exc,
+                    )
                 )
         if last_exc is not None:
             raise last_exc
-        raise FlashAlgoError(f"EraseSector(0x{addr:08X}) 失败但未捕获异常")
+        raise FlashAlgoError(
+            tr("flash.erase_sector_failed_no_exception", addr=addr)
+        )
 
     def erase_sectors(self, sectors: list[FlashSector]) -> None:
         sectors = list(sectors)
@@ -298,7 +329,11 @@ class FlashProgrammer:
                         res = self._call(fn, sector.start, timeout=timeout)
                         if res != 0:
                             raise FlashAlgoError(
-                                f"EraseSector(0x{sector.start:08X}) failed: 0x{res:08X}"
+                                tr(
+                                    "flash.erase_sector_failed",
+                                    addr=sector.start,
+                                    res=res,
+                                )
                             )
                         idx += 1
                 finally:
@@ -312,8 +347,11 @@ class FlashProgrammer:
                     # Never replay completed erases (newly written data could
                     # be lost); reconnect best-effort and surface the error.
                     self._log(
-                        f"擦除扇区已完成，但 UnInit/收尾失败: "
-                        f"{type(exc).__name__}: {exc}"
+                        tr(
+                            "flash.erase_sectors_finalize_failed",
+                            exc_type=type(exc).__name__,
+                            exc=exc,
+                        )
                     )
                     if not self._recover():
                         self._prepared = False
@@ -324,12 +362,18 @@ class FlashProgrammer:
                 if not self._recover():
                     continue
                 self._log(
-                    f"擦除扇区失败，已自动重连，从 0x{sectors[idx].start:08X} 重试 "
-                    f"({failures}/{self.retries}): {type(exc).__name__}: {exc}"
+                    tr(
+                        "flash.erase_sector_resume_retry",
+                        addr=sectors[idx].start,
+                        failures=failures,
+                        retries=self.retries,
+                        exc_type=type(exc).__name__,
+                        exc=exc,
+                    )
                 )
         if last_exc is not None:
             raise last_exc
-        raise FlashAlgoError("EraseSector 失败但未捕获异常")
+        raise FlashAlgoError(tr("flash.erase_sectors_failed_no_exception"))
 
     def program_page(self, addr: int, data: bytes) -> None:
         self.program_pages([(addr, data)])
@@ -342,7 +386,11 @@ class FlashProgrammer:
         for addr, data in chunks:
             if len(data) > self.buffer_size:
                 raise FlashAlgoError(
-                    f"page data {len(data)} exceeds buffer {self.buffer_size}"
+                    tr(
+                        "flash.page_exceeds_buffer",
+                        size=len(data),
+                        buffer_size=self.buffer_size,
+                    )
                 )
         idx = 0
         failures = 0
@@ -362,7 +410,7 @@ class FlashProgrammer:
                         )
                         if res != 0:
                             raise FlashAlgoError(
-                                f"ProgramPage(0x{addr:08X}) failed: 0x{res:08X}"
+                                tr("flash.program_page_failed", addr=addr, res=res)
                             )
                         idx += 1
                 finally:
@@ -376,8 +424,11 @@ class FlashProgrammer:
                     # Replaying them could corrupt already programmed flash,
                     # so reconnect best-effort and surface the error.
                     self._log(
-                        f"编程页已完成，但 UnInit/收尾失败: "
-                        f"{type(exc).__name__}: {exc}"
+                        tr(
+                            "flash.program_pages_finalize_failed",
+                            exc_type=type(exc).__name__,
+                            exc=exc,
+                        )
                     )
                     if not self._recover():
                         self._prepared = False
@@ -391,8 +442,12 @@ class FlashProgrammer:
                 bounds = self._sector_bounds(addr)
                 if bounds is None:
                     self._log(
-                        f"编程 0x{addr:08X} 失败且无法定位扇区，无法安全重试: "
-                        f"{type(exc).__name__}: {exc}"
+                        tr(
+                            "flash.program_sector_unknown",
+                            addr=addr,
+                            exc_type=type(exc).__name__,
+                            exc=exc,
+                        )
                     )
                     break
                 sector_start, sector_end = bounds
@@ -400,15 +455,21 @@ class FlashProgrammer:
                 while rewind > 0 and sector_start <= chunks[rewind - 1][0] < sector_end:
                     rewind -= 1
                 self._log(
-                    f"编程在 0x{addr:08X} 通信失败，已自动重连并擦除扇区 "
-                    f"0x{sector_start:08X} 后重试 ({failures}/{self.retries}): "
-                    f"{type(exc).__name__}: {exc}"
+                    tr(
+                        "flash.program_retry_after_erase",
+                        addr=addr,
+                        sector_start=sector_start,
+                        failures=failures,
+                        retries=self.retries,
+                        exc_type=type(exc).__name__,
+                        exc=exc,
+                    )
                 )
                 self.erase_sector(sector_start)
                 idx = rewind
         if last_exc is not None:
             raise last_exc
-        raise FlashAlgoError("ProgramPage 失败但未捕获异常")
+        raise FlashAlgoError(tr("flash.program_pages_failed_no_exception"))
 
     def verify_page(self, addr: int, data: bytes) -> bool:
         """Read back flash and compare (does not rely on optional Verify symbol)."""
@@ -424,12 +485,20 @@ class FlashProgrammer:
                 if not self._recover():
                     continue
                 self._log(
-                    f"校验读取 0x{addr:08X} 通信失败，已自动重连重试 "
-                    f"({attempt + 1}/{self.retries}): {type(exc).__name__}: {exc}"
+                    tr(
+                        "flash.verify_retry",
+                        addr=addr,
+                        attempt=attempt + 1,
+                        retries=self.retries,
+                        exc_type=type(exc).__name__,
+                        exc=exc,
+                    )
                 )
         if last_exc is not None:
             raise last_exc
-        raise FlashAlgoError(f"校验读取 0x{addr:08X} 失败但未捕获异常")
+        raise FlashAlgoError(
+            tr("flash.verify_failed_no_exception", addr=addr)
+        )
 
     def verify_pages(self, chunks: list[tuple[int, bytes]]) -> bool:
         return all(self.verify_page(addr, data) for addr, data in chunks)

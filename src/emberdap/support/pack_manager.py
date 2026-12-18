@@ -11,6 +11,7 @@ from __future__ import annotations
 import shutil
 from pathlib import Path
 
+from ..i18n import tr
 from ..option_bytes import collect_profile_files
 from .bootstrap import build_pack_database
 from .chip_catalog import PackChipDatabase
@@ -158,7 +159,9 @@ class SupportPackManager:
         """
         source = Path(source)
         if not source.is_file() or source.suffix.lower() != ".pack":
-            raise ValueError(f"不是 CMSIS-Pack 文件: {source.name}")
+            raise ValueError(
+                tr("support.pack_manager.not_cmsis_pack", name=source.name)
+            )
         parsed = parse_pack_source(source)
         dest = write_slim_pack(parsed, self.packs_dir)
         self.invalidate_cache()
@@ -169,18 +172,18 @@ class SupportPackManager:
         path = Path(path)
         candidate = path.parent if path.name == MANIFEST_NAME else path
         if candidate.is_symlink():
-            raise ValueError("只能移除用户支持包目录中的精简支持包")
+            raise ValueError(tr("support.pack_manager.remove_restricted"))
         try:
             resolved = candidate.resolve()
         except OSError:
             resolved = candidate.absolute()
         root = self.packs_dir.resolve()
         if resolved.parent != root or resolved.name in ("", ".", ".."):
-            raise ValueError("只能移除用户支持包目录中的精简支持包")
+            raise ValueError(tr("support.pack_manager.remove_restricted"))
         if not resolved.exists():
             self.invalidate_cache()
             return
         if not resolved.is_dir() or not (resolved / MANIFEST_NAME).is_file():
-            raise ValueError("只能移除用户支持包目录中的精简支持包")
+            raise ValueError(tr("support.pack_manager.remove_restricted"))
         shutil.rmtree(resolved)
         self.invalidate_cache()

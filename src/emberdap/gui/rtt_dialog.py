@@ -16,17 +16,21 @@ from .probe_utils import close_probe_safe
 from .rtt_common import (
     poll_up_channel, read_up_channel, scan_rtt_control_block,
 )
+from .translations import WidgetTranslations
 
 
 class RttDialog(QDialog):
     def __init__(self, parent, chip, probe_id: str, clock: int, port: str):
         super().__init__(parent)
-        self.setWindowTitle(f"RTT 控制台 - {chip.model}")
-        self.resize(760, 520)
+        self._i18n = WidgetTranslations(self)
         self.chip = chip
         self.probe_id = probe_id
         self.clock = clock
         self.port = port
+        self._i18n.bind_window_title(
+            self, "dialog.rtt.window_title", model=chip.model
+        )
+        self.resize(760, 520)
         self.probe: CmsisDapProbe | None = None
         self.target: CortexMTarget | None = None
         self.cb_addr: int | None = None
@@ -34,6 +38,9 @@ class RttDialog(QDialog):
         self.up_size = 0
         self.wr_off = 0
         self.rd_off = 0
+        self._status_key: str | None = "dialog.rtt.status.disconnected"
+        self._status_params: dict[str, object] = {}
+        self._status_text = ""
         self._timer = QTimer(self)
         self._timer.setInterval(120)
         self._timer.timeout.connect(self._poll)
@@ -41,21 +48,26 @@ class RttDialog(QDialog):
 
     def _build(self) -> None:
         v = QVBoxLayout(self)
-        self.lbl_status = QLabel("未连接")
+        self.lbl_status = QLabel()
+        self._i18n.bind_call(self._apply_status)
         v.addWidget(self.lbl_status)
         self.output = QPlainTextEdit()
         self.output.setObjectName("logView")
         self.output.setReadOnly(True)
         v.addWidget(self.output, 1)
         row = QHBoxLayout()
-        self.btn_scan = QPushButton("扫描 RTT 控制块并开始")
+        self.btn_scan = QPushButton()
+        self._i18n.bind_text(self.btn_scan, "dialog.rtt.scan")
         self.btn_scan.clicked.connect(self.start_rtt)
-        self.btn_stop = QPushButton("停止")
+        self.btn_stop = QPushButton()
+        self._i18n.bind_text(self.btn_stop, "dialog.rtt.stop")
         self.btn_stop.setEnabled(False)
         self.btn_stop.clicked.connect(self.stop_rtt)
-        self.btn_clear = QPushButton("清空")
+        self.btn_clear = QPushButton()
+        self._i18n.bind_text(self.btn_clear, "dialog.rtt.clear")
         self.btn_clear.clicked.connect(self.output.clear)
-        self.btn_close = QPushButton("关闭")
+        self.btn_close = QPushButton()
+        self._i18n.bind_text(self.btn_close, "dialog.rtt.close")
         self.btn_close.clicked.connect(self.close)
         row.addWidget(self.btn_scan)
         row.addWidget(self.btn_stop)
@@ -63,6 +75,25 @@ class RttDialog(QDialog):
         row.addStretch(1)
         row.addWidget(self.btn_close)
         v.addLayout(row)
+
+    def _apply_status(self) -> None:
+        if self._status_key is not None:
+            self.lbl_status.setText(
+                self._i18n.tr(self._status_key, **self._status_params)
+            )
+        else:
+            self.lbl_status.setText(self._status_text)
+
+    def _set_status(self, key: str, **params: object) -> None:
+        self._status_key = key
+        self._status_params = params
+        self._apply_status()
+
+    def _set_status_text(self, text: str) -> None:
+        self._status_key = None
+        self._status_params = {}
+        self._status_text = text
+        self._apply_status()
 
     def start_rtt(self) -> None:
         self.cb_addr = None
@@ -73,23 +104,34 @@ class RttDialog(QDialog):
             self.target = CortexMTarget(self.probe)
             ram_start = self.chip.rambase
             ram_size = self.chip.ramsize
-            self.lbl_status.setText("正在扫描 RAM 中的 SEGGER RTT 控制块...")
+            self._set_status("dialog.rtt.status.scanning")
             found = self._scan_control_block(ram_start, ram_size)
             if found is None:
-                self.lbl_status.setText("未找到 RTT 控制块（请确认目标程序已初始化 RTT）")
+                self._set_status("dialog.rtt.status.not_found")
                 self._cleanup_probe()
                 return
             self.cb_addr = found
             self._load_up_channel(0)
-            self.lbl_status.setText(
-                f"RTT 控制块 @ 0x{self.cb_addr:08X}  UP0 buffer=0x{self.up_buffer:08X} size={self.up_size}"
+            self._set_status(
+                "dialog.rtt.status.connected",
+                cb_addr=self.cb_addr,
+                up_buffer=self.up_buffer,
+                up_size=self.up_size,
             )
             self.btn_scan.setEnabled(False)
             self.btn_stop.setEnabled(True)
             self._timer.start()
         except Exception as exc:  # noqa: BLE001
             self._cleanup_probe()
-            QMessageBox.warning(self, "RTT 错误", f"{type(exc).__name__}: {exc}")
+            QMessageBox.warning(
+                self,
+                self._i18n.tr("dialog.rtt.error_title"),
+                self._i18n.tr(
+                    "dialog.rtt.error_message",
+                    error_type=type(exc).__name__,
+                    error=str(exc),
+                ),
+            )
 
     def _scan_control_block(self, start: int, size: int) -> int | None:
         t = self.target
@@ -116,16 +158,31 @@ class RttDialog(QDialog):
                 self.output.moveCursor(QTextCursor.End)
                 self.output.insertPlainText(text)
         except Exception as exc:  # noqa: BLE001
-            self.stop_rtt(f"RTT 轮询错误: {exc}")
+            self._stop("dialog.rtt.status.poll_error", error=str(exc))
 
-    def stop_rtt(self, message: str | bool | None = None) -> None:
-        if not isinstance(message, str) or not message:
-            message = "已停止"
+    def _stop(
+        self,
+        key: str | None = None,
+        *,
+        text: str | None = None,
+        **params: object,
+    ) -> None:
         self._timer.stop()
         self._cleanup_probe()
         self.btn_scan.setEnabled(True)
         self.btn_stop.setEnabled(False)
-        self.lbl_status.setText(message)
+        if key is not None:
+            self._set_status(key, **params)
+        else:
+            self._set_status_text(
+                text or self._i18n.tr("dialog.rtt.status.stopped")
+            )
+
+    def stop_rtt(self, message: str | bool | None = None) -> None:
+        if not isinstance(message, str) or not message:
+            self._stop("dialog.rtt.status.stopped")
+        else:
+            self._stop(text=message)
 
     def _cleanup_probe(self) -> None:
         close_probe_safe(self.probe)

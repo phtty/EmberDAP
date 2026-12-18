@@ -15,6 +15,7 @@ from PySide6.QtWidgets import (
 )
 
 from ..support.pack_manager import SupportPackManager
+from .translations import WidgetTranslations
 
 
 class SupportPacksDialog(QDialog):
@@ -22,28 +23,21 @@ class SupportPacksDialog(QDialog):
 
     def __init__(self, parent, manager: SupportPackManager | None = None):
         super().__init__(parent)
-        self.setWindowTitle("芯片支持包管理")
+        self._i18n = WidgetTranslations(self)
+        self._i18n.bind_window_title(self, "dialog.support_packs.title")
         self.resize(860, 460)
         self.manager = manager or SupportPackManager()
         self.changed = False
         self._busy = False
 
         v = QVBoxLayout(self)
-        intro = QLabel(
-            "支持导入芯片厂商提供的标准 CMSIS-Pack（*.pack）。\n"
-            "导入时仅提取器件/算法元数据与被引用的 FLM 算法文件，以精简格式保存"
-            "（不保留原始 .pack 副本）。\n"
-            "只有匹配当前已注册 Profile/Adapter 的型号会出现在可选器件中；\n"
-            "其他型号会保留在支持包列表中但不会出现在可选器件中，"
-            "可通过依赖注入注册新的 Adapter 与 Profile 扩展支持。"
-        )
+        intro = QLabel()
+        self._i18n.bind_text(intro, "dialog.support_packs.intro")
         intro.setWordWrap(True)
         v.addWidget(intro)
 
         self.table = QTableWidget(0, 5)
-        self.table.setHorizontalHeaderLabels(
-            ["文件名", "支持包名称", "厂商", "版本", "总型号 / 支持型号"]
-        )
+        self._i18n.bind_call(self._retranslate_headers)
         self.table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeToContents)
         self.table.horizontalHeader().setStretchLastSection(True)
         self.table.verticalHeader().setVisible(False)
@@ -58,19 +52,25 @@ class SupportPacksDialog(QDialog):
         v.addWidget(self.status_label)
 
         row = QHBoxLayout()
-        self.btn_import = QPushButton("导入支持包(.pack)...")
+        self.btn_import = QPushButton()
+        self._i18n.bind_text(self.btn_import, "dialog.support_packs.btn.import")
         self.btn_import.clicked.connect(self.import_packs)
-        self.btn_import_dir = QPushButton("导入目录...")
+        self.btn_import_dir = QPushButton()
+        self._i18n.bind_text(self.btn_import_dir, "dialog.support_packs.btn.import_dir")
         self.btn_import_dir.clicked.connect(self.import_directory)
-        self.btn_remove = QPushButton("移除选中")
+        self.btn_remove = QPushButton()
+        self._i18n.bind_text(self.btn_remove, "dialog.support_packs.btn.remove")
         self.btn_remove.clicked.connect(self.remove_selected)
         self.btn_remove.setEnabled(False)
         self.table.itemSelectionChanged.connect(self._update_remove_button)
-        self.btn_open = QPushButton("打开支持包目录")
+        self.btn_open = QPushButton()
+        self._i18n.bind_text(self.btn_open, "dialog.support_packs.btn.open_dir")
         self.btn_open.clicked.connect(self.open_packs_dir)
-        self.btn_refresh = QPushButton("刷新")
+        self.btn_refresh = QPushButton()
+        self._i18n.bind_text(self.btn_refresh, "dialog.support_packs.btn.refresh")
         self.btn_refresh.clicked.connect(self.refresh)
-        self.btn_close = QPushButton("关闭")
+        self.btn_close = QPushButton()
+        self._i18n.bind_text(self.btn_close, "dialog.support_packs.btn.close")
         self.btn_close.clicked.connect(self.accept)
         row.addWidget(self.btn_import)
         row.addWidget(self.btn_import_dir)
@@ -82,10 +82,19 @@ class SupportPacksDialog(QDialog):
         v.addLayout(row)
         self.refresh()
 
+    def _retranslate_headers(self) -> None:
+        self.table.setHorizontalHeaderLabels([
+            self._i18n.tr("dialog.support_packs.col.file_name"),
+            self._i18n.tr("dialog.support_packs.col.pack_name"),
+            self._i18n.tr("dialog.support_packs.col.vendor"),
+            self._i18n.tr("dialog.support_packs.col.version"),
+            self._i18n.tr("dialog.support_packs.col.models"),
+        ])
+
     def refresh(self) -> None:
         if self._busy:
             return
-        with self._busy_guard("正在加载支持包..."):
+        with self._busy_guard(self._i18n.tr("dialog.support_packs.status.loading")):
             self._refresh_contents()
 
     def _refresh_contents(self) -> None:
@@ -95,7 +104,10 @@ class SupportPacksDialog(QDialog):
             files = self.manager.pack_files()
         except Exception as exc:  # noqa: BLE001
             self.table.setRowCount(0)
-            self.status_label.setText(f"读取支持包目录失败: {type(exc).__name__}: {exc}")
+            self.status_label.setText(self._i18n.tr(
+                "dialog.support_packs.status.read_dir_failed",
+                error_type=type(exc).__name__, error=exc,
+            ))
             self._update_remove_button()
             return
         try:
@@ -105,7 +117,10 @@ class SupportPacksDialog(QDialog):
             errors = [f"{Path(p).name}: {e}" for p, e in db.registry.errors]
         except Exception as exc:  # noqa: BLE001
             self.table.setRowCount(0)
-            self.status_label.setText(f"加载支持包失败: {type(exc).__name__}: {exc}")
+            self.status_label.setText(self._i18n.tr(
+                "dialog.support_packs.status.load_failed",
+                error_type=type(exc).__name__, error=exc,
+            ))
             self._update_remove_button()
             return
         rows: list[tuple[Path, dict | None]] = []
@@ -130,17 +145,27 @@ class SupportPacksDialog(QDialog):
                     item.setToolTip(txt)
                 self.table.setItem(r, c, item)
         if not rows:
-            self.status_label.setText(
-                f"尚未导入芯片支持包。请点击“导入支持包(.pack)...”选择 CMSIS-Pack 文件；"
-                f"精简支持包保存在：{self.manager.packs_dir}"
-            )
+            self.status_label.setText(self._i18n.tr(
+                "dialog.support_packs.status.empty", packs_dir=self.manager.packs_dir,
+            ))
         else:
-            msg = (
-                f"已加载 {len(rows)} 个支持包（精简存储），可选器件 {stats['models']} 个"
-                f"（{stats['vendors']} 个厂商 / {stats['series']} 个系列）。"
-            )
             if errors:
-                msg += " 解析失败：" + "; ".join(errors[:3])
+                msg = self._i18n.tr(
+                    "dialog.support_packs.status.loaded_with_errors",
+                    count=len(rows),
+                    models=stats["models"],
+                    vendors=stats["vendors"],
+                    series=stats["series"],
+                    errors="; ".join(errors[:3]),
+                )
+            else:
+                msg = self._i18n.tr(
+                    "dialog.support_packs.status.loaded",
+                    count=len(rows),
+                    models=stats["models"],
+                    vendors=stats["vendors"],
+                    series=stats["series"],
+                )
             self.status_label.setText(msg)
         self._update_remove_button()
 
@@ -200,8 +225,10 @@ class SupportPacksDialog(QDialog):
         if self._busy:
             return
         paths, _ = QFileDialog.getOpenFileNames(
-            self, "选择 CMSIS-Pack 支持包", str(Path.home()),
-            "CMSIS-Pack (*.pack);;所有文件 (*)",
+            self,
+            self._i18n.tr("dialog.support_packs.file_dialog.open_title"),
+            str(Path.home()),
+            self._i18n.tr("dialog.support_packs.file_dialog.filter"),
         )
         if not paths:
             return
@@ -211,20 +238,26 @@ class SupportPacksDialog(QDialog):
         if self._busy:
             return
         directory = QFileDialog.getExistingDirectory(
-            self, "选择包含 .pack 支持包的目录", str(Path.home()),
+            self,
+            self._i18n.tr("dialog.support_packs.file_dialog.dir_title"),
+            str(Path.home()),
         )
         if not directory:
             return
         paths = sorted(Path(directory).glob("*.pack"))
         if not paths:
-            QMessageBox.information(self, "提示", "该目录下没有找到 *.pack 文件。")
+            QMessageBox.information(
+                self,
+                self._i18n.tr("dialog.support_packs.msg.notice_title"),
+                self._i18n.tr("dialog.support_packs.msg.no_pack_files"),
+            )
             return
         self._import_paths(paths)
 
     def _import_paths(self, paths: list[Path]) -> None:
         if self._busy:
             return
-        with self._busy_guard("正在导入支持包..."):
+        with self._busy_guard(self._i18n.tr("dialog.support_packs.status.importing")):
             self._do_import_paths(paths)
 
     def _do_import_paths(self, paths: list[Path]) -> None:
@@ -236,12 +269,20 @@ class SupportPacksDialog(QDialog):
             except Exception as exc:
                 errors.append(f"{src.name}: {exc}")
         if errors:
-            QMessageBox.warning(self, "导入失败", "\n".join(errors))
+            QMessageBox.warning(
+                self,
+                self._i18n.tr("dialog.support_packs.msg.import_failed_title"),
+                "\n".join(errors),
+            )
         if imported:
             try:
                 db = self.manager.database()
             except Exception as exc:  # noqa: BLE001
-                QMessageBox.warning(self, "加载失败", f"{type(exc).__name__}: {exc}")
+                QMessageBox.warning(
+                    self,
+                    self._i18n.tr("dialog.support_packs.msg.load_failed_title"),
+                    f"{type(exc).__name__}: {exc}",
+                )
                 self._refresh_contents()
                 return
             # Only discard files that failed to parse as CMSIS-Packs.  Valid
@@ -257,21 +298,29 @@ class SupportPacksDialog(QDialog):
                 except Exception as exc:  # noqa: BLE001
                     cleanup_errors.append(f"{p.name}: {exc}")
             if bad_imported:
-                detail = "以下文件不是有效的 CMSIS-Pack，已移除：\n" + \
-                    "\n".join(p.name for p in bad_imported)
+                names = "\n".join(p.name for p in bad_imported)
                 if cleanup_errors:
-                    detail += "\n\n以下无效文件移除失败：\n" + "\n".join(cleanup_errors)
+                    detail = self._i18n.tr(
+                        "dialog.support_packs.msg.invalid_removed_cleanup_failed",
+                        names=names,
+                        cleanup_errors="\n".join(cleanup_errors),
+                    )
+                else:
+                    detail = self._i18n.tr(
+                        "dialog.support_packs.msg.invalid_removed", names=names,
+                    )
                 QMessageBox.warning(
-                    self, "部分支持包解析失败",
+                    self,
+                    self._i18n.tr("dialog.support_packs.msg.parse_failed_title"),
                     detail,
                 )
             if good_imported:
                 self.changed = True
                 if db.stats()["models"] == 0:
                     QMessageBox.information(
-                        self, "已导入（暂无适配型号）",
-                        "支持包已保存并可被解析，但其中没有匹配当前内置 Profile/Adapter 的型号。\n"
-                        "当前可选器件仍受已注册适配器范围限制；后续添加对应 Adapter/Profile 即可直接使用。",
+                        self,
+                        self._i18n.tr("dialog.support_packs.msg.imported_no_models_title"),
+                        self._i18n.tr("dialog.support_packs.msg.imported_no_models"),
                     )
         self._refresh_contents()
 
@@ -283,15 +332,20 @@ class SupportPacksDialog(QDialog):
             return
         names = "\n".join(p.name for p in paths)
         if len(paths) > 1:
-            prompt = f"从用户目录移除以下 {len(paths)} 个支持包？\n{names}"
+            prompt = self._i18n.tr(
+                "dialog.support_packs.msg.remove_confirm_multiple",
+                count=len(paths), names=names,
+            )
         else:
-            prompt = f"从用户目录移除支持包？\n{names}"
+            prompt = self._i18n.tr(
+                "dialog.support_packs.msg.remove_confirm_single", names=names,
+            )
         if QMessageBox.question(
-            self, "移除支持包", prompt,
+            self, self._i18n.tr("dialog.support_packs.msg.remove_title"), prompt,
             QMessageBox.Yes | QMessageBox.No, QMessageBox.No,
         ) != QMessageBox.Yes:
             return
-        with self._busy_guard("正在移除支持包..."):
+        with self._busy_guard(self._i18n.tr("dialog.support_packs.status.removing")):
             removed: list[Path] = []
             failures: list[str] = []
             for path in paths:
@@ -302,8 +356,12 @@ class SupportPacksDialog(QDialog):
                     failures.append(f"{path.name}: {exc}")
             if failures:
                 QMessageBox.warning(
-                    self, "移除失败",
-                    "以下支持包移除失败：\n" + "\n".join(failures),
+                    self,
+                    self._i18n.tr("dialog.support_packs.msg.remove_failed_title"),
+                    self._i18n.tr(
+                        "dialog.support_packs.msg.remove_failed",
+                        failures="\n".join(failures),
+                    ),
                 )
             if removed:
                 self.changed = True

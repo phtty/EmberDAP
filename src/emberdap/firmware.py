@@ -11,6 +11,7 @@ from elftools.common.exceptions import ELFError
 from elftools.elf.elffile import ELFFile
 
 from .flm import FlashSector
+from .i18n import tr
 
 
 @dataclass
@@ -79,7 +80,9 @@ class FirmwareImage:
                 elf = ELFFile(fh)
                 machine = str(elf.header.e_machine)
                 if machine not in ("EM_ARM", "40"):
-                    raise ValueError(f"不支持的 ELF 架构: {machine}（仅支持 ARM ELF/AXF）")
+                    raise ValueError(
+                        tr("firmware.unsupported_elf_arch", machine=machine)
+                    )
                 loads: list[tuple[int, int, int]] = []
                 raw_segs: list[Segment] = []
                 for seg in elf.iter_segments():
@@ -96,7 +99,9 @@ class FirmwareImage:
                     if not data:
                         continue
                     if addr < 0 or addr + len(data) > 0x100000000:
-                        raise ValueError(f"ELF 段地址超出 32 位范围: 0x{addr:X}")
+                        raise ValueError(
+                            tr("firmware.elf_segment_out_of_range", addr=addr)
+                        )
                     loads.append((offset, offset + filesz, paddr))
                     raw_segs.append(Segment(addr, data))
 
@@ -131,10 +136,10 @@ class FirmwareImage:
                 if not segs:
                     segs = raw_segs
                 if not segs:
-                    raise ValueError("ELF/AXF 中没有可加载的数据段")
+                    raise ValueError(tr("firmware.elf_no_segments"))
                 return cls(segs)
         except (ELFError, OSError) as exc:
-            raise ValueError(f"无效的 ELF/AXF 文件: {exc}") from exc
+            raise ValueError(tr("firmware.invalid_elf_file", exc=exc)) from exc
 
     @classmethod
     def load(cls, path: Path | str, base: int = 0) -> "FirmwareImage":
@@ -145,7 +150,7 @@ class FirmwareImage:
             return cls.from_bin(path, base)
         if suffix in (".elf", ".axf"):
             return cls.from_elf(path)
-        raise ValueError(f"unsupported firmware format: {suffix}")
+        raise ValueError(tr("firmware.unsupported_format", suffix=suffix))
 
     def save_hex(self, path: Path | str) -> None:
         ih = IntelHex()
@@ -201,13 +206,17 @@ class FirmwareImage:
         earlier data with 0xFF padding).
         """
         if page_size <= 0:
-            raise ValueError(f"page_size must be positive: {page_size}")
+            raise ValueError(
+                tr("firmware.page_size_not_positive", page_size=page_size)
+            )
         pages: dict[int, bytearray] = {}
         for s in sorted(self.segments, key=lambda seg: seg.address):
             if not s.data:
                 continue
             if s.address < 0:
-                raise ValueError(f"negative segment address: {s.address}")
+                raise ValueError(
+                    tr("firmware.negative_segment_address", address=s.address)
+                )
             data = bytes(s.data)
             addr = s.address
             pos = 0

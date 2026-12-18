@@ -12,7 +12,9 @@ from PySide6.QtWidgets import (
 from ..dap import CmsisDapProbe
 from ..flm import FlashAlgo, FlashSector
 from ..firmware import FirmwareImage
+from ..i18n import tr
 from .probe_utils import close_probe_safe, probe_entries
+from .translations import WidgetTranslations
 
 
 class ProbeFlashWorker(QThread):
@@ -50,21 +52,25 @@ class ProbeFlashWorker(QThread):
             display = [FlashSector(s.start + self.delta, s.size) for s in self.algo.sectors]
             needed_disp = self.firmware.sectors_needed(display)
             needed = [FlashSector(s.start - self.delta, s.size) for s in needed_disp]
-            self.log.emit(f"[{self.label}] 擦除 {len(needed)} 个扇区...")
+            self.log.emit(tr(
+                "dialog.multi_flash.log.erase", label=self.label, count=len(needed),
+            ))
             fp.erase_sectors(needed)
             chunks = self.firmware.page_chunks(self.algo.page_size)
-            self.log.emit(f"[{self.label}] 编程 {len(chunks)} 页...")
+            self.log.emit(tr(
+                "dialog.multi_flash.log.program", label=self.label, count=len(chunks),
+            ))
             algo_chunks = [(addr - self.delta, data) for addr, data in chunks]
             fp.program_pages(algo_chunks)
             if not fp.verify_pages(algo_chunks):
-                raise RuntimeError("校验失败")
+                raise RuntimeError(tr("dialog.multi_flash.error.verify_failed"))
             if self.auto_reset:
                 t.reset()
-                self.log.emit(f"[{self.label}] 已复位目标")
+                self.log.emit(tr("dialog.multi_flash.log.reset", label=self.label))
             else:
-                self.log.emit(f"[{self.label}] 未自动复位目标")
+                self.log.emit(tr("dialog.multi_flash.log.no_reset", label=self.label))
             ok = True
-            message = "成功"
+            message = tr("dialog.multi_flash.status.success")
         except Exception as exc:  # noqa: BLE001
             message = f"{type(exc).__name__}: {exc}"
         finally:
@@ -76,7 +82,8 @@ class MultiFlashDialog(QDialog):
     def __init__(self, parent, chip, algo: FlashAlgo | None, firmware: FirmwareImage | None,
                  delta: int, port: str, clock: int, auto_reset: bool = True):
         super().__init__(parent)
-        self.setWindowTitle("量产多路烧录")
+        self._i18n = WidgetTranslations(self)
+        self._i18n.bind_window_title(self, "dialog.multi_flash.title")
         self.resize(900, 640)
         self.chip = chip
         self.algo = algo
@@ -87,22 +94,23 @@ class MultiFlashDialog(QDialog):
         self.auto_reset = auto_reset
         self.workers: list[ProbeFlashWorker] = []
         self._busy = False
+        self._bad_probe_count = 0
         self._build()
         self.refresh_probes()
 
     def _build(self) -> None:
         v = QVBoxLayout(self)
-        info = f"芯片: {self.chip.model}" if self.chip else "芯片: 未选择"
-        fw = f"固件段数: {len(self.firmware.segments)}" if self.firmware else "固件: 未打开"
-        self.lbl_info = QLabel(f"{info}    {fw}    FLM: {self.algo.path.name if self.algo else '—'}")
+        self.lbl_info = QLabel()
+        self._i18n.bind_call(self._retranslate_info)
         v.addWidget(self.lbl_info)
         self.lbl_warning = QLabel()
+        self._i18n.bind_call(self._retranslate_warning)
         self.lbl_warning.setObjectName("warningLabel")
         self.lbl_warning.setWordWrap(True)
         self.lbl_warning.hide()
         v.addWidget(self.lbl_warning)
         self.table = QTableWidget(0, 4)
-        self.table.setHorizontalHeaderLabels(["选择", "探针", "状态", "详情"])
+        self._i18n.bind_call(self._retranslate_headers)
         header = self.table.horizontalHeader()
         header.setSectionResizeMode(QHeaderView.Interactive)
         header.resizeSection(0, 68)
@@ -121,20 +129,71 @@ class MultiFlashDialog(QDialog):
         self.log_view.setMaximumHeight(150)
         v.addWidget(self.log_view, 1)
         row = QHBoxLayout()
-        self.btn_refresh = QPushButton("刷新探针")
+        self.btn_refresh = QPushButton()
+        self._i18n.bind_text(self.btn_refresh, "dialog.multi_flash.btn.refresh_probes")
         self.btn_refresh.clicked.connect(self.refresh_probes)
-        self.btn_all = QPushButton("全选")
+        self.btn_all = QPushButton()
+        self._i18n.bind_text(self.btn_all, "dialog.multi_flash.btn.select_all")
         self.btn_all.clicked.connect(lambda: self._set_all_checked(True))
-        self.btn_none = QPushButton("全不选")
+        self.btn_none = QPushButton()
+        self._i18n.bind_text(self.btn_none, "dialog.multi_flash.btn.select_none")
         self.btn_none.clicked.connect(lambda: self._set_all_checked(False))
-        self.btn_start = QPushButton("开始批量烧录")
+        self.btn_start = QPushButton()
+        self._i18n.bind_text(self.btn_start, "dialog.multi_flash.btn.start")
         self.btn_start.clicked.connect(self.start_batch)
-        self.btn_close = QPushButton("关闭")
+        self.btn_close = QPushButton()
+        self._i18n.bind_text(self.btn_close, "dialog.multi_flash.btn.close")
         self.btn_close.clicked.connect(self.close)
         row.addWidget(self.btn_refresh); row.addWidget(self.btn_all); row.addWidget(self.btn_none)
         row.addStretch(1)
         row.addWidget(self.btn_start); row.addWidget(self.btn_close)
         v.addLayout(row)
+
+    def _retranslate_info(self) -> None:
+        flm = self.algo.path.name if self.algo else "—"
+        if self.chip is not None and self.firmware is not None:
+            text = self._i18n.tr(
+                "dialog.multi_flash.info",
+                chip=self.chip.model,
+                segments=len(self.firmware.segments),
+                flm=flm,
+            )
+        elif self.chip is not None:
+            text = self._i18n.tr(
+                "dialog.multi_flash.info.no_firmware",
+                chip=self.chip.model,
+                flm=flm,
+            )
+        elif self.firmware is not None:
+            text = self._i18n.tr(
+                "dialog.multi_flash.info.no_chip",
+                segments=len(self.firmware.segments),
+                flm=flm,
+            )
+        else:
+            text = self._i18n.tr(
+                "dialog.multi_flash.info.no_chip_no_firmware", flm=flm,
+            )
+        self.lbl_info.setText(text)
+
+    def _retranslate_warning(self) -> None:
+        if self._bad_probe_count > 0:
+            self.lbl_warning.setText(self._i18n.tr(
+                "dialog.multi_flash.warning.duplicate_uids_banner",
+                count=self._bad_probe_count,
+            ))
+            self.lbl_warning.show()
+        else:
+            self.lbl_warning.clear()
+            self.lbl_warning.hide()
+
+    def _retranslate_headers(self) -> None:
+        self.table.setHorizontalHeaderLabels([
+            self._i18n.tr("dialog.multi_flash.col.select"),
+            self._i18n.tr("dialog.multi_flash.col.probe"),
+            self._i18n.tr("dialog.multi_flash.col.status"),
+            self._i18n.tr("dialog.multi_flash.col.detail"),
+        ])
 
     def _set_batch_controls_enabled(self, enabled: bool) -> None:
         for btn in (self.btn_refresh, self.btn_all, self.btn_none,
@@ -146,12 +205,14 @@ class MultiFlashDialog(QDialog):
         if self._busy:
             return
         self.table.setRowCount(0)
-        self.lbl_warning.clear()
-        self.lbl_warning.hide()
+        self._bad_probe_count = 0
+        self._retranslate_warning()
         try:
             devs = CmsisDapProbe.list_devices()
         except Exception as exc:  # noqa: BLE001
-            self.log_view.appendPlainText(f"枚举探针失败: {exc}")
+            self.log_view.appendPlainText(self._i18n.tr(
+                "dialog.multi_flash.log.enumerate_failed", error=exc,
+            ))
             return
         entries = probe_entries(devs)
         for entry in entries:
@@ -162,30 +223,46 @@ class MultiFlashDialog(QDialog):
             check.setFlags(Qt.ItemIsEnabled | Qt.ItemIsSelectable | Qt.ItemIsUserCheckable
                            if selectable else Qt.ItemIsEnabled | Qt.ItemIsSelectable)
             check.setCheckState(Qt.Checked if selectable else Qt.Unchecked)
-            check.setToolTip("选择该探针参与批量烧录" if selectable else entry.reason)
+            check.setToolTip(
+                self._i18n.tr("dialog.multi_flash.tooltip.select_probe")
+                if selectable else entry.reason
+            )
             self.table.setItem(r, 0, check)
-            probe_text = entry.display_name
             if entry.reason:
-                probe_text += f"（{entry.reason}）"
+                probe_text = self._i18n.tr(
+                    "dialog.multi_flash.probe_with_reason",
+                    name=entry.display_name, reason=entry.reason,
+                )
+            else:
+                probe_text = entry.display_name
             probe_item = QTableWidgetItem(probe_text)
             probe_item.setData(Qt.UserRole, entry.uid)
             probe_item.setData(Qt.UserRole + 1, selectable)
             probe_item.setToolTip(probe_text if not entry.reason else f"{probe_text}\n{entry.reason}")
             self.table.setItem(r, 1, probe_item)
-            status_text = "未开始" if selectable else entry.reason
-            detail_text = "" if selectable else "UID 不可用或重复，禁止选择"
+            status_text = (
+                self._i18n.tr("dialog.multi_flash.status.not_started")
+                if selectable else entry.reason
+            )
+            detail_text = "" if selectable else self._i18n.tr(
+                "dialog.multi_flash.detail.uid_unavailable"
+            )
             status_item = QTableWidgetItem(status_text)
             status_item.setToolTip(status_text)
             self.table.setItem(r, 2, status_item)
             detail_item = QTableWidgetItem(detail_text)
             detail_item.setToolTip(detail_text)
             self.table.setItem(r, 3, detail_item)
-        self.log_view.appendPlainText(f"检测到 {len(devs)} 个探针。")
+        self.log_view.appendPlainText(self._i18n.tr(
+            "dialog.multi_flash.log.detected", count=len(devs),
+        ))
         bad = [e for e in entries if e.reason]
         if bad:
-            msg = f"{len(bad)} 个探针因 UID 不可用或重复被禁止选择。"
-            self.lbl_warning.setText("⚠ " + msg)
-            self.lbl_warning.show()
+            self._bad_probe_count = len(bad)
+            msg = self._i18n.tr(
+                "dialog.multi_flash.warning.duplicate_uids", count=len(bad),
+            )
+            self._retranslate_warning()
             self.log_view.appendPlainText(msg)
 
     def _row_selectable(self, row: int) -> bool:
@@ -219,27 +296,45 @@ class MultiFlashDialog(QDialog):
             return None
         segments = getattr(self.firmware, "segments", None)
         if not segments:
-            return "固件没有可烧录的数据段。"
+            return self._i18n.tr("dialog.multi_flash.error.no_segments")
         low = self.algo.start + self.delta
         high = low + self.algo.size
         if self.algo.size <= 0:
-            return "当前 FLM 未提供有效的 Flash 区域大小。"
+            return self._i18n.tr("dialog.multi_flash.error.invalid_flash_size")
         bad = [s for s in segments if s.address < low or s.end > high]
         if not bad:
             return None
-        spans = "、".join(f"0x{s.address:08X}~0x{s.end - 1:08X}" for s in bad[:4])
-        return f"固件数据段超出当前芯片 Flash 范围 0x{low:08X}~0x{high - 1:08X}：{spans}"
+        separator = self._i18n.tr("dialog.multi_flash.list_separator")
+        spans = separator.join(
+            f"0x{s.address:08X}~0x{s.end - 1:08X}" for s in bad[:4]
+        )
+        return self._i18n.tr(
+            "dialog.multi_flash.error.firmware_out_of_range",
+            low=low, high=high - 1, spans=spans,
+        )
 
     def start_batch(self) -> None:
         if self._busy:
-            QMessageBox.information(self, "提示", "批量烧录正在执行中。")
+            QMessageBox.information(
+                self,
+                self._i18n.tr("dialog.multi_flash.msg.notice_title"),
+                self._i18n.tr("dialog.multi_flash.msg.busy"),
+            )
             return
         if self.algo is None or self.firmware is None or self.chip is None:
-            QMessageBox.information(self, "提示", "需要先选择芯片、可用 FLM 并打开固件。")
+            QMessageBox.information(
+                self,
+                self._i18n.tr("dialog.multi_flash.msg.notice_title"),
+                self._i18n.tr("dialog.multi_flash.msg.requirements"),
+            )
             return
         error = self._firmware_range_error()
         if error is not None:
-            QMessageBox.warning(self, "固件范围错误", error)
+            QMessageBox.warning(
+                self,
+                self._i18n.tr("dialog.multi_flash.msg.firmware_range_title"),
+                error,
+            )
             return
         selected: list[tuple[int, str, str]] = []
         seen_uids: set[str] = set()
@@ -259,18 +354,25 @@ class MultiFlashDialog(QDialog):
             seen_uids.add(uid)
             selected.append((r, uid, label))
         if not selected:
-            QMessageBox.information(self, "提示", "未选中任何可用探针。")
+            QMessageBox.information(
+                self,
+                self._i18n.tr("dialog.multi_flash.msg.notice_title"),
+                self._i18n.tr("dialog.multi_flash.msg.no_probe_selected"),
+            )
             return
         if QMessageBox.question(
-            self, "确认",
-            "确认对选中的多个探针并行执行擦除、编程、校验？目标 Flash 将被改写且不可撤销。",
+            self,
+            self._i18n.tr("dialog.multi_flash.msg.confirm_title"),
+            self._i18n.tr("dialog.multi_flash.msg.confirm_flash"),
             QMessageBox.Yes | QMessageBox.No, QMessageBox.No,
         ) != QMessageBox.Yes:
             return
         self._busy = True
         self._set_batch_controls_enabled(False)
         for r, _uid, _label in selected:
-            self._set_row_status(r, "排队中", "")
+            self._set_row_status(
+                r, self._i18n.tr("dialog.multi_flash.status.queued"), "",
+            )
         for r, uid, label in selected:
             w = ProbeFlashWorker(uid, label, self.chip, self.algo, self.firmware, self.delta,
                                  self.port, self.clock, auto_reset=self.auto_reset, row=r)
@@ -278,18 +380,26 @@ class MultiFlashDialog(QDialog):
             w.done.connect(self._on_worker_done)
             w.finished.connect(self._on_worker_finished)
             self.workers.append(w)
-            self._set_row_status(r, "烧录中", "")
+            self._set_row_status(
+                r, self._i18n.tr("dialog.multi_flash.status.flashing"), "",
+            )
             w.start()
 
     def _on_worker_done(self, row: int, ok: bool, msg: str) -> None:
-        status = "成功" if ok else "失败"
+        status = self._i18n.tr(
+            "dialog.multi_flash.status.success" if ok
+            else "dialog.multi_flash.status.failed"
+        )
         self._set_row_status(row, status, msg)
         label = ""
         item = self.table.item(row, 1) if 0 <= row < self.table.rowCount() else None
         if item is not None:
             label = item.text()
         prefix = f"[{label}] " if label else ""
-        self.log_view.appendPlainText(f"{prefix}{status}: {msg}")
+        self.log_view.appendPlainText(self._i18n.tr(
+            "dialog.multi_flash.log.result",
+            prefix=prefix, status=status, message=msg,
+        ))
 
     def _on_worker_finished(self) -> None:
         worker = self.sender()
@@ -302,14 +412,20 @@ class MultiFlashDialog(QDialog):
         if not self.workers:
             self._busy = False
             self._set_batch_controls_enabled(True)
-            self.log_view.appendPlainText("批量烧录结束。")
+            self.log_view.appendPlainText(self._i18n.tr(
+                "dialog.multi_flash.log.batch_finished"
+            ))
+
+    def _show_running_warning(self) -> None:
+        QMessageBox.information(
+            self,
+            self._i18n.tr("dialog.multi_flash.msg.running_title"),
+            self._i18n.tr("dialog.multi_flash.msg.running_close"),
+        )
 
     def closeEvent(self, event) -> None:  # noqa: N802
         if self._is_running():
-            QMessageBox.information(
-                self, "批量烧录进行中",
-                "仍有烧录任务在进行，请等待任务完成后再关闭窗口。",
-            )
+            self._show_running_warning()
             event.ignore()
             return
         super().closeEvent(event)
@@ -319,18 +435,12 @@ class MultiFlashDialog(QDialog):
 
     def reject(self) -> None:
         if self._is_running():
-            QMessageBox.information(
-                self, "批量烧录进行中",
-                "仍有烧录任务在进行，请等待任务完成后再关闭窗口。",
-            )
+            self._show_running_warning()
             return
         super().reject()
 
     def done(self, result: int) -> None:
         if self._is_running():
-            QMessageBox.information(
-                self, "批量烧录进行中",
-                "仍有烧录任务在进行，请等待任务完成后再关闭窗口。",
-            )
+            self._show_running_warning()
             return
         super().done(result)

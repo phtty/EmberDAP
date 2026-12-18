@@ -11,6 +11,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
+from ..i18n import tr
 from .interfaces import LoadedPack
 from .pack_store import (
     FLM_DIR_NAME,
@@ -76,7 +77,9 @@ class CmsisPackLoader(SlimPackLoader):
         if super().can_load(source):
             return super().load(source, cache_dir)
         if not (source.is_file() and source.suffix.lower() == ".pack"):
-            raise ValueError(f"不支持的芯片支持包: {source}")
+            raise ValueError(
+                tr("support.cmsis_pack.unsupported_pack", source=source)
+            )
         parsed = parse_pack_source(source)
         cache_root = Path(cache_dir)
         pack_key = (

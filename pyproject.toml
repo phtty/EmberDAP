@@ -52,3 +52,4 @@ where = ["src"]
 "share/emberdap/profiles/GigaDevice/GD32H7" = [
   "profiles/GigaDevice/GD32H7/*.json",
 ]
+"share/emberdap/lang" = ["assets/lang/*.json"]

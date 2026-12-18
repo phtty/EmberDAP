@@ -6,6 +6,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any
 
+from ..i18n import tr
+
 
 def safe_unique_id(dev: Any) -> str:
     """Read a probe UID without letting a transport failure abort enumeration."""
@@ -66,9 +68,9 @@ def probe_entries(devices: list[Any]) -> list[ProbeEntry]:
     entries: list[ProbeEntry] = []
     for name, uid in raw:
         if not uid:
-            reason = "UID 不可用"
+            reason = tr("probe.reason.uid_unavailable")
         elif counts.get(uid, 0) > 1:
-            reason = "UID 重复"
+            reason = tr("probe.reason.uid_duplicate")
         else:
             reason = ""
         entries.append(ProbeEntry(name=name, uid=uid, reason=reason))

@@ -87,6 +87,7 @@ class OptionBytesDialog(QDialog):
         header.resizeSection(0, 180)
         header.resizeSection(3, 220)
         self.table.verticalHeader().setVisible(False)
+        self.table.setShowGrid(True)
         self.table.setSelectionBehavior(QAbstractItemView.SelectRows)
         v.addWidget(self.table, 1)
         self.detail = QPlainTextEdit()

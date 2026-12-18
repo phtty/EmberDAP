@@ -175,13 +175,15 @@ QListWidget#searchPopup::item { padding: 5px 8px; border-radius: 4px; }
 QListWidget#searchPopup::item:selected { background: #e8f1fd; color: #1d4ed8; }
 QListWidget#searchPopup::item:hover { background: #f3f8ff; }
 
-QTableWidget { gridline-color: #e8eef6; alternate-background-color: #f8fbff; border-radius: 8px; }
+QTableWidget { gridline-color: #d5e2f1; alternate-background-color: #f8fbff; border-radius: 8px; }
 QTableWidget::item { padding: 4px 6px; }
 QTableWidget::item:selected { background: #e8f1fd; color: #1d4ed8; }
 QHeaderView::section {
-    background: #eef5fd; color: #1e3a5f; border: none; border-bottom: 1px solid #dbe4ef;
+    background: #eef5fd; color: #1e3a5f; border: none;
+    border-bottom: 1px solid #dbe4ef; border-right: 1px solid #c7d8ec;
     padding: 7px 8px; font-weight: 600;
 }
+QHeaderView::section:last { border-right: none; }
 QTableCornerButton::section { background: #eef5fd; border: none; }
 
 QPushButton {
@@ -341,13 +343,15 @@ QListWidget#searchPopup::item { padding: 5px 8px; border-radius: 4px; }
 QListWidget#searchPopup::item:selected { background: #3d2a17; color: #ffb04d; }
 QListWidget#searchPopup::item:hover { background: #2e251c; }
 
-QTableWidget { gridline-color: #33281e; alternate-background-color: #1b1713; border-radius: 8px; }
+QTableWidget { gridline-color: #453428; alternate-background-color: #1b1713; border-radius: 8px; }
 QTableWidget::item { padding: 4px 6px; }
 QTableWidget::item:selected { background: #3d2a17; color: #ffb04d; }
 QHeaderView::section {
-    background: #261e16; color: #ffb866; border: none; border-bottom: 1px solid #3d2f22;
+    background: #261e16; color: #ffb866; border: none;
+    border-bottom: 1px solid #3d2f22; border-right: 1px solid #5a4029;
     padding: 7px 8px; font-weight: 600;
 }
+QHeaderView::section:last { border-right: none; }
 QTableCornerButton::section { background: #261e16; border: none; }
 
 QPushButton {

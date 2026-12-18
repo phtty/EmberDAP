@@ -31,7 +31,7 @@ TRIM_PATHS = [
     "_internal/PySide6/Qt6Pdf.dll",
     "_internal/PySide6/Qt6OpenGL.dll",
     "_internal/PySide6/Qt6Network.dll",
-    "_internal/PySide6/Qt6Svg.dll",
+    # QtSvg is required: the application logo/favicon is rendered from SVG.
     "_internal/PySide6/Qt6VirtualKeyboard.dll",
     "_internal/PySide6/QtNetwork.pyd",
     # Qt translations (~7 MB): UI strings are Chinese/English in source.
@@ -100,6 +100,9 @@ def main() -> int:
         "--exclude-module", "cmsis_pack_manager",
         str(ENTRY),
     ]
+    icon = assets / "branding" / "logo.ico"
+    if sys.platform == "win32" and icon.is_file():
+        cmd[cmd.index(str(ENTRY)):cmd.index(str(ENTRY))] = ["--icon", str(icon)]
     print("running:", " ".join(cmd))
     rc = subprocess.call(cmd, cwd=str(ROOT))
     if rc == 0:

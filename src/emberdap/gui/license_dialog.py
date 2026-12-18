@@ -6,11 +6,13 @@ from __future__ import annotations
 import sys
 from pathlib import Path
 
+from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
     QDialog, QVBoxLayout, QHBoxLayout, QLabel, QPlainTextEdit, QPushButton,
 )
 
 from ..branding import APP_NAME, APP_VERSION
+from .logo import make_app_icon
 
 
 def _candidate_roots(assets_dir=None) -> list[Path]:
@@ -47,6 +49,7 @@ class LicenseDialog(QDialog):
         super().__init__(parent)
         self.assets_dir = assets_dir
         self.setWindowTitle(f"开源许可 - {APP_NAME}")
+        self.setWindowIcon(make_app_icon())
         self.resize(820, 600)
         self._showing_gpl = False
 
@@ -57,7 +60,16 @@ class LicenseDialog(QDialog):
             f"{APP_NAME} {APP_VERSION} —— 自由软件，依据 GNU GPL v3（GPL-3.0-only）发布"
         )
         self.lbl_head.setObjectName("cardTitle")
-        root.addWidget(self.lbl_head)
+        head_row = QHBoxLayout()
+        head_row.setSpacing(10)
+        logo = QLabel()
+        logo.setObjectName("licenseLogo")
+        logo.setFixedSize(36, 36)
+        logo.setAlignment(Qt.AlignCenter)
+        logo.setPixmap(make_app_icon().pixmap(32, 32))
+        head_row.addWidget(logo)
+        head_row.addWidget(self.lbl_head, 1)
+        root.addLayout(head_row)
 
         self.text = QPlainTextEdit()
         self.text.setObjectName("licenseView")

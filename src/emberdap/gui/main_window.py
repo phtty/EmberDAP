@@ -25,6 +25,7 @@ from ..firmware import FirmwareImage, Segment
 from ..dap import CmsisDapProbe
 from .theme import get_qss
 from .icons import make_icon, set_icon_color
+from .logo import logo_pixmap, make_app_icon
 from .hex_view import HexDocument, HexViewWidget
 from ..branding import APP_NAME, APP_SUBTITLE, APP_TITLE, APP_VERSION
 
@@ -91,7 +92,7 @@ class MainWindow(QMainWindow):
         self._worker: TaskWorker | None = None
         self.settings = QSettings(APP_NAME, APP_NAME)
         self.setWindowTitle(APP_TITLE)
-        self.setWindowIcon(make_icon("flash"))
+        self.setWindowIcon(make_app_icon())
         self.resize(1360, 860)
         self.setMinimumSize(940, 560)
         screen = QApplication.primaryScreen()
@@ -256,6 +257,12 @@ class MainWindow(QMainWindow):
         hl = QHBoxLayout(header)
         hl.setContentsMargins(4, 2, 4, 2)
         hl.setSpacing(10)
+        self.logo_label = QLabel()
+        self.logo_label.setObjectName("appLogo")
+        self.logo_label.setFixedSize(34, 34)
+        self.logo_label.setAlignment(Qt.AlignCenter)
+        self.logo_label.setToolTip(APP_NAME)
+        hl.addWidget(self.logo_label)
         lbl_title = QLabel(APP_NAME)
         lbl_title.setObjectName("appTitle")
         lbl_sub = QLabel(f"{APP_SUBTITLE} · Windows / Linux")
@@ -1561,7 +1568,11 @@ class MainWindow(QMainWindow):
             app.setStyleSheet(qss)
         else:
             self.setStyleSheet(qss)
-        self.setWindowIcon(make_icon("flash"))
+        self.setWindowIcon(make_app_icon())
+        if hasattr(self, "logo_label"):
+            dpr = float(self.devicePixelRatioF() or 1.0)
+            tint = "#ff9f2e" if dark else "#1d4ed8"
+            self.logo_label.setPixmap(logo_pixmap(32, tint, dpr))
         for act in self.findChildren(QAction):
             name = act.property("icon_name")
             if name:
@@ -1603,6 +1614,7 @@ class MainWindow(QMainWindow):
 def run_gui(argv: list[str] | None = None, assets_dir: str | Path | None = None) -> int:
     app = QApplication(argv or sys.argv)
     app.setStyle("Fusion")
+    app.setWindowIcon(make_app_icon())
     app.setFont(QFont("Microsoft YaHei UI", 9))
     win = MainWindow(assets_dir)
     win.show()

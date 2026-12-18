@@ -52,7 +52,12 @@ EmberDAP/
 ├── scripts/
 │   ├── build.py                # PyInstaller 打包脚本
 │   └── entry_gui.py            # 打包入口
-├── profiles/                   # 侧载选项字节 Profile
+├── profiles/                   # 侧载选项字节 Profile（按厂商/系列分组）
+│   ├── _template.jsonc         # Schema v2 JSONC 模板（含完整中文注释与用例）
+│   ├── README.md               # 目录、pack 对应关系、模板用法与兼容别名
+│   ├── STMicroelectronics/     # STM32F4（8 个）、STM32H7
+│   ├── ArteryTek/              # AT32F435_437、AT32F45x
+│   └── GigaDevice/             # GD32H7
 ├── packs/                      # 官方 CMSIS-Pack 支持包（不纳入 git）
 ├── logo.png                    # 软件 logo 素材
 ├── packaging/99-emberdap.rules # Linux udev 规则
@@ -137,7 +142,23 @@ Windows 下 CMSIS-DAP v2 探针需要 WinUSB 驱动（DAPLink/官方工具通常
   ADIv5.2 DORMANT-to-SWD 切换序列，兼容 GD32H7 等 Cortex-M7 器件
 - 入口：**设置 → 芯片支持包(&P)...**，支持导入/移除 `.pack`；支持包保存在
   `%LOCALAPPDATA%\EmberDAP\packs`（Linux 为 `~/.config/emberdap/packs`）
-- 侧载 Profile 位于 `profiles/`，描述选项字节字段、布局、匹配规则、UID/AP
+- 侧载 Profile 位于 `profiles/`，按 **厂商/系列** 分组（`STMicroelectronics/STM32F4`、
+  `STMicroelectronics/STM32H7`、`ArteryTek/AT32F435_437`、`ArteryTek/AT32F45x`、
+  `GigaDevice/GD32H7`），描述选项字节字段、布局、匹配规则、UID/AP 及对应 CMSIS-Pack
+  （`packs`）；目录与 pack 对应关系见 [`profiles/README.md`](profiles/README.md)
+- Profile 已升级到 **Schema v2**：顶层使用 `schema_version: 2`、`id`、`packs`、
+  `match`（`vendors`/`families`/`models`）、`uid`（`address`/`length_bytes`）；
+  `option_bytes` 使用 `description`/`width_bits`/`offset`/`stores_complement`/
+  `reserved`，字段使用 `type`（`enum`/`bool`/`integer`）、`bit_range`、`choices`；
+  `memory_mapped` 使用 `base_address`/`size_bytes`/`program_method`（`direct`/`flm`）/
+  `write_width_bytes`/`write_scope`/`skip_ff_chunks`/`before_programming`/
+  `after_programming`；`register_sequence` 的 `words` 使用 `read_address`/`write_address`/
+  `write_mask`，步骤使用 `when_expression`/`when_register`/`timeout_seconds`/`duration_ms`/
+  `write_word.word_index` 等规范名。加载器同时兼容旧字段/旧值别名（用户目录旧 Profile
+  可直接加载），详见 [`docs/support-packs.md`](docs/support-packs.md)
+- Schema v2 模板位于 `profiles/_template.jsonc`（JSONC，支持 `//` 与 `/* */` 注释；
+  `_` 前缀模板不会被加载），覆盖全部规范参数、所有步骤 op、两类守卫及常见用例；
+  加载器递归扫描 `.json`/`.jsonc` 并跳过 `_`/`.` 开头的模板/隐藏文件
 - 支持包只提供芯片厂商官方器件/内存/FLM/SVD；程序源码仓库不携带厂商 Pack
 - 未导入支持包时仍回退到 `assets/` 参考数据，便于与旧实现对照
 - 新增芯片只需新增 Adapter 并在 `bootstrap.py` 注册 + 添加 Profile JSON，
@@ -146,7 +167,8 @@ Windows 下 CMSIS-DAP v2 探针需要 WinUSB 驱动（DAPLink/官方工具通常
 选项字节适配状态：STM32H7、AT32F455、AT32F435/437、GD32H7 已通过对应开发板
 实机只读与同值写入/回读校验，STM32F4 沿用已验证流程并在新架构下完成实机回读对比。
 AT32F435/437 的 USD 仅支持 16 位半字编程，硬件自动生成反码字节，Profile 使用
-`write_unit: 2` 并跳过擦除态半字，保证原始 USD 字节不变。
+`write_width_bytes: 2`、`write_scope: "option_bytes"` 与 `skip_ff_chunks: true`，
+保证原始 USD 字节不变。
 
 AT32F437ZMT7（4 MB）已完成主 Flash 全流程验证：整片读取/备份、扇区擦除/
 编程/校验/恢复、`EraseChip` 全片擦除验证，以及 4 MB 全量备份回写恢复（全片

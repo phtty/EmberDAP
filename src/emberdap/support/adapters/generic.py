@@ -321,9 +321,9 @@ class StepContext:
         raise SafeExprError(f"表达式结果不是整数: {value!r} -> {resolved!r}")
 
     def check_expr_conditions(self, step: dict[str, Any]) -> bool:
-        if "when_expr" in step and not bool(self.eval(str(step["when_expr"]))):
+        if "when_expression" in step and not bool(self.eval(str(step["when_expression"]))):
             return False
-        if "unless_expr" in step and bool(self.eval(str(step["unless_expr"]))):
+        if "unless_expression" in step and bool(self.eval(str(step["unless_expression"]))):
             return False
         return True
 
@@ -358,12 +358,12 @@ def run_steps(steps: list[dict[str, Any]] | None, ctx: StepContext,
             raise RuntimeError("Profile 操作步骤数超过限制（可能循环过多）")
         if not ctx.check_expr_conditions(step):
             continue
-        if "when" in step and not _condition_ok(ctx, step["when"]):
+        if "when_register" in step and not _condition_ok(ctx, step["when_register"]):
             continue
-        if "unless" in step and _condition_ok(ctx, step["unless"]):
+        if "unless_register" in step and _condition_ok(ctx, step["unless_register"]):
             continue
         op = str(step.get("op") or "").lower()
-        addr = ctx.resolve_int(step.get("address", step.get("addr")), 0)
+        addr = ctx.resolve_int(step.get("address"), 0)
         if op == "nop":
             continue
         if op == "fail":
@@ -373,8 +373,8 @@ def run_steps(steps: list[dict[str, Any]] | None, ctx: StepContext,
             if not name.isidentifier() or name.startswith("_") or name in _base_env(
                     target, ctx.profile, ctx.chip):
                 raise SafeExprError(f"无效或保留的变量名: {name!r}")
-            if "value_expr" in step:
-                value = ctx.eval(str(step["value_expr"]))
+            if "value_expression" in step:
+                value = ctx.eval(str(step["value_expression"]))
             else:
                 value = ctx.resolve_any(step.get("value", 0))
             ctx.variables[name] = value
@@ -388,24 +388,24 @@ def run_steps(steps: list[dict[str, Any]] | None, ctx: StepContext,
             continue
         if op == "if":
             ok = True
-            if "when_expr" in step:
-                ok = bool(ctx.eval(str(step["when_expr"])))
-            elif "when" in step:
-                ok = _condition_ok(ctx, step["when"])
-            if "unless_expr" in step and bool(ctx.eval(str(step["unless_expr"]))):
+            if "when_expression" in step:
+                ok = bool(ctx.eval(str(step["when_expression"])))
+            elif "when_register" in step:
+                ok = _condition_ok(ctx, step["when_register"])
+            if "unless_expression" in step and bool(ctx.eval(str(step["unless_expression"]))):
                 ok = False
-            elif "unless" in step and _condition_ok(ctx, step["unless"]):
+            elif "unless_register" in step and _condition_ok(ctx, step["unless_register"]):
                 ok = False
             run_steps(step.get("then") if ok else step.get("else"), ctx, default_timeout)
             continue
         if op in ("repeat", "for_each"):
             if op == "repeat":
-                count = ctx.resolve_int(step.get("count", step.get("times", 0)), 0)
+                count = ctx.resolve_int(step.get("count", 0), 0)
                 if count < 0 or count > 1024:
                     raise SafeExprError("repeat 次数必须在 0..1024 之间")
                 items = list(range(count))
             else:
-                raw_items = step.get("items_expr", step.get("items", []))
+                raw_items = step.get("items", [])
                 if isinstance(raw_items, str) and raw_items.strip().startswith("="):
                     items = ctx.eval(raw_items.strip()[1:].strip())
                 elif isinstance(raw_items, str):
@@ -425,17 +425,17 @@ def run_steps(steps: list[dict[str, Any]] | None, ctx: StepContext,
                     ctx.variables[str(idx_var)] = i
                 run_steps(step.get("body"), ctx, default_timeout)
             continue
-        if op in ("write", "write_register"):
+        if op == "write":
             target.write_memory(addr, ctx.resolve_int(step.get("value")) & 0xFFFFFFFF)
         elif op == "write_word":
-            wi = int(step.get("index", 0))
+            wi = int(step.get("word_index", 0))
             word_cfg = ctx.registers[wi] if 0 <= wi < len(ctx.registers) else {}
             if word_cfg.get("skip"):
                 continue
-            write_addr = ctx.resolve_int(step.get("address", word_cfg.get("write")), 0)
+            write_addr = ctx.resolve_int(step.get("address", word_cfg.get("write_address")), 0)
             if not write_addr:
                 continue
-            mask = ctx.resolve_int(step.get("mask", word_cfg.get("mask", "0xFFFFFFFF")),
+            mask = ctx.resolve_int(step.get("mask", word_cfg.get("write_mask", "0xFFFFFFFF")),
                                    0xFFFFFFFF) & 0xFFFFFFFF
             val = (ctx.new_words[wi] if 0 <= wi < len(ctx.new_words) else 0) & mask
             if step.get("preserve"):
@@ -443,20 +443,20 @@ def run_steps(steps: list[dict[str, Any]] | None, ctx: StepContext,
                 val = (cur & ~mask & 0xFFFFFFFF) | val
             target.write_memory(write_addr, val & 0xFFFFFFFF)
         elif op == "set_bits":
-            bits = ctx.resolve_int(step.get("bits", step.get("mask")))
+            bits = ctx.resolve_int(step.get("bits"))
             target.write_memory(addr, (target.read_memory(addr) | bits) & 0xFFFFFFFF)
         elif op == "clear_bits":
-            bits = ctx.resolve_int(step.get("bits", step.get("mask")))
+            bits = ctx.resolve_int(step.get("bits"))
             target.write_memory(addr, target.read_memory(addr) & ~bits & 0xFFFFFFFF)
         elif op == "wait_until":
             mask = ctx.resolve_int(step.get("mask"), 0xFFFFFFFF) & 0xFFFFFFFF
             expect = ctx.resolve_int(step.get("value")) & mask
-            timeout = float(step.get("timeout", default_timeout))
+            timeout = float(step.get("timeout_seconds", default_timeout))
             msg = str(step.get("message") or f"等待寄存器 0x{addr:08X} 超时")
             wait_until(lambda: (target.read_memory(addr) & mask) == expect,
                        timeout=timeout, what=msg)
-        elif op in ("delay", "delay_ms"):
-            ms = float(ctx.resolve_int(step.get("ms", step.get("value", 0)), 0))
+        elif op == "delay":
+            ms = float(ctx.resolve_int(step.get("duration_ms", 0), 0))
             if ms > 0:
                 time.sleep(ms / 1000.0)
         elif op == "check":
@@ -491,10 +491,10 @@ def run_guards(target: OptionByteTransport, profile: OptionConfig,
     for guard in guards or []:
         if not isinstance(guard, dict):
             continue
-        gtype = str(guard.get("type") or "field").lower()
+        gkind = str(guard.get("kind") or "field").lower()
         message = str(guard.get("message") or "Profile 安全检查拒绝写入选项字节")
-        if gtype in ("field", "option_field"):
-            name = str(guard.get("field") or guard.get("name") or "")
+        if gkind == "field":
+            name = str(guard.get("field") or "")
             values = {_int(v) for v in (guard.get("values") or [])}
             source = str(guard.get("source") or "both").lower()
             decoded_sets: list[list[dict[str, int]]] = []
@@ -506,14 +506,14 @@ def run_guards(target: OptionByteTransport, profile: OptionConfig,
                 for item in decoded:
                     if name in item and item[name] in values:
                         raise RuntimeError(message)
-        elif gtype in ("register_bits", "register"):
+        elif gkind == "register_bits":
             addr = _int(guard.get("address"))
             mask = _int(guard.get("mask"), 0xFFFFFFFF)
             value = _int(guard.get("value"))
             if (target.read_memory(addr) & mask) == (value & mask):
                 raise RuntimeError(message)
         else:
-            raise ValueError(f"unsupported profile guard type: {gtype!r}")
+            raise ValueError(f"unsupported profile guard kind: {gkind!r}")
 
 
 # ---------------------------------------------------------------------------
@@ -535,8 +535,8 @@ def _layout_offsets(profile: OptionConfig) -> list[int]:
 
 
 def _memory_storage_size(profile: OptionConfig, config: dict[str, Any]) -> int:
-    if config.get("size") is not None:
-        return _int(config.get("size"))
+    if config.get("size_bytes") is not None:
+        return _int(config.get("size_bytes"))
     if profile.mask:
         return len(profile.mask)
     end = 0
@@ -589,7 +589,7 @@ class GenericMemoryOptionAdapter(BaseOptionByteAdapter):
         return cfg if isinstance(cfg, dict) else {}
 
     def _base(self, profile: OptionConfig, cfg: dict[str, Any]) -> int:
-        return _int(cfg.get("base")) or profile.address
+        return _int(cfg.get("base_address")) or profile.address
 
     def read(self, target: OptionByteTransport, chip: ChipInfo,
              profile: OptionConfig) -> OptionByteResult:
@@ -598,7 +598,7 @@ class GenericMemoryOptionAdapter(BaseOptionByteAdapter):
         size = _memory_storage_size(profile, cfg)
         raw = target.read_memory_block8(base, size)
         words = _logical_words(profile, raw)
-        detail = str(cfg.get("read_source") or f"读取来源: 内存映射 @ 0x{base:08X}")
+        detail = str(cfg.get("read_source_label") or f"读取来源: 内存映射 @ 0x{base:08X}")
         return OptionByteResult(words=words, raw=raw, detail=detail)
 
     def write(self, target: OptionByteTransport, chip: ChipInfo,
@@ -621,7 +621,7 @@ class GenericMemoryOptionAdapter(BaseOptionByteAdapter):
         image = bytearray(old_raw)
         _apply_words(profile, image, words)
 
-        mode = str(cfg.get("write_mode") or "direct").lower()
+        mode = str(cfg.get("program_method") or "direct").lower()
         steps = cfg.get("steps") if isinstance(cfg.get("steps"), dict) else {}
         ctx = StepContext(
             target=target, profile=profile, chip=chip,
@@ -640,7 +640,7 @@ class GenericMemoryOptionAdapter(BaseOptionByteAdapter):
 
             algo = parse_flm(flm_path)
             fp = FlashProgrammer(target, algo, rambase=chip.rambase, ramsize=chip.ramsize)
-            if cfg.get("erase_via_flm", True):
+            if cfg.get("erase_with_flm", True):
                 fp.erase_sectors(algo.sectors)
             data = bytes(image)
             page_size = max(1, algo.page_size or len(data))
@@ -649,11 +649,11 @@ class GenericMemoryOptionAdapter(BaseOptionByteAdapter):
                 fp.program_page(base + off, chunk)
         else:
             run_steps(steps.get("erase"), ctx)
-            run_steps(steps.get("program_before"), ctx)
-            unit = int(cfg.get("write_unit", 4))
+            run_steps(steps.get("before_programming"), ctx)
+            unit = int(cfg.get("write_width_bytes", 4))
             if unit not in (1, 2, 4):
-                raise ValueError(f"unsupported memory_mapped write_unit: {unit}")
-            if cfg.get("write_offsets", "option_offsets") == "all":
+                raise ValueError(f"unsupported memory_mapped write_width_bytes: {unit}")
+            if cfg.get("write_scope", "option_bytes") == "all":
                 chunk_offsets = list(range(0, size, unit))
             else:
                 chunk_set: set[int] = set()
@@ -666,7 +666,7 @@ class GenericMemoryOptionAdapter(BaseOptionByteAdapter):
                 chunk_offsets = sorted(chunk_set)
             for wo in chunk_offsets:
                 chunk = image[wo:wo + unit].ljust(unit, b"\xff")
-                if cfg.get("skip_chunk_if_ff") and all(b == 0xFF for b in chunk):
+                if cfg.get("skip_ff_chunks") and all(b == 0xFF for b in chunk):
                     continue
                 val = int.from_bytes(chunk, "little")
                 addr = base + wo
@@ -682,17 +682,17 @@ class GenericMemoryOptionAdapter(BaseOptionByteAdapter):
                     new_word = (cur & ~field_mask & 0xFFFFFFFF) | (val << shift)
                     target.write_memory(word_addr, new_word & 0xFFFFFFFF)
                 run_steps(steps.get("after_each_write"), ctx)
-            run_steps(steps.get("program_after"), ctx)
+            run_steps(steps.get("after_programming"), ctx)
         run_steps(steps.get("lock"), ctx)
 
-        if reset_after and cfg.get("reset", True):
+        if reset_after and cfg.get("reset_after_write", True):
             target.reset()
             delay_ms = float(cfg.get("reset_delay_ms", 100))
             if delay_ms > 0:
                 time.sleep(delay_ms / 1000.0)
         expected = _logical_words(profile, bytes(image))
-        detail = str(cfg.get("write_detail") or "Profile 内存映射写入并校验。")
-        if cfg.get("verify", True):
+        detail = str(cfg.get("write_result_note") or "Profile 内存映射写入并校验。")
+        if cfg.get("verify_readback", True):
             try:
                 readback = self.read(target, chip, profile)
                 for i in range(count):
@@ -713,7 +713,7 @@ class GenericMemoryOptionAdapter(BaseOptionByteAdapter):
 
     def read_source(self, chip: ChipInfo, profile: OptionConfig) -> str:
         cfg = self._config(profile)
-        return str(cfg.get("read_source")
+        return str(cfg.get("read_source_label")
                    or f"Profile 内存映射 @ 0x{self._base(profile, cfg):08X}")
 
 
@@ -754,9 +754,9 @@ class GenericRegisterOptionAdapter(BaseOptionByteAdapter):
         apply_profile_variables(ctx, self._config(profile))
         if not ctx.check_expr_conditions(cfg):
             return False
-        if "when" in cfg and not _condition_ok(ctx, cfg["when"]):
+        if "when_register" in cfg and not _condition_ok(ctx, cfg["when_register"]):
             return False
-        if "unless" in cfg and _condition_ok(ctx, cfg["unless"]):
+        if "unless_register" in cfg and _condition_ok(ctx, cfg["unless_register"]):
             return False
         return True
 
@@ -770,12 +770,12 @@ class GenericRegisterOptionAdapter(BaseOptionByteAdapter):
             if not self._word_active(target, profile, chip, cfg, old_words, new_words):
                 words.append(0)
                 continue
-            addr = _int(cfg.get("read"))
+            addr = _int(cfg.get("read_address"))
             if not addr:
                 words.append(0)
                 continue
             val = target.read_memory(addr) & 0xFFFFFFFF
-            shift = cfg.get("shift")
+            shift = cfg.get("read_shift")
             if shift is not None:
                 val >>= _int(shift)
             rmask = cfg.get("read_mask")
@@ -789,7 +789,7 @@ class GenericRegisterOptionAdapter(BaseOptionByteAdapter):
         words = self._read_words(target, profile, chip)
         raw = b"".join((w & 0xFFFFFFFF).to_bytes(4, "little") for w in words)
         cfg = self._config(profile)
-        detail = str(cfg.get("read_source") or f"读取来源: Profile 寄存器序列 ({profile.path.name})")
+        detail = str(cfg.get("read_source_label") or f"读取来源: Profile 寄存器序列 ({profile.path.name})")
         return OptionByteResult(words=words, raw=raw, detail=detail)
 
     def write(self, target: OptionByteTransport, chip: ChipInfo,
@@ -812,18 +812,18 @@ class GenericRegisterOptionAdapter(BaseOptionByteAdapter):
         run_steps(steps.get("unlock"), ctx)
         run_steps(steps.get("write"), ctx)
         run_steps(steps.get("lock"), ctx)
-        if reset_after and cfg.get("reset", True):
+        if reset_after and cfg.get("reset_after_write", True):
             target.reset()
             delay_ms = float(cfg.get("reset_delay_ms", 100))
             if delay_ms > 0:
                 time.sleep(delay_ms / 1000.0)
         expected = list(words)
-        detail = str(cfg.get("write_detail") or "Profile 寄存器序列写入并校验。")
-        if cfg.get("verify", True):
+        detail = str(cfg.get("write_result_note") or "Profile 寄存器序列写入并校验。")
+        if cfg.get("verify_readback", True):
             try:
                 readback = self._read_words(target, profile, chip, old_words, words)
             except Exception as exc:
-                allow_expr = cfg.get("ignore_verify_read_error_expr")
+                allow_expr = cfg.get("ignore_verify_read_error_expression")
                 if allow_expr and bool(ctx.eval(str(allow_expr))):
                     detail += "（复位后无法回读，已跳过校验）"
                     readback = None
@@ -831,11 +831,11 @@ class GenericRegisterOptionAdapter(BaseOptionByteAdapter):
                     raise RuntimeError(f"寄存器选项字节回读失败: {exc}") from exc
             if readback is not None:
                 for i, word_cfg in enumerate(defs):
-                    if word_cfg.get("verify") is False:
+                    if word_cfg.get("verify_readback") is False:
                         continue
                     if not self._word_active(target, profile, chip, word_cfg, old_words, words):
                         continue
-                    mask = _mask(word_cfg.get("mask", "0xFFFFFFFF"))
+                    mask = _mask(word_cfg.get("write_mask", "0xFFFFFFFF"))
                     vmask = _mask(word_cfg.get("verify_mask", mask))
                     exp = expected[i] & mask
                     if (readback[i] & vmask) != (exp & vmask):
@@ -849,4 +849,4 @@ class GenericRegisterOptionAdapter(BaseOptionByteAdapter):
 
     def read_source(self, chip: ChipInfo, profile: OptionConfig) -> str:
         cfg = self._config(profile)
-        return str(cfg.get("read_source") or f"Profile 寄存器序列 ({profile.path.name})")
+        return str(cfg.get("read_source_label") or f"Profile 寄存器序列 ({profile.path.name})")

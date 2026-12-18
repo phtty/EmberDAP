@@ -1,0 +1,860 @@
+{
+ "schema_version": 2,
+ "id": "stm32h7_opt",
+ "packs": [
+  "Keil.STM32H7xx_DFP"
+ ],
+ "adapter": "register_sequence",
+ "match": {
+  "vendors": [
+   "STM32",
+   "STMicroelectronics"
+  ],
+  "families": [
+   "STM32H723",
+   "STM32H725",
+   "STM32H730",
+   "STM32H733",
+   "STM32H735",
+   "STM32H742",
+   "STM32H743",
+   "STM32H745",
+   "STM32H747",
+   "STM32H750",
+   "STM32H753",
+   "STM32H755",
+   "STM32H757",
+   "STM32H7A3",
+   "STM32H7B0",
+   "STM32H7B3"
+  ]
+ },
+ "uid": {
+  "address": "0x1FF1E800",
+  "length_bytes": 12
+ },
+ "ap": 0,
+ "address": "0xFFFFFFFF",
+ "mask": "FC FF FE 37 FF FF FF FF FF FF FF FF FF 0F FF 8F FF 0F FF 8F FF 0F FF 8F FF 0F FF 8F FF 00 00 00 FF 00 00 00",
+ "register_notes": [
+  "OPTSR_CUR/OPTSR_PRG",
+  "BOOT_CURR/BOOT_PRGR",
+  "reserved",
+  "PRAR_CUR1/PRAR_PRG1",
+  "PRAR_CUR2/PRAR_PRG2",
+  "SCAR_CUR1/SCAR_PRG1",
+  "SCAR_CUR2/SCAR_PRG2",
+  "WPSN_CUR1R/WPSN_PRG1R",
+  "WPSN_CUR2R/WPSN_PRG2R"
+ ],
+ "option_bytes": [
+  {
+   "name": "RDP_USER",
+   "description": "读保护和用户字节配置",
+   "width_bits": 32,
+   "stores_complement": false,
+   "fields": [
+    {
+     "name": "BOR_LEV",
+     "type": "enum",
+     "bit_range": [
+      3,
+      2
+     ],
+     "default": "0x0",
+     "choices": [
+      {
+       "value": "0x0",
+       "description": "BOR Level 0 (VBOR0)"
+      },
+      {
+       "value": "0x1",
+       "description": "BOR Level 1 (VBOR2)"
+      },
+      {
+       "value": "0x2",
+       "description": "BOR Level 2 (VBOR1)"
+      },
+      {
+       "value": "0x3",
+       "description": "BOR Level 3 (VBOR3)"
+      }
+     ]
+    },
+    {
+     "name": "IWDG_SW",
+     "type": "bool",
+     "bit_range": [
+      4,
+      4
+     ],
+     "default": "1",
+     "choices": [
+      {
+       "value": "1",
+       "description": "IWDG1硬件独立开门狗"
+      },
+      {
+       "value": "0",
+       "description": "IWDG1软件独立开门狗"
+      }
+     ]
+    },
+    {
+     "name": "NRST_STOP_D1",
+     "type": "bool",
+     "bit_range": [
+      6,
+      6
+     ],
+     "default": "1",
+     "choices": [
+      {
+       "value": "1",
+       "description": "D1域进入停机模式不产生复位"
+      },
+      {
+       "value": "0",
+       "description": "D1域进入停机模式产生复位"
+      }
+     ]
+    },
+    {
+     "name": "NRST_STDY_D1",
+     "type": "bool",
+     "bit_range": [
+      7,
+      7
+     ],
+     "default": "1",
+     "choices": [
+      {
+       "value": "1",
+       "description": "D1域进入待机模式不产生复位"
+      },
+      {
+       "value": "0",
+       "description": "D1域进入待机模式产生复位"
+      }
+     ]
+    },
+    {
+     "name": "RDP",
+     "type": "enum",
+     "bit_range": [
+      15,
+      8
+     ],
+     "default": "0xAA",
+     "choices": [
+      {
+       "value": "0xAA",
+       "description": "Level 0 (无保护)"
+      },
+      {
+       "value": "0xBB",
+       "description": "Level 1 (读保护)"
+      },
+      {
+       "value": "0xCC",
+       "description": "Level 2 (完全保护)"
+      }
+     ]
+    },
+    {
+     "name": "IWDG_FZ_STOP",
+     "type": "bool",
+     "bit_range": [
+      17,
+      17
+     ],
+     "default": "1",
+     "choices": [
+      {
+       "value": "1",
+       "description": "在停止模式下启用IWDG"
+      },
+      {
+       "value": "0",
+       "description": "在停止模式下禁用IWDG"
+      }
+     ]
+    },
+    {
+     "name": "IWDG_FZ_SDBY",
+     "type": "bool",
+     "bit_range": [
+      18,
+      18
+     ],
+     "default": "1",
+     "choices": [
+      {
+       "value": "1",
+       "description": "在待机模式下启用IWDG"
+      },
+      {
+       "value": "0",
+       "description": "在待机模式下禁用IWDG"
+      }
+     ]
+    },
+    {
+     "name": "ST_RAM_SIZE",
+     "type": "enum",
+     "bit_range": [
+      20,
+      19
+     ],
+     "default": "0x3",
+     "choices": [
+      {
+       "value": "0x0",
+       "description": "保护2K字节大小的DCTM内存(当SECURITY=1时有效)"
+      },
+      {
+       "value": "0x1",
+       "description": "保护4K字节大小的DCTM内存(当SECURITY=1时有效)"
+      },
+      {
+       "value": "0x2",
+       "description": "保护8K字节大小的DCTM内存(当SECURITY=1时有效)"
+      },
+      {
+       "value": "0x3",
+       "description": "保护16K字节大小的DCTM内存(当SECURITY=1时有效)"
+      }
+     ]
+    },
+    {
+     "name": "SECURITY",
+     "type": "bool",
+     "bit_range": [
+      21,
+      21
+     ],
+     "default": "0",
+     "choices": [
+      {
+       "value": "1",
+       "description": "启用安全特性"
+      },
+      {
+       "value": "0",
+       "description": "禁用安全特性"
+      }
+     ]
+    },
+    {
+     "name": "IO_HSLV",
+     "type": "bool",
+     "bit_range": [
+      29,
+      29
+     ],
+     "default": "0",
+     "choices": [
+      {
+       "value": "1",
+       "description": "工作在2.5以下在低压特性允许下优化I/O速度"
+      },
+      {
+       "value": "0",
+       "description": "工作在全电压下低压禁用时禁止优化I/O速度"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "BOOT_ADDR",
+   "description": "BOOT地址",
+   "width_bits": 32,
+   "stores_complement": false,
+   "fields": [
+    {
+     "name": "BOOT_ADDR0",
+     "type": "integer",
+     "bit_range": [
+      15,
+      0
+     ],
+     "default": "0x0800",
+     "choices": [
+      {
+       "value": "0x0800",
+       "description": "BOOT_ADDR0"
+      }
+     ]
+    },
+    {
+     "name": "BOOT_ADDR1",
+     "type": "integer",
+     "bit_range": [
+      31,
+      16
+     ],
+     "default": "0x1FF0",
+     "choices": [
+      {
+       "value": "0x1FF0",
+       "description": "BOOT_ADDR1"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "保留",
+   "description": "保留",
+   "width_bits": 32,
+   "stores_complement": false,
+   "reserved": "保留字（固定值 0xFFFFFFFF）",
+   "fields": [
+    {
+     "name": "保留",
+     "type": "enum",
+     "bit_range": [
+      31,
+      0
+     ],
+     "default": "0xFFFFFFFF",
+     "choices": [
+      {
+       "value": "0xFFFFFFFF",
+       "description": "保留"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "PRAR_PRG1",
+   "description": "Bank1保护区域地址配置",
+   "width_bits": 32,
+   "stores_complement": false,
+   "fields": [
+    {
+     "name": "PORT_AREA_START1",
+     "type": "integer",
+     "bit_range": [
+      11,
+      0
+     ],
+     "default": "0x0FF",
+     "choices": [
+      {
+       "value": "0x0FF",
+       "description": "PORT_AREA_START1"
+      }
+     ]
+    },
+    {
+     "name": "PORT_AREA_END1",
+     "type": "integer",
+     "bit_range": [
+      27,
+      16
+     ],
+     "default": "0x000",
+     "choices": [
+      {
+       "value": "0x000",
+       "description": "PORT_AREA_END1"
+      }
+     ]
+    },
+    {
+     "name": "DMEP1",
+     "type": "bool",
+     "bit_range": [
+      31,
+      31
+     ],
+     "default": "0",
+     "choices": [
+      {
+       "value": "1",
+       "description": "当保护等级降级时擦除Bank1的PCROP中的内容"
+      },
+      {
+       "value": "0",
+       "description": "当保护等级降级时不擦除Bank1的PCROP中的内容"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "PRAR_PRG2",
+   "description": "Bank2保护区域地址配置",
+   "width_bits": 32,
+   "stores_complement": false,
+   "fields": [
+    {
+     "name": "PORT_AREA_START2",
+     "type": "integer",
+     "bit_range": [
+      11,
+      0
+     ],
+     "default": "0x0FF",
+     "choices": [
+      {
+       "value": "0x0FF",
+       "description": "PORT_AREA_START2"
+      }
+     ]
+    },
+    {
+     "name": "PORT_AREA_END2",
+     "type": "integer",
+     "bit_range": [
+      27,
+      16
+     ],
+     "default": "0x000",
+     "choices": [
+      {
+       "value": "0x000",
+       "description": "PORT_AREA_END2"
+      }
+     ]
+    },
+    {
+     "name": "DMEP2",
+     "type": "bool",
+     "bit_range": [
+      31,
+      31
+     ],
+     "default": "0",
+     "choices": [
+      {
+       "value": "1",
+       "description": "当保护等级降级时擦除Bank2的PCROP中的内容"
+      },
+      {
+       "value": "0",
+       "description": "当保护等级降级时不擦除Bank2的PCROP中的内容"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "SCAR_PRG1",
+   "description": "Bank1安全区域地址配置",
+   "width_bits": 32,
+   "stores_complement": false,
+   "fields": [
+    {
+     "name": "SEC_AREA_START1",
+     "type": "integer",
+     "bit_range": [
+      11,
+      0
+     ],
+     "default": "0x0FF",
+     "choices": [
+      {
+       "value": "0x0FF",
+       "description": "SEC_AREA_START1"
+      }
+     ]
+    },
+    {
+     "name": "SEC_AREA_END1",
+     "type": "integer",
+     "bit_range": [
+      27,
+      16
+     ],
+     "default": "0x000",
+     "choices": [
+      {
+       "value": "0x000",
+       "description": "SEC_AREA_END1"
+      }
+     ]
+    },
+    {
+     "name": "DMES1",
+     "type": "bool",
+     "bit_range": [
+      31,
+      31
+     ],
+     "default": "0",
+     "choices": [
+      {
+       "value": "1",
+       "description": "当保护等级降级时擦除Bank1的安全区域内容"
+      },
+      {
+       "value": "0",
+       "description": "当保护等级降级时不擦除Bank1的安全区域内容"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "SCAR_PRG2",
+   "description": "Bank2安全区域地址配置",
+   "width_bits": 32,
+   "stores_complement": false,
+   "fields": [
+    {
+     "name": "SEC_AREA_START2",
+     "type": "integer",
+     "bit_range": [
+      11,
+      0
+     ],
+     "default": "0x0FF",
+     "choices": [
+      {
+       "value": "0x0FF",
+       "description": "SEC_AREA_START2"
+      }
+     ]
+    },
+    {
+     "name": "SEC_AREA_END2",
+     "type": "integer",
+     "bit_range": [
+      27,
+      16
+     ],
+     "default": "0x000",
+     "choices": [
+      {
+       "value": "0x000",
+       "description": "SEC_AREA_END2"
+      }
+     ]
+    },
+    {
+     "name": "DMES2",
+     "type": "bool",
+     "bit_range": [
+      31,
+      31
+     ],
+     "default": "0",
+     "choices": [
+      {
+       "value": "1",
+       "description": "当保护等级降级时擦除Bank2的安全区域内容"
+      },
+      {
+       "value": "0",
+       "description": "当保护等级降级时不擦除Bank2的安全区域内容"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "WPSN_PRG1R",
+   "description": "Bank1扇区写保护配置",
+   "width_bits": 32,
+   "stores_complement": false,
+   "fields": [
+    {
+     "name": "WPSN_PRG1R",
+     "type": "integer",
+     "bit_range": [
+      7,
+      0
+     ],
+     "default": "0xFF",
+     "choices": [
+      {
+       "value": "0xFF",
+       "description": "WPSN_PRG1R"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "WPSN_PRG2R",
+   "description": "Bank2扇区写保护配置",
+   "width_bits": 32,
+   "stores_complement": false,
+   "fields": [
+    {
+     "name": "WPSN_PRG2R",
+     "type": "integer",
+     "bit_range": [
+      7,
+      0
+     ],
+     "default": "0xFF",
+     "choices": [
+      {
+       "value": "0xFF",
+       "description": "WPSN_PRG2R"
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "register_sequence": {
+  "variables": {
+   "dual_bank": "chip['flash_region_count'] > 1 or (chip['flash_region_count'] == 0 and (startswith(upper(chip['family']), 'STM32H74') or startswith(upper(chip['family']), 'STM32H75')))"
+  },
+  "words": [
+   {
+    "read_address": "0x5200201C",
+    "write_address": "0x52002020",
+    "write_mask": "0x37FEFFFC"
+   },
+   {
+    "read_address": "0x52002040",
+    "write_address": "0x52002044",
+    "write_mask": "0xFFFFFFFF"
+   },
+   {
+    "skip": true
+   },
+   {
+    "read_address": "0x52002028",
+    "write_address": "0x5200202C",
+    "write_mask": "0x8FFF0FFF"
+   },
+   {
+    "read_address": "0x52002128",
+    "write_address": "0x5200212C",
+    "write_mask": "0x8FFF0FFF",
+    "when_expression": "dual_bank"
+   },
+   {
+    "read_address": "0x52002030",
+    "write_address": "0x52002034",
+    "write_mask": "0x8FFF0FFF"
+   },
+   {
+    "read_address": "0x52002130",
+    "write_address": "0x52002134",
+    "write_mask": "0x8FFF0FFF",
+    "when_expression": "dual_bank"
+   },
+   {
+    "read_address": "0x52002038",
+    "write_address": "0x5200203C",
+    "write_mask": "0x000000FF"
+   },
+   {
+    "read_address": "0x52002138",
+    "write_address": "0x5200213C",
+    "write_mask": "0x000000FF",
+    "when_expression": "dual_bank"
+   }
+  ],
+  "guards": [
+   {
+    "kind": "field",
+    "field": "RDP",
+    "source": "old",
+    "values": [
+     "0xCC"
+    ],
+    "message": "STM32H7 RDP Level 2 已永久锁定，无法解除或修改选项字节"
+   },
+   {
+    "kind": "field",
+    "field": "RDP",
+    "source": "new",
+    "values": [
+     "0xCC"
+    ],
+    "message": "拒绝写入 STM32H7 RDP Level 2（不可恢复），请确认芯片已备份"
+   }
+  ],
+  "steps": {
+   "unlock": [
+    {
+     "op": "write",
+     "address": "0x52002004",
+     "value": "0x45670123",
+     "when_register": {
+      "address": "0x5200200C",
+      "mask": "0x1",
+      "value": "0x1"
+     }
+    },
+    {
+     "op": "write",
+     "address": "0x52002004",
+     "value": "0xCDEF89AB",
+     "when_register": {
+      "address": "0x5200200C",
+      "mask": "0x1",
+      "value": "0x1"
+     }
+    },
+    {
+     "op": "if",
+     "when_expression": "dual_bank",
+     "then": [
+      {
+       "op": "write",
+       "address": "0x52002104",
+       "value": "0x45670123",
+       "when_register": {
+        "address": "0x5200210C",
+        "mask": "0x1",
+        "value": "0x1"
+       }
+      },
+      {
+       "op": "write",
+       "address": "0x52002104",
+       "value": "0xCDEF89AB",
+       "when_register": {
+        "address": "0x5200210C",
+        "mask": "0x1",
+        "value": "0x1"
+       }
+      }
+     ]
+    },
+    {
+     "op": "write",
+     "address": "0x52002008",
+     "value": "0x08192A3B",
+     "when_register": {
+      "address": "0x52002018",
+      "mask": "0x1",
+      "value": "0x1"
+     }
+    },
+    {
+     "op": "write",
+     "address": "0x52002008",
+     "value": "0x4C5D6E7F",
+     "when_register": {
+      "address": "0x52002018",
+      "mask": "0x1",
+      "value": "0x1"
+     }
+    },
+    {
+     "op": "check",
+     "address": "0x52002018",
+     "mask": "0x1",
+     "value": "0x0",
+     "message": "STM32H7 选项字节解锁失败（OPTLOCK 仍置位）"
+    },
+    {
+     "op": "write",
+     "address": "0x52002024",
+     "value": "0x40000000",
+     "when_expression": "(read_reg(0x5200201C) & 0x40000000) != 0"
+    }
+   ],
+   "write": [
+    {
+     "op": "write_word",
+     "word_index": 0
+    },
+    {
+     "op": "write_word",
+     "word_index": 1
+    },
+    {
+     "op": "write_word",
+     "word_index": 3
+    },
+    {
+     "op": "write_word",
+     "word_index": 4,
+     "when_expression": "dual_bank"
+    },
+    {
+     "op": "write_word",
+     "word_index": 5
+    },
+    {
+     "op": "write_word",
+     "word_index": 6,
+     "when_expression": "dual_bank"
+    },
+    {
+     "op": "write_word",
+     "word_index": 7
+    },
+    {
+     "op": "write_word",
+     "word_index": 8,
+     "when_expression": "dual_bank"
+    },
+    {
+     "op": "set_bits",
+     "address": "0x52002018",
+     "bits": "0x2"
+    },
+    {
+     "op": "delay",
+     "duration_ms": 2
+    },
+    {
+     "op": "wait_until",
+     "address": "0x5200201C",
+     "mask": "0x1",
+     "value": "0x0",
+     "timeout_seconds": 60,
+     "message": "STM32H7 选项字节编程"
+    },
+    {
+     "op": "if",
+     "when_expression": "(read_reg(0x5200201C) & 0x40000000) != 0",
+     "then": [
+      {
+       "op": "write",
+       "address": "0x52002024",
+       "value": "0x40000000"
+      },
+      {
+       "op": "fail",
+       "message": "STM32H7 选项字节修改错误（OPTSR_CUR.OPTCHANGEERR）"
+      }
+     ]
+    }
+   ],
+   "lock": [
+    {
+     "op": "set_bits",
+     "address": "0x52002018",
+     "bits": "0x1"
+    },
+    {
+     "op": "set_bits",
+     "address": "0x5200200C",
+     "bits": "0x1"
+    },
+    {
+     "op": "if",
+     "when_expression": "dual_bank",
+     "then": [
+      {
+       "op": "set_bits",
+       "address": "0x5200210C",
+       "bits": "0x1"
+      }
+     ]
+    }
+   ]
+  },
+  "read_source_label": "STM32H7 FLASH_OPTSR/PRAR/SCAR/WPSN/BOOT 寄存器（Profile 驱动，自动单/双 Bank）",
+  "write_result_note": "STM32H7 选项字节已通过 Profile 寄存器序列写入并校验。",
+  "reset_after_write": true,
+  "reset_delay_ms": 200,
+  "verify_readback": true,
+  "ignore_verify_read_error_expression": "(((old_words[0] >> 8) & 0xFF) != ((words[0] >> 8) & 0xFF)) and (((words[0] >> 8) & 0xFF) == 0xAA)"
+ }
+}

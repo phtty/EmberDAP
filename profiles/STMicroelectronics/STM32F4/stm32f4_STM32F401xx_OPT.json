@@ -1,0 +1,164 @@
+{
+ "schema_version": 2,
+ "id": "stm32f4_STM32F401xx_OPT",
+ "packs": [
+  "Keil.STM32F4xx_DFP"
+ ],
+ "adapter": "stm32f4",
+ "match": {
+  "vendors": [
+   "STM32",
+   "STMicroelectronics"
+  ],
+  "families": [
+   "STM32F401"
+  ]
+ },
+ "uid": {
+  "address": "0x1FFF7A10",
+  "length_bytes": 12
+ },
+ "ap": 0,
+ "address": "0x1FFFC000",
+ "mask": "ED FF FF 0F",
+ "option_bytes": [
+  {
+   "name": "RDP_USER",
+   "description": "读保护和用户字节配置",
+   "width_bits": 16,
+   "stores_complement": false,
+   "fields": [
+    {
+     "name": "BOR_LEV",
+     "type": "enum",
+     "bit_range": [
+      3,
+      2
+     ],
+     "default": "0x3",
+     "choices": [
+      {
+       "value": "0x0",
+       "description": "BOR Level 3 (VBOR3)"
+      },
+      {
+       "value": "0x1",
+       "description": "BOR Level 2 (VBOR2)"
+      },
+      {
+       "value": "0x2",
+       "description": "BOR Level 2 (VBOR1)"
+      },
+      {
+       "value": "0x3",
+       "description": "BOR关闭 (VBOR0)"
+      }
+     ]
+    },
+    {
+     "name": "WDG_SW",
+     "type": "bool",
+     "bit_range": [
+      5,
+      5
+     ],
+     "default": "1",
+     "choices": [
+      {
+       "value": "1",
+       "description": "IWDG软件开门狗"
+      },
+      {
+       "value": "0",
+       "description": "IWDG硬件开门狗"
+      }
+     ]
+    },
+    {
+     "name": "nRST_STOP",
+     "type": "bool",
+     "bit_range": [
+      6,
+      6
+     ],
+     "default": "1",
+     "choices": [
+      {
+       "value": "1",
+       "description": "进入停机模式不产生复位"
+      },
+      {
+       "value": "0",
+       "description": "当进入停机模式产生复位"
+      }
+     ]
+    },
+    {
+     "name": "nRST_STDBY",
+     "type": "bool",
+     "bit_range": [
+      7,
+      7
+     ],
+     "default": "1",
+     "choices": [
+      {
+       "value": "1",
+       "description": "进入待机模式不产生复位"
+      },
+      {
+       "value": "0",
+       "description": "当进入待机模式产生复位"
+      }
+     ]
+    },
+    {
+     "name": "RDP",
+     "type": "enum",
+     "bit_range": [
+      15,
+      8
+     ],
+     "default": "0xAA",
+     "choices": [
+      {
+       "value": "0xAA",
+       "description": "Level 0 (无保护)"
+      },
+      {
+       "value": "0xBB",
+       "description": "Level 1 (读保护)"
+      },
+      {
+       "value": "0xCC",
+       "description": "Level 2 (完全保护)"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "nWPR",
+   "description": "写保护配置",
+   "width_bits": 16,
+   "stores_complement": false,
+   "fields": [
+    {
+     "name": "nWPR",
+     "type": "integer",
+     "bit_range": [
+      7,
+      0
+     ],
+     "default": "0xFF",
+     "choices": [
+      {
+       "value": "0xFF",
+       "description": "写保护选项字节"
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

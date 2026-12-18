@@ -6,6 +6,7 @@ from __future__ import annotations
 import shutil
 from pathlib import Path
 
+from ..option_bytes import iter_profile_files
 from .bootstrap import build_pack_database
 from .chip_catalog import PackChipDatabase
 from .paths import (
@@ -41,7 +42,7 @@ class SupportPackManager:
         for d in dirs:
             if not d.is_dir():
                 continue
-            for p in sorted(d.rglob("*.json")):
+            for p in iter_profile_files(d):
                 rp = p.resolve()
                 if rp in seen:
                     continue

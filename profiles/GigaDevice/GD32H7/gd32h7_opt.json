@@ -1,0 +1,647 @@
+{
+ "schema_version": 2,
+ "id": "gd32h7_opt",
+ "packs": [
+  "GigaDevice.GD32H7xx_DFP",
+  "GigaDevice.GD32H73x_75x_DFP",
+  "GigaDevice.GD32H75E_DFP",
+  "GigaDevice.GD32H77x_78x_DFP"
+ ],
+ "adapter": "register_sequence",
+ "match": {
+  "vendors": [
+   "GigaDevice"
+  ],
+  "families": [
+   "GD32H7*"
+  ]
+ },
+ "uid": {
+  "address": "0x1FF0F7E8",
+  "length_bytes": 12
+ },
+ "ap": 0,
+ "address": "0x52002000",
+ "mask": "FFFFFFFF FFFFFFFF FFFFFFFF FFFFFFFF FFFFFFFF FFFFFFFF",
+ "register_notes": [
+  "OBSTAT0",
+  "OBSTAT1",
+  "DCRPADDR",
+  "SCRADDR",
+  "WP",
+  "BTADDR"
+ ],
+ "option_bytes": [
+  {
+   "name": "OBSTAT0",
+   "description": "选项字节状态寄存器 0（看门狗/复位/BOR/安全保护/ECC/I/O 速度）",
+   "width_bits": 32,
+   "stores_complement": false,
+   "fields": [
+    {
+     "name": "BOR_TH",
+     "type": "enum",
+     "bit_range": [
+      3,
+      2
+     ],
+     "default": "0x0",
+     "description": "BOR 阈值",
+     "choices": [
+      {
+       "value": "0",
+       "description": "无 BOR 功能"
+      },
+      {
+       "value": "1",
+       "description": "BOR 阈值 1"
+      },
+      {
+       "value": "2",
+       "description": "BOR 阈值 2"
+      },
+      {
+       "value": "3",
+       "description": "BOR 阈值 3"
+      }
+     ]
+    },
+    {
+     "name": "NWDG_HW",
+     "type": "bool",
+     "bit_range": [
+      4,
+      4
+     ],
+     "default": "0x1",
+     "description": "自由看门狗模式",
+     "choices": [
+      {
+       "value": "0",
+       "description": "硬件看门狗"
+      },
+      {
+       "value": "1",
+       "description": "软件看门狗"
+      }
+     ]
+    },
+    {
+     "name": "NRST_DPSLP",
+     "type": "bool",
+     "bit_range": [
+      6,
+      6
+     ],
+     "default": "0x1",
+     "description": "Deep-sleep 复位选项",
+     "choices": [
+      {
+       "value": "0",
+       "description": "进入 Deep-sleep 产生复位"
+      },
+      {
+       "value": "1",
+       "description": "进入 Deep-sleep 不复位"
+      }
+     ]
+    },
+    {
+     "name": "NRST_STDBY",
+     "type": "bool",
+     "bit_range": [
+      7,
+      7
+     ],
+     "default": "0x1",
+     "description": "Standby 复位选项",
+     "choices": [
+      {
+       "value": "0",
+       "description": "进入 Standby 产生复位"
+      },
+      {
+       "value": "1",
+       "description": "进入 Standby 不复位"
+      }
+     ]
+    },
+    {
+     "name": "SPC",
+     "type": "enum",
+     "bit_range": [
+      15,
+      8
+     ],
+     "default": "0xaa",
+     "description": "安全保护等级（SPC）",
+     "choices": [
+      {
+       "value": "0xAA",
+       "description": "无保护"
+      },
+      {
+       "value": "0xBB",
+       "description": "低级别保护"
+      },
+      {
+       "value": "0xCC",
+       "description": "高级别保护（不可恢复）"
+      }
+     ]
+    },
+    {
+     "name": "FWDGSPD_DPSLP",
+     "type": "bool",
+     "bit_range": [
+      17,
+      17
+     ],
+     "default": "0x1",
+     "description": "Deep-sleep 下看门狗挂起",
+     "choices": [
+      {
+       "value": "0",
+       "description": "继续运行"
+      },
+      {
+       "value": "1",
+       "description": "挂起"
+      }
+     ]
+    },
+    {
+     "name": "FWDGSPD_STDBY",
+     "type": "bool",
+     "bit_range": [
+      18,
+      18
+     ],
+     "default": "0x1",
+     "description": "Standby 下看门狗挂起",
+     "choices": [
+      {
+       "value": "0",
+       "description": "继续运行"
+      },
+      {
+       "value": "1",
+       "description": "挂起"
+      }
+     ]
+    },
+    {
+     "name": "SCR",
+     "type": "bool",
+     "bit_range": [
+      21,
+      21
+     ],
+     "default": "0x0",
+     "description": "安全访问模式（SCR）",
+     "choices": [
+      {
+       "value": "0",
+       "description": "关闭"
+      },
+      {
+       "value": "1",
+       "description": "开启"
+      }
+     ]
+    },
+    {
+     "name": "ITCMECCEN",
+     "type": "bool",
+     "bit_range": [
+      22,
+      22
+     ],
+     "default": "0x1",
+     "description": "ITCM ECC 使能",
+     "choices": [
+      {
+       "value": "0",
+       "description": "关闭"
+      },
+      {
+       "value": "1",
+       "description": "开启"
+      }
+     ]
+    },
+    {
+     "name": "DTCM0ECCEN",
+     "type": "bool",
+     "bit_range": [
+      23,
+      23
+     ],
+     "default": "0x1",
+     "description": "DTCM0 ECC 使能",
+     "choices": [
+      {
+       "value": "0",
+       "description": "关闭"
+      },
+      {
+       "value": "1",
+       "description": "开启"
+      }
+     ]
+    },
+    {
+     "name": "DTCM1ECCEN",
+     "type": "bool",
+     "bit_range": [
+      24,
+      24
+     ],
+     "default": "0x1",
+     "description": "DTCM1 ECC 使能",
+     "choices": [
+      {
+       "value": "0",
+       "description": "关闭"
+      },
+      {
+       "value": "1",
+       "description": "开启"
+      }
+     ]
+    },
+    {
+     "name": "IOSPDOPEN",
+     "type": "bool",
+     "bit_range": [
+      29,
+      29
+     ],
+     "default": "0x0",
+     "description": "I/O 低压高速优化",
+     "choices": [
+      {
+       "value": "0",
+       "description": "关闭"
+      },
+      {
+       "value": "1",
+       "description": "开启"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "OBSTAT1",
+   "description": "选项字节状态寄存器 1（TCM 共享 RAM / 用户数据）",
+   "width_bits": 32,
+   "stores_complement": false,
+   "fields": [
+    {
+     "name": "ITCM_SZ_SHRRAM",
+     "type": "integer",
+     "bit_range": [
+      3,
+      0
+     ],
+     "default": "0x7",
+     "description": "ITCM 共享 RAM 大小（0/7/8/9/10）"
+    },
+    {
+     "name": "DTCM_SZ_SHRRAM",
+     "type": "integer",
+     "bit_range": [
+      7,
+      4
+     ],
+     "default": "0x8",
+     "description": "DTCM 共享 RAM 大小（0/7/8/9/10）"
+    },
+    {
+     "name": "DATA",
+     "type": "integer",
+     "bit_range": [
+      31,
+      16
+     ],
+     "default": "0x0",
+     "description": "用户自定义选项数据（16 位）"
+    }
+   ]
+  },
+  {
+   "name": "DCRPADDR",
+   "description": "DCRP 保护区域地址配置",
+   "width_bits": 32,
+   "stores_complement": false,
+   "fields": [
+    {
+     "name": "DCRP_AREA_START",
+     "type": "integer",
+     "bit_range": [
+      10,
+      0
+     ],
+     "default": "0xff",
+     "description": "DCRP 区域起始地址"
+    },
+    {
+     "name": "DCRP_AREA_END",
+     "type": "integer",
+     "bit_range": [
+      26,
+      16
+     ],
+     "default": "0x0",
+     "description": "DCRP 区域结束地址"
+    },
+    {
+     "name": "DCRP_EREN",
+     "type": "bool",
+     "bit_range": [
+      31,
+      31
+     ],
+     "default": "0x0",
+     "description": "DCRP 区域擦除使能",
+     "choices": [
+      {
+       "value": "0",
+       "description": "禁止"
+      },
+      {
+       "value": "1",
+       "description": "使能"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "SCRADDR",
+   "description": "安全访问区域（SCR）地址配置",
+   "width_bits": 32,
+   "stores_complement": false,
+   "fields": [
+    {
+     "name": "SCR_AREA_START",
+     "type": "integer",
+     "bit_range": [
+      10,
+      0
+     ],
+     "default": "0xff",
+     "description": "SCR 区域起始地址"
+    },
+    {
+     "name": "SCR_AREA_END",
+     "type": "integer",
+     "bit_range": [
+      26,
+      16
+     ],
+     "default": "0x0",
+     "description": "SCR 区域结束地址"
+    },
+    {
+     "name": "SCR_EREN",
+     "type": "bool",
+     "bit_range": [
+      31,
+      31
+     ],
+     "default": "0x0",
+     "description": "SCR 区域擦除使能",
+     "choices": [
+      {
+       "value": "0",
+       "description": "禁止"
+      },
+      {
+       "value": "1",
+       "description": "使能"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "WP",
+   "description": "擦除/编程保护（每 bit 对应一组扇区，0=保护，1=不保护）",
+   "width_bits": 32,
+   "stores_complement": false,
+   "fields": [
+    {
+     "name": "WP",
+     "type": "integer",
+     "bit_range": [
+      29,
+      0
+     ],
+     "default": "0x3fffffff",
+     "description": "扇区擦写保护位（30 位）"
+    }
+   ]
+  },
+  {
+   "name": "BTADDR",
+   "description": "启动地址配置",
+   "width_bits": 32,
+   "stores_complement": false,
+   "fields": [
+    {
+     "name": "BOOT_ADDR0",
+     "type": "integer",
+     "bit_range": [
+      15,
+      0
+     ],
+     "default": "0x800",
+     "description": "BOOT0 启动地址"
+    },
+    {
+     "name": "BOOT_ADDR1",
+     "type": "integer",
+     "bit_range": [
+      31,
+      16
+     ],
+     "default": "0x1ff0",
+     "description": "BOOT1 启动地址"
+    }
+   ]
+  }
+ ],
+ "register_sequence": {
+  "words": [
+   {
+    "read_address": "0x5200201C",
+    "write_address": "0x52002020",
+    "write_mask": "0xFFFFFFFF"
+   },
+   {
+    "read_address": "0x52002050",
+    "write_address": "0x52002054",
+    "write_mask": "0xFFFFFFFF"
+   },
+   {
+    "read_address": "0x52002028",
+    "write_address": "0x5200202C",
+    "write_mask": "0xFFFFFFFF"
+   },
+   {
+    "read_address": "0x52002030",
+    "write_address": "0x52002034",
+    "write_mask": "0xFFFFFFFF"
+   },
+   {
+    "read_address": "0x52002038",
+    "write_address": "0x5200203C",
+    "write_mask": "0xFFFFFFFF"
+   },
+   {
+    "read_address": "0x52002040",
+    "write_address": "0x52002044",
+    "write_mask": "0xFFFFFFFF"
+   }
+  ],
+  "guards": [
+   {
+    "kind": "field",
+    "field": "SPC",
+    "source": "both",
+    "values": [
+     "0xCC"
+    ],
+    "message": "GD32H7 已启用高级别安全保护（SPC=0xCC），无法解除或修改选项字节"
+   }
+  ],
+  "steps": {
+   "unlock": [
+    {
+     "op": "wait_until",
+     "address": "0x52002010",
+     "mask": "0x1",
+     "value": "0x0",
+     "timeout_seconds": 5,
+     "message": "GD32H7 FMC 空闲等待"
+    },
+    {
+     "op": "write",
+     "address": "0x52002004",
+     "value": "0x45670123",
+     "when_register": {
+      "address": "0x5200200C",
+      "mask": "0x1",
+      "value": "0x1"
+     }
+    },
+    {
+     "op": "write",
+     "address": "0x52002004",
+     "value": "0xCDEF89AB",
+     "when_register": {
+      "address": "0x5200200C",
+      "mask": "0x1",
+      "value": "0x1"
+     }
+    },
+    {
+     "op": "write",
+     "address": "0x52002008",
+     "value": "0x08192A3B",
+     "when_register": {
+      "address": "0x52002018",
+      "mask": "0x1",
+      "value": "0x1"
+     }
+    },
+    {
+     "op": "write",
+     "address": "0x52002008",
+     "value": "0x4C5D6E7F",
+     "when_register": {
+      "address": "0x52002018",
+      "mask": "0x1",
+      "value": "0x1"
+     }
+    },
+    {
+     "op": "check",
+     "address": "0x52002018",
+     "mask": "0x1",
+     "value": "0x0",
+     "message": "GD32H7 选项字节解锁失败（OBLK 仍置位）"
+    }
+   ],
+   "write": [
+    {
+     "op": "write_word",
+     "word_index": 0
+    },
+    {
+     "op": "write_word",
+     "word_index": 1
+    },
+    {
+     "op": "write_word",
+     "word_index": 2
+    },
+    {
+     "op": "write_word",
+     "word_index": 3
+    },
+    {
+     "op": "write_word",
+     "word_index": 4
+    },
+    {
+     "op": "write_word",
+     "word_index": 5
+    },
+    {
+     "op": "set_bits",
+     "address": "0x52002018",
+     "bits": "0x2"
+    },
+    {
+     "op": "delay",
+     "duration_ms": 1
+    },
+    {
+     "op": "wait_until",
+     "address": "0x52002010",
+     "mask": "0x1",
+     "value": "0x0",
+     "timeout_seconds": 30,
+     "message": "GD32H7 选项字节修改"
+    },
+    {
+     "op": "check",
+     "address": "0x52002010",
+     "mask": "0x40000000",
+     "value": "0x0",
+     "message": "GD32H7 选项字节修改错误"
+    }
+   ],
+   "lock": [
+    {
+     "op": "set_bits",
+     "address": "0x52002018",
+     "bits": "0x1"
+    },
+    {
+     "op": "set_bits",
+     "address": "0x5200200C",
+     "bits": "0x1"
+    }
+   ]
+  },
+  "read_source_label": "GD32H7 FMC OBSTAT/DCRPADDR/SCRADDR/WP/BTADDR 寄存器（Profile 驱动）",
+  "write_result_note": "GD32H7 选项字节已通过 Profile 寄存器序列写入并校验。",
+  "reset_after_write": true,
+  "reset_delay_ms": 200,
+  "verify_readback": true
+ }
+}

@@ -154,7 +154,7 @@ def main() -> None:
                 vendor="Fake", series="Fake Series", family="FAKE", adapter_id="fake",
                 uid_addr=0, uid_size=0, ap=0, extra={}, rambase=0, ramsize=0,
             )
-            prof_path = ROOT / "profiles" / "gd32h7" / "gd32h7_opt.json"
+            prof_path = ROOT / "profiles" / "GigaDevice" / "GD32H7" / "gd32h7_opt.json"
             od2 = OptionBytesDialog(
                 win, prof_path, fake_chip, "", 10_000_000, "SWD",
                 db=None, adapter=RecordingAdapter(),

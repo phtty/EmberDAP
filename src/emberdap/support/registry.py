@@ -7,13 +7,13 @@ from dataclasses import replace
 from pathlib import Path
 
 from ..chips import ChipInfo
-from ..option_bytes import OptionConfig, load_option_config
+from ..option_bytes import OptionConfig, iter_profile_files, load_option_config
 from .interfaces import LoadedPack, OptionByteAdapter, SupportPackLoader
 
 
 def _profile_specificity(profile: OptionConfig) -> tuple[int, int, int]:
     match = profile.match or {}
-    devices = match.get("devices") or match.get("device") or match.get("models") or []
+    devices = match.get("models") or match.get("devices") or match.get("device") or []
     families = match.get("families") or match.get("family") or match.get("series") or []
     vendors = match.get("vendors") or match.get("vendor") or []
     if isinstance(devices, str):
@@ -66,7 +66,7 @@ class SupportRegistry:
             root = Path(root)
             if not root.is_dir():
                 continue
-            for path in sorted(root.rglob("*.json")):
+            for path in iter_profile_files(root):
                 rp = path.resolve()
                 if rp in seen:
                     continue

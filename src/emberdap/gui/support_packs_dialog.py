@@ -5,7 +5,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from PySide6.QtCore import Qt, QUrl
+from PySide6.QtCore import QModelIndex, Qt, QUrl
 from PySide6.QtGui import QDesktopServices
 from PySide6.QtWidgets import (
     QAbstractItemView, QApplication, QDialog, QFileDialog, QHBoxLayout,
@@ -38,15 +38,15 @@ class SupportPacksDialog(QDialog):
         intro.setWordWrap(True)
         v.addWidget(intro)
 
-        self.table = QTableWidget(0, 6)
+        self.table = QTableWidget(0, 5)
         self.table.setHorizontalHeaderLabels(
-            ["文件名", "支持包名称", "厂商", "版本", "总型号 / 支持型号", "路径"]
+            ["文件名", "支持包名称", "厂商", "版本", "总型号 / 支持型号"]
         )
         self.table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeToContents)
         self.table.horizontalHeader().setStretchLastSection(True)
         self.table.verticalHeader().setVisible(False)
         self.table.setSelectionBehavior(QAbstractItemView.SelectRows)
-        self.table.setSelectionMode(QAbstractItemView.SingleSelection)
+        self.table.setSelectionMode(QAbstractItemView.ExtendedSelection)
         self.table.setEditTriggers(QAbstractItemView.NoEditTriggers)
         v.addWidget(self.table, 1)
 
@@ -61,6 +61,8 @@ class SupportPacksDialog(QDialog):
         self.btn_import_dir.clicked.connect(self.import_directory)
         self.btn_remove = QPushButton("移除选中")
         self.btn_remove.clicked.connect(self.remove_selected)
+        self.btn_remove.setEnabled(False)
+        self.table.itemSelectionChanged.connect(self._update_remove_button)
         self.btn_open = QPushButton("打开支持包目录")
         self.btn_open.clicked.connect(self.open_packs_dir)
         self.btn_refresh = QPushButton("刷新")
@@ -78,6 +80,8 @@ class SupportPacksDialog(QDialog):
         self.refresh()
 
     def refresh(self) -> None:
+        self.table.clearSelection()
+        self.table.setCurrentIndex(QModelIndex())
         files = self.manager.pack_files()
         db = self.manager.database()
         details = {str(d["path"]): d for d in db.profile_details()}
@@ -91,13 +95,12 @@ class SupportPacksDialog(QDialog):
             version = info["version"] if info else "-"
             total = str(info["device_count"]) if info else "-"
             supported = str(info["supported_count"]) if info else "0"
-            vals = [path.name, name, vendor, version, f"{total} / {supported}", str(path)]
+            vals = [path.name, name, vendor, version, f"{total} / {supported}"]
             for c, txt in enumerate(vals):
                 item = QTableWidgetItem(txt)
                 if c == 0:
                     item.setData(Qt.UserRole, str(path))
-                if c == 5:
-                    item.setToolTip(txt)
+                    item.setToolTip(str(path))
                 self.table.setItem(r, c, item)
         if not rows:
             self.status_label.setText(
@@ -114,18 +117,36 @@ class SupportPacksDialog(QDialog):
             if errors:
                 msg += " 解析失败：" + "; ".join(errors[:3])
             self.status_label.setText(msg)
-        has_sel = self.table.currentRow() >= 0
-        self.btn_remove.setEnabled(has_sel and bool(rows))
+        self._update_remove_button()
+
+    def _selected_paths(self) -> list[Path]:
+        """Return selected pack paths deduplicated and ordered by table row."""
+        model = self.table.selectionModel()
+        if model is None:
+            return []
+        rows = sorted({idx.row() for idx in model.selectedIndexes()})
+        paths: list[Path] = []
+        seen: set[str] = set()
+        for row in rows:
+            item = self.table.item(row, 0)
+            if item is None:
+                continue
+            value = item.data(Qt.UserRole)
+            if not value:
+                continue
+            key = str(value)
+            if key in seen:
+                continue
+            seen.add(key)
+            paths.append(Path(key))
+        return paths
 
     def _selected_path(self) -> Path | None:
-        row = self.table.currentRow()
-        if row < 0:
-            return None
-        item = self.table.item(row, 0)
-        if item is None:
-            return None
-        value = item.data(Qt.UserRole)
-        return Path(value) if value else None
+        paths = self._selected_paths()
+        return paths[0] if paths else None
+
+    def _update_remove_button(self) -> None:
+        self.btn_remove.setEnabled(bool(self._selected_paths()))
 
     def import_packs(self) -> None:
         paths, _ = QFileDialog.getOpenFileNames(
@@ -195,20 +216,35 @@ class SupportPacksDialog(QDialog):
         self.refresh()
 
     def remove_selected(self) -> None:
-        path = self._selected_path()
-        if path is None:
+        paths = self._selected_paths()
+        if not paths:
             return
+        names = "\n".join(p.name for p in paths)
+        if len(paths) > 1:
+            prompt = f"从用户目录移除以下 {len(paths)} 个支持包？\n{names}"
+        else:
+            prompt = f"从用户目录移除支持包？\n{names}"
         if QMessageBox.question(
-            self, "移除支持包", f"从用户目录移除支持包？\n{path.name}",
+            self, "移除支持包", prompt,
             QMessageBox.Yes | QMessageBox.No, QMessageBox.No,
         ) != QMessageBox.Yes:
             return
-        try:
-            self.manager.remove_pack(path)
+        removed: list[Path] = []
+        failures: list[str] = []
+        for path in paths:
+            try:
+                self.manager.remove_pack(path)
+                removed.append(path)
+            except Exception as exc:
+                failures.append(f"{path.name}: {exc}")
+        if failures:
+            QMessageBox.warning(
+                self, "移除失败",
+                "以下支持包移除失败：\n" + "\n".join(failures),
+            )
+        if removed:
             self.changed = True
-            self.refresh()
-        except Exception as exc:
-            QMessageBox.warning(self, "移除失败", str(exc))
+        self.refresh()
 
     def open_packs_dir(self) -> None:
         QDesktopServices.openUrl(QUrl.fromLocalFile(str(self.manager.packs_dir)))

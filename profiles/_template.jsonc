@@ -1,0 +1,629 @@
+// ============================================================================
+// EmberDAP Option Profile 模板（Schema v2，JSONC 格式）
+// ----------------------------------------------------------------------------
+// 使用方法：
+//   1. 复制本文件到对应厂商/系列目录，文件名不要以 "_" 或 "." 开头，
+//      扩展名使用 .json 或 .jsonc（模板本身因 "_" 前缀不会被加载）。
+//   2. 根据芯片/支持包修改字段；可保留 JSONC 注释（.json / .jsonc 均支持），也可自行删除。
+//   3. 只保留实际使用的 adapter 对应配置段（memory_mapped 或 register_sequence），
+//      不要同时启用两套协议；不写选项字节适配器时可只保留匹配/UID/AP 等基础字段。
+//   4. 加载器会同时兼容旧字段别名（见 profiles/README.md 与 docs/support-packs.md），
+//      但新增 Profile 请统一使用本模板中的 schema v2 规范名字。
+// ============================================================================
+{
+  // -------------------- 顶层字段 --------------------
+  // 规范版本：v2 固定为 2；旧 Profile 省略该字段时按 1 兼容加载。
+  "schema_version": 2,
+  // 稳定 ID：建议使用文件名 stem，或全局唯一的稳定标识。
+  "id": "example_vendor_series_opt",
+  // 该 Profile 对应的 CMSIS-Pack 厂商包名（不含版本号）；一个 Profile 可对应多个 pack。
+  // 目录结构与 pack 对应关系见 profiles/README.md。
+  "packs": [
+    "ExampleVendor.ExampleSeries_DFP"
+  ],
+  // 选项字节适配器 ID：
+  //   "memory_mapped"     —— 内存映射区域，由 memory_mapped 段驱动（直接写或 FLM）
+  //   "register_sequence" —— 读写寄存器映射，由 register_sequence 段驱动
+  //   "stm32f4" / 自定义  —— 专用 Adapter 或插件注册的 adapter_id
+  //   省略时仅提供基础烧录/UID/AP 能力，不启用选项字节读写。
+  "adapter": "memory_mapped",
+
+  // 匹配规则：厂商 / 系列 / 型号，支持 * 和 ? 通配符（不区分大小写）。
+  // models 为 v2 规范名（旧名 devices/device 兼容）；可按需省略某键。
+  "match": {
+    "vendors": ["ExampleVendor", "ExampleVendor(示例厂商)"],
+    "families": ["EXM32F4", "EXM32F407"],
+    "models": ["EXM32F407*"]
+  },
+
+  // UID 地址与长度（字节）；v2 使用 address / length_bytes（旧名 addr / size 兼容）。
+  "uid": {
+    "address": "0x1FFF7A10",
+    "length_bytes": 12
+  },
+  // 访问端口 AP 索引（0 通常为 AHB-AP）。
+  "ap": 0,
+  // 选项区域地址与每字掩码（掩码按字节空格分隔或连续十六进制均可）。
+  "address": "0x1FFFC000",
+  "mask": "ED FF FF 0F",
+  // 可选说明字段：仅用于记录寄存器/字段对照，不参与执行。
+  "register_notes": [
+    "OPT_WORD0：选项字 0（RDP/WDG/nWPR）",
+    "OPT_WORD1：选项字 1（用户数据）"
+  ],
+
+  // -------------------- 选项字节词布局 --------------------
+  // option_bytes 的顺序即适配器 words 的顺序。
+  // 每个选项字：
+  //   name              选项字名称
+  //   description       中文/英文说明（旧名 desc 兼容）
+  //   width_bits        该字位宽（单位 bit，8/16/32；旧名 size 兼容，注意旧 size 也是 bit）
+  //   offset            内存映射/寄存器布局下的字节偏移（可选；寄存器型可按顺序省略）
+  //   stores_complement 是否按"值 + 反码"成对存储（旧名 requires_inverse 兼容）
+  //   reserved          可选说明：仅保留字使用，例如 "保留字（固定值 0xFFFF）"
+  //   fields            字段数组，每个字段：
+  //     name          字段名（解码/编码与守卫按此名匹配）
+  //     type          "enum" / "bool" / "integer"（旧值 "edit" 兼容并归一化为 integer）
+  //     bit_range     [msb, lsb] 两位数组；单比特也必须写 [n, n]（旧名 bits 兼容）
+  //     default       默认值（字符串形式的 0x.. 或十进制）
+  //     description   字段说明（旧名 desc 兼容，可选）
+  //     choices       枚举选项数组（旧名 options 兼容）：value（旧名 data）+ description（旧名 desc）
+  "option_bytes": [
+    {
+      "name": "OPT_WORD0",
+      "description": "选项字节 0：读保护、看门狗与写保护（enum / bool / integer 三种字段示例）",
+      "width_bits": 16,
+      "offset": "0x0",
+      "stores_complement": false,
+      "fields": [
+        {
+          "name": "RDP",
+          "type": "enum",
+          "bit_range": [15, 8],
+          "default": "0xAA",
+          "description": "读保护级别（enum 字段配合 choices 显示下拉框）",
+          "choices": [
+            {"value": "0xAA", "description": "Level 0 (无保护)"},
+            {"value": "0xBB", "description": "Level 1 (读保护)"},
+            {"value": "0xCC", "description": "Level 2 (完全保护，不可恢复)"}
+          ]
+        },
+        {
+          "name": "WDG_SW",
+          "type": "bool",
+          "bit_range": [5, 5],
+          "default": "1",
+          "description": "看门狗选择（bool 字段通常提供 1/0 两个 choices）",
+          "choices": [
+            {"value": "1", "description": "软件看门狗"},
+            {"value": "0", "description": "硬件看门狗"}
+          ]
+        },
+        {
+          "name": "nWPR",
+          "type": "integer",
+          "bit_range": [7, 0],
+          "default": "0xFF",
+          "description": "写保护位（integer 字段，可在 GUI 直接输入 0x.. 数值）"
+        }
+      ]
+    },
+    {
+      "name": "OPT_WORD1",
+      "description": "选项字节 1：示例值 + 反码存储布局（8 位逻辑值 + 1 字节反码）",
+      "width_bits": 8,
+      "offset": "0x2",
+      "stores_complement": true,
+      "reserved": "可选说明：仅保留字填写；普通选项字请删除 reserved 键",
+      "fields": [
+        {
+          "name": "DATA0",
+          "type": "integer",
+          "bit_range": [7, 0],
+          "default": "0xFF",
+          "description": "用户数据 0（8 位逻辑值，硬件同时保存其反码字节）",
+          "choices": [
+            {"value": "0xFF", "description": "出厂/擦除默认值"}
+          ]
+        }
+      ]
+    }
+  ],
+
+  // -------------------- memory_mapped 段（adapter = "memory_mapped"） --------------------
+  // 适用于选项字节位于内存映射区域（如 STM32F4 0x1FFFC000、AT32 USD 0x1FFFF800/0x1FFFC000）。
+  // 程序方式由 program_method 选择：
+  //   "direct" —— 通过 steps 的 unlock/erase/before_programming/after_each_write/
+  //               after_programming/lock 序列直接写内存；
+  //   "flm"    —— 擦除/编程交给 Pack 中的 *_OPT.FLM / *_USD.FLM，steps 只执行
+  //               unlock 与 lock；erase_with_flm 控制是否先擦除算法扇区。
+  "memory_mapped": {
+    // 区域基址（旧名 base 兼容）；省略时回退到顶层 address。
+    "base_address": "0x1FFFC000",
+    // 存储区域总字节数（旧名 size 兼容）；省略时按 mask 长度或布局推算。
+    "size_bytes": 16,
+    // 写入方式："direct"（直接写内存）或 "flm"（调用选项 FLM）。旧名 write_mode 兼容。
+    "program_method": "direct",
+    // 直接写入宽度（字节）：1 / 2 / 4。旧名 write_unit 兼容。
+    // AT32F435/437 USD 只支持 16 位半字编程，因此示例值为 2。
+    "write_width_bytes": 2,
+    // 写入范围："option_bytes"（只写 option_bytes 覆盖的字，旧值 "option_offsets" 自动映射）
+    // 或 "all"（写整个区域）。旧名 write_offsets 兼容。
+    "write_scope": "option_bytes",
+    // 跳过全 0xFF 的数据块（旧名 skip_chunk_if_ff 兼容）。
+    "skip_ff_chunks": true,
+    // FLM 模式下是否先调用 erase_sectors（旧名 erase_via_flm 兼容）。
+    "erase_with_flm": true,
+    // 读取来源说明（旧名 read_source 兼容），显示在 GUI 详情中。
+    "read_source_label": "示例区域 @ 0x1FFFC000（Profile 驱动）",
+    // 写入结果说明（旧名 write_detail 兼容），显示在 GUI 详情中。
+    "write_result_note": "示例选项字节已通过 Profile 内存映射序列写入并校验。",
+    // 写入后是否复位目标（旧名 reset 兼容）。
+    "reset_after_write": true,
+    // 复位后等待毫秒数。
+    "reset_delay_ms": 200,
+    // 写入后是否回读校验（旧名 verify 兼容）。
+    "verify_readback": true,
+    // 回读异常时是否允许继续（仅在无法回读校验时忽略读取错误）。
+    "allow_verify_read_error": false,
+    // 可选变量：按顺序求值，可在后续表达式/条件/步骤中引用。
+    // 表达式不使用 "=" 前缀；可用环境变量见文末说明。
+    "variables": {
+      "is_dual_bank": "get(chip, 'flash_region_count', 0) > 1",
+      "word_count_minus_one": "len(words) - 1"
+    },
+    // 可选说明：寄存器/选项字用途对照（不参与执行）。
+    "register_notes": [
+      "此处示例 memory_mapped 的 guards/steps 写法；真实 Profile 顶层也可写 register_notes"
+    ],
+    // 安全守卫：写入前检查，命中则拒绝写入。kind 为 "field" 或 "register_bits"（旧名 type 兼容）。
+    "guards": [
+      {
+        // field 守卫：解码 old/new 选项字，检查字段值是否在 values 中（source = old/new/both）。
+        "kind": "field",
+        "field": "RDP",
+        "source": "both",
+        "values": ["0xCC"],
+        "message": "示例拒绝写入 RDP Level 2（字段安全守卫）"
+      },
+      {
+        // register_bits 守卫：读取寄存器并比较 (reg & mask) == (value & mask)，匹配时拒绝。
+        "kind": "register_bits",
+        "address": "0x40023C14",
+        "mask": "0x04000000",
+        "value": "0x04000000",
+        "message": "示例寄存器位安全守卫命中，拒绝写入"
+      }
+    ],
+    // 步骤阶段（memory_mapped）：
+    //   unlock / erase / before_programming / after_each_write / after_programming / lock
+    // 旧阶段名 program_before / program_after 分别映射到 before_programming / after_programming。
+    "steps": {
+      // 解锁阶段示例：write / set / read_reg / if / repeat / for_each / wait_until / delay / check / nop
+      "unlock": [
+        {
+          // 条件键：when_expression / unless_expression（表达式条件，旧名 when_expr / unless_expr）
+          // 以及 when_register / unless_register（寄存器条件，旧名 when / unless；invert 键保留）。
+          // 旧 op 别名 write_register 自动归一化为 write。
+          "op": "write",
+          "address": "0x40023C04",
+          "value": "0x45670123",
+          "when_register": {"address": "0x40023C0C", "mask": "0x1", "value": "0x1"},
+          "unless_expression": "is_dual_bank and False"
+        },
+        {
+          // 表达式条件与寄存器条件可组合使用；地址/值支持 "=表达式"。
+          "op": "write",
+          "address": "=0x40023C04 + 4",
+          "value": "0xCDEF89AB",
+          "when_expression": "word_count_minus_one >= 0"
+        },
+        {
+          // set：定义步骤局部变量；value 支持 "=表达式"，或使用 value_expression 直接写表达式。
+          "op": "set",
+          "name": "ctrl_addr",
+          "value": "=0x40023C10"
+        },
+        {
+          "op": "set",
+          "name": "unlock_mask",
+          "value_expression": "1 << 9"
+        },
+        {
+          // read_reg：读取 32 位寄存器到变量（变量名不能与白名单环境冲突）。
+          "op": "read_reg",
+          "address": "0x40023C10",
+          "name": "ctrl_value"
+        },
+        {
+          // if：支持 then / else 分支，条件可用 when_expression 或 when_register。
+          "op": "if",
+          "when_expression": "(ctrl_value & unlock_mask) == 0",
+          "then": [
+            {"op": "set", "name": "need_wait", "value": "=1"},
+            {"op": "nop"}
+          ],
+          "else": [
+            {"op": "set", "name": "need_wait", "value": "=0"}
+          ]
+        },
+        {
+          // repeat：使用 count（旧名 times 兼容），body 中可用 var/index_var 变量。
+          "op": "repeat",
+          "count": "=2",
+          "var": "i",
+          "index_var": "idx",
+          "body": [
+            {"op": "write", "address": "=0x40023C00 + idx * 4", "value": "=i"}
+          ]
+        },
+        {
+          // for_each：items 可为列表，也可为表达式字符串（"=..." 或普通表达式；旧名 items_expr 兼容）。
+          "op": "for_each",
+          "items": ["0x45670123", "0xCDEF89AB"],
+          "var": "key",
+          "index_var": "k",
+          "body": [
+            {"op": "write", "address": "0x40023C04", "value": "=key"}
+          ]
+        },
+        {
+          "op": "for_each",
+          "items": "=range(2)",
+          "var": "slot",
+          "body": [
+            {"op": "nop"}
+          ]
+        },
+        {
+          "op": "delay",
+          "duration_ms": 1
+        },
+        {
+          // 等待寄存器位满足条件；超时单位秒，使用 timeout_seconds（旧名 timeout 兼容）。
+          "op": "wait_until",
+          "address": "0x40023C0C",
+          "mask": "0x1",
+          "value": "0x0",
+          "timeout_seconds": 5,
+          "message": "示例 FLASH 空闲等待"
+        },
+        {
+          // check：要求 (reg & mask) == (value & mask)，否则抛出带 message 的错误。
+          "op": "check",
+          "address": "0x40023C10",
+          "mask": "0x200",
+          "value": "0x200",
+          "message": "示例 USD 解锁检查失败"
+        }
+      ],
+      // 擦除阶段示例：set_bits / clear_bits / delay / wait_until / check
+      "erase": [
+        {"op": "set_bits", "address": "0x40023C10", "bits": "0x60"},
+        {"op": "delay", "duration_ms": 1},
+        {
+          "op": "wait_until",
+          "address": "0x40023C0C",
+          "mask": "0x1",
+          "value": "0x0",
+          "timeout_seconds": 20,
+          "message": "示例 USD 擦除等待"
+        },
+        {
+          "op": "check",
+          "address": "0x40023C0C",
+          "mask": "0x14",
+          "value": "0x0",
+          "message": "示例 USD 擦除错误"
+        },
+        {"op": "clear_bits", "address": "0x40023C10", "bits": "0x20"},
+        {"op": "nop"}
+      ],
+      // 编程前准备（旧阶段名 program_before 兼容）。
+      "before_programming": [
+        {"op": "set_bits", "address": "0x40023C10", "bits": "0x10"}
+      ],
+      // 每次写入后的步骤（例如等待编程完成、检查错误）。
+      "after_each_write": [
+        {"op": "delay", "duration_ms": 1},
+        {
+          "op": "wait_until",
+          "address": "0x40023C0C",
+          "mask": "0x1",
+          "value": "0x0",
+          "timeout_seconds": 20,
+          "message": "示例 USD 编程等待"
+        },
+        {
+          "op": "check",
+          "address": "0x40023C0C",
+          "mask": "0x14",
+          "value": "0x0",
+          "message": "示例 USD 编程错误"
+        }
+      ],
+      // 编程后收尾（旧阶段名 program_after 兼容）；fail 可按条件中止并给出错误消息。
+      "after_programming": [
+        {
+          "op": "if",
+          "when_expression": "(read_reg(0x40023C0C) & 0x14) != 0",
+          "then": [
+            {"op": "fail", "message": "示例：检测到编程/擦除错误标志"}
+          ],
+          "else": [
+            {"op": "nop"}
+          ]
+        },
+        {"op": "clear_bits", "address": "0x40023C10", "bits": "0x10"}
+      ],
+      // 锁定阶段：恢复控制寄存器状态。
+      "lock": [
+        {"op": "clear_bits", "address": "0x40023C10", "bits": "0x200"},
+        {"op": "set_bits", "address": "0x40023C10", "bits": "0x80"}
+      ]
+    }
+  },
+
+  // -------------------- register_sequence 段（adapter = "register_sequence"） --------------------
+  // 适用于每个选项字映射到读/写寄存器的芯片（如 GD32H7 FMC 选项寄存器、STM32H7 FLASH 选项寄存器）。
+  "register_sequence": {
+    // 可选变量：按顺序求值，供字条件、步骤条件、守卫表达式使用。
+    "variables": {
+      "dual_bank": "chip['flash_region_count'] > 1",
+      "is_h7": "startswith(upper(get(chip, 'family', '')), 'STM32H7')",
+      "rdp_old": "(old_words[0] >> 8) & 0xFF"
+    },
+    // words：每个选项字一项，索引与 option_bytes 对齐。
+    // 每项规范键：
+    //   read_address / write_address / write_mask（旧名 read / write / mask 兼容）
+    //   read_shift（旧名 shift）、read_mask（读取移位/掩码）
+    //   skip（true 表示跳过该字）
+    //   verify_readback（旧名 verify，false 表示跳过该字回读校验）、verify_mask
+    //   when_expression / unless_expression（表达式条件，旧名 when_expr / unless_expr）
+    //   when_register / unless_register（寄存器条件，旧名 when / unless）
+    "words": [
+      {
+        "read_address": "0x4000001C",
+        "write_address": "0x40000020",
+        "write_mask": "0xFFFFFFFF",
+        "read_mask": "0xFFFFFFFF",
+        "verify_mask": "0xFFFFFFFF",
+        "verify_readback": true,
+        "when_expression": "dual_bank or not dual_bank",
+        "unless_expression": "False"
+      },
+      {
+        "read_address": "0x40000040",
+        "write_address": "0x40000044",
+        "write_mask": "0x000000FF",
+        "read_shift": "0",
+        "read_mask": "0xFFFFFFFF",
+        "skip": false,
+        "when_register": {"address": "0x4000000C", "mask": "0x1", "value": "0x1"},
+        "unless_register": {"address": "0x4000000C", "mask": "0x2", "value": "0x2", "invert": true}
+      }
+    ],
+    // 安全守卫：field（字段 old/new 值）与 register_bits（寄存器位）两种 kind。
+    "guards": [
+      {
+        "kind": "field",
+        "field": "RDP",
+        "source": "old",
+        "values": ["0xCC"],
+        "message": "示例：RDP Level 2 已锁定，拒绝操作"
+      },
+      {
+        "kind": "register_bits",
+        "address": "0x4000001C",
+        "mask": "0x00000400",
+        "value": "0x00000400",
+        "message": "示例：寄存器位指示不可恢复保护，拒绝写入"
+      }
+    ],
+    // register_sequence 步骤阶段：unlock / write / lock。
+    "steps": {
+      "unlock": [
+        {
+          "op": "write",
+          "address": "0x40000004",
+          "value": "0x45670123",
+          "when_register": {"address": "0x4000000C", "mask": "0x1", "value": "0x1"},
+          "unless_expression": "False"
+        },
+        {
+          "op": "if",
+          "when_expression": "dual_bank",
+          "then": [
+            {"op": "write", "address": "0x40000104", "value": "0xCDEF89AB"}
+          ],
+          "else": [
+            {"op": "nop"}
+          ]
+        },
+        {
+          "op": "repeat",
+          "count": 1,
+          "var": "j",
+          "body": [
+            {"op": "write", "address": "=0x40000008 + j * 4", "value": "=0x08192A3B + j"}
+          ]
+        },
+        {
+          "op": "for_each",
+          "items": "=range(2)",
+          "var": "idx",
+          "body": [
+            {"op": "if", "when_expression": "idx == 0", "then": [
+              {"op": "write", "address": "0x40000008", "value": "0x08192A3B"}
+            ], "else": [
+              {"op": "write", "address": "0x40000008", "value": "0x4C5D6E7F"}
+            ]}
+          ]
+        },
+        {
+          "op": "set",
+          "name": "clr",
+          "value_expression": "0x40000000"
+        },
+        {
+          "op": "read_reg",
+          "address": "0x4000001C",
+          "name": "optsr"
+        },
+        {
+          "op": "delay",
+          "duration_ms": 1
+        },
+        {
+          "op": "wait_until",
+          "address": "0x40000010",
+          "mask": "0x1",
+          "value": "0x0",
+          "timeout_seconds": 5,
+          "message": "示例 FMC 空闲等待"
+        },
+        {
+          "op": "check",
+          "address": "0x40000018",
+          "mask": "0x1",
+          "value": "0x0",
+          "message": "示例 OPTLOCK 未解锁"
+        }
+      ],
+      "write": [
+        {
+          // write_word：写入第 word_index 个选项字（旧名 index 兼容）；
+          // 可选 address / mask / preserve 覆盖 words 中的写地址/掩码并保留掩码外位。
+          "op": "write_word",
+          "word_index": 0
+        },
+        {
+          "op": "write_word",
+          "word_index": 1,
+          "address": "0x40000044",
+          "mask": "0x000000FF",
+          "preserve": true
+        },
+        {"op": "set_bits", "address": "0x40000018", "bits": "0x2"},
+        {"op": "delay", "duration_ms": 2},
+        {
+          "op": "wait_until",
+          "address": "0x4000001C",
+          "mask": "0x1",
+          "value": "0x0",
+          "timeout_seconds": 60,
+          "message": "示例选项字节编程等待"
+        },
+        {
+          "op": "if",
+          "when_expression": "(read_reg(0x4000001C) & 0x40000000) != 0",
+          "then": [
+            {"op": "write", "address": "0x40000024", "value": "0x40000000"},
+            {"op": "fail", "message": "示例选项字节修改错误（OPTCHANGEERR）"}
+          ]
+        }
+      ],
+      "lock": [
+        {"op": "set_bits", "address": "0x40000018", "bits": "0x1"},
+        {"op": "clear_bits", "address": "0x40000018", "bits": "0x2"},
+        {"op": "write", "address": "0x4000000C", "value": "0x1"},
+        {"op": "nop"}
+      ]
+    },
+    // 以下均为 v2 规范元数据（旧名兼容）：
+    "read_source_label": "示例 FLASH 选项寄存器（Profile 驱动，自动单/双 Bank）",
+    "write_result_note": "示例选项字节已通过 Profile 寄存器序列写入并校验。",
+    "reset_after_write": true,
+    "reset_delay_ms": 200,
+    "verify_readback": true,
+    // 回读失败时是否允许忽略：表达式结果为真则跳过校验（旧名 ignore_verify_read_error_expr 兼容）。
+    "ignore_verify_read_error_expression": "(((old_words[0] >> 8) & 0xFF) != ((words[0] >> 8) & 0xFF)) and (((words[0] >> 8) & 0xFF) == 0xAA)"
+  }
+}
+
+/* ============================================================================
+ * 常见用例速查（复制对应配置段按需修改；注释仅在 JSONC 中允许）
+ * ----------------------------------------------------------------------------
+ * 1) STM32F4/F2 直写 + OPT FLM（adapter = "stm32f4"）：
+ *    {
+ *      "schema_version": 2,
+ *      "id": "stm32f4_STM32F40xxx_41xxx_OPT",
+ *      "packs": ["Keil.STM32F4xx_DFP"],
+ *      "adapter": "stm32f4",
+ *      "match": {"vendors": ["STM32", "STMicroelectronics"],
+ *                "families": ["STM32F405", "STM32F407"]},
+ *      "uid": {"address": "0x1FFF7A10", "length_bytes": 12},
+ *      "ap": 0,
+ *      "address": "0x1FFFC000",
+ *      "mask": "ED FF FF 0F",
+ *      "option_bytes": [
+ *        {"name": "RDP_USER", "description": "读保护和用户字节配置",
+ *         "width_bits": 16, "stores_complement": false,
+ *         "fields": [
+ *           {"name": "RDP", "type": "enum", "bit_range": [15, 8],
+ *            "default": "0xAA", "choices": [{"value": "0xAA", "description": "Level 0"}]}
+ *         ]}
+ *      ]
+ *    }
+ *
+ * 2) AT32 USD（值 + 反码、16 位半字，adapter = "memory_mapped"）：
+ *    - option_bytes 字使用 "width_bits": 8 且 "stores_complement": true，
+ *      每个逻辑字节在 USD 中占 2 字节：值在前、反码在后。
+ *    - memory_mapped 典型配置：
+ *      {
+ *        "base_address": "0x1FFFC000",
+ *        "size_bytes": 80,
+ *        "program_method": "direct",
+ *        "write_width_bytes": 2,
+ *        "write_scope": "option_bytes",
+ *        "skip_ff_chunks": true,
+ *        "guards": [
+ *          {"kind": "register_bits", "address": "0x40023C1C",
+ *           "mask": "0x04000000", "value": "0x04000000", "message": "高级别保护"},
+ *          {"kind": "field", "field": "FAP", "source": "both",
+ *           "values": ["0xCC"], "message": "FAP=0xCC 不可解除"}
+ *        ],
+ *        "steps": {
+ *          "unlock": [...], "erase": [...],
+ *          "before_programming": [...], "after_each_write": [...],
+ *          "after_programming": [...], "lock": [...]
+ *        }
+ *      }
+ *    - FLM 模式（使用 Pack 中的 *_USD.FLM / *_OPT.FLM 擦写）时改为：
+ *      {
+ *        "base_address": "0x1FFFF800",
+ *        "size_bytes": 96,
+ *        "program_method": "flm",
+ *        "erase_with_flm": true,
+ *        "verify_readback": true,
+ *        "reset_after_write": true,
+ *        "reset_delay_ms": 200,
+ *        "steps": {"unlock": [...], "lock": [...]}
+ *      }
+ *
+ * 3) GD32H7 / STM32H7 寄存器序列（adapter = "register_sequence"）：
+ *    - words 中每项给出 read_address / write_address / write_mask；
+ *    - steps.unlock 解锁寄存器，steps.write 用 write_word + 触发位 + wait_until/check，
+ *      steps.lock 重新上锁；
+ *    - 条件表达式（when_expression / unless_expression）与寄存器条件
+ *      （when_register / unless_register）可控制单/双 Bank 行为；
+ *    - guards 用 field 守卫拒绝高危保护值（RDP/FAP/SPC 0xCC），用 register_bits 守卫
+ *      拒绝硬件已锁定状态。
+ *
+ * 4) 条件 / 循环 / 安全检查守卫示例：
+ *    - when_expression: "dual_bank" / "chip['flash_region_count'] > 1"
+ *    - unless_expression: "not dual_bank"
+ *    - when_register: {"address": "0x4000000C", "mask": "0x1", "value": "0x1"}
+ *    - when_register 加 invert（保留键）：{"address": "0x4000000C", "mask": "0x1",
+ *      "value": "0x1", "invert": true}
+ *    - repeat: {"op": "repeat", "count": "len(words)", "var": "i", "body": [...]}
+ *    - for_each: {"op": "for_each", "items": ["0x1", "0x2"], "var": "v", "body": [...]}
+ *      或 {"op": "for_each", "items": "=range(2)", ...}
+ *    - 安全表达式环境：
+ *      变量：chip（vendor/vendor_name/series/family/model/rambase/ramsize/ap/
+ *            uid_addr/uid_size/flash_ranges/flash_region_count）、words、old_words、raw
+ *      函数：int / abs / min / max / len / bool / get / range / read_reg /
+ *            startswith / endswith / upper / lower
+ *      限制：禁止属性访问、导入、lambda、推导式、任意调用、切片、指数运算；
+ *            表达式 ≤1024 字符，range ≤1024，循环次数 ≤1024，步骤总数 ≤10000。
+ * ============================================================================ */

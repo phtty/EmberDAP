@@ -76,7 +76,16 @@ class OptionBytesDialog(QDialog):
                 )
         self.table = QTableWidget(0, 5)
         self.table.setHorizontalHeaderLabels(["字段", "类型", "位", "当前值", "说明 / 选项"])
-        self.table.horizontalHeader().setSectionResizeMode(QHeaderView.Stretch)
+        header = self.table.horizontalHeader()
+        # Content-sized narrow columns for type/bit; interactive fixed defaults
+        # for field/value; the description column absorbs all remaining width.
+        header.setSectionResizeMode(QHeaderView.Interactive)
+        header.setSectionResizeMode(1, QHeaderView.ResizeToContents)
+        header.setSectionResizeMode(2, QHeaderView.ResizeToContents)
+        header.setSectionResizeMode(4, QHeaderView.Stretch)
+        header.setStretchLastSection(True)
+        header.resizeSection(0, 180)
+        header.resizeSection(3, 220)
         self.table.verticalHeader().setVisible(False)
         self.table.setSelectionBehavior(QAbstractItemView.SelectRows)
         v.addWidget(self.table, 1)

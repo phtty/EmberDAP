@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import json
+import os
 import sys
 import tempfile
 import unittest
@@ -15,7 +16,12 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 
 from emberdap.chips import ChipInfo, AlgoProgram
-from emberdap.option_bytes import load_option_config
+from emberdap.option_bytes import (
+    is_profile_file,
+    iter_profile_files,
+    load_option_config,
+    strip_jsonc_comments,
+)
 from emberdap.support.adapters import (
     At32F455OptionAdapter,
     Gd32H7OptionAdapter,
@@ -34,6 +40,7 @@ from emberdap.support.interfaces import (
     OptionByteAdapter,
     SupportPackLoader,
 )
+from emberdap.support.pack_manager import SupportPackManager
 from emberdap.support.plugins import load_adapter_plugins
 from emberdap.support.registry import SupportRegistry
 
@@ -255,7 +262,7 @@ class SupportCoreTests(unittest.TestCase):
             self.assertTrue(caps.flash)
 
     def test_profile_matches_without_adapter_and_runtime_registration(self):
-        prof = load_option_config(ROOT / "profiles" / "gd32h7" / "gd32h7_opt.json")
+        prof = load_option_config(ROOT / "profiles" / "GigaDevice" / "GD32H7" / "gd32h7_opt.json")
         self.assertIsNotNone(prof)
         prof.adapter_id = ""
         chip = _demo_chip("GigaDevice(兆易创新)", "GD32H737", "GD32H7xx Series", "GD32H737VG")
@@ -284,7 +291,7 @@ class SupportCoreTests(unittest.TestCase):
                 def read_source(self, chip, profile):
                     return "dummy"
 
-            prof2 = load_option_config(ROOT / "profiles" / "gd32h7" / "gd32h7_opt.json")
+            prof2 = load_option_config(ROOT / "profiles" / "GigaDevice" / "GD32H7" / "gd32h7_opt.json")
             prof2.adapter_id = "dummy"
             reg.register_adapter(DummyAdapter())
             reg.register_profile(prof2)
@@ -336,6 +343,572 @@ class SupportCoreTests(unittest.TestCase):
             self.assertTrue(caps.profile)
             self.assertTrue(caps.uid)
             self.assertFalse(caps.option_bytes)
+
+
+class ProfileSchemaV2Tests(unittest.TestCase):
+    def test_jsonc_comments_and_strings(self):
+        text = r'''
+        // line comment: 中文注释
+        {
+          /* block comment
+             with // markers and /* nested-looking text */
+          "schema_version": 2,
+          "id": "jsonc_demo",
+          "adapter": "memory_mapped",
+          "match": {"vendors": ["Vendor/*x*//"], "families": ["FAM//1"]},
+          "uid": {"address": "0x1000", "length_bytes": 4},
+          "address": "0x2000",
+          "option_bytes": [{
+            "name": "OB",
+            "description": "URL: http://example.invalid/*not-comment*/ // tail",
+            "width_bits": 8,
+            "fields": [{
+              "name": "X", "type": "integer", "bit_range": [0, 0],
+              "default": "1", "description": "quote \" // still string"
+            }]
+          }],
+          "memory_mapped": {
+            "base_address": "0x2000", "size_bytes": 8, "program_method": "direct"
+          }
+        }
+        '''
+        stripped = strip_jsonc_comments(text)
+        self.assertNotIn("line comment", stripped)
+        self.assertNotIn("block comment", stripped)
+        parsed = json.loads(stripped)
+        self.assertEqual(parsed["match"]["vendors"], ["Vendor/*x*//"])
+        self.assertEqual(
+            parsed["option_bytes"][0]["description"],
+            "URL: http://example.invalid/*not-comment*/ // tail",
+        )
+        self.assertEqual(
+            parsed["option_bytes"][0]["fields"][0]["description"],
+            'quote " // still string',
+        )
+        # Block comments must not merge adjacent tokens.
+        self.assertEqual(json.loads(strip_jsonc_comments('{"a":1/*x*/,"b":2}')),
+                         {"a": 1, "b": 2})
+        with tempfile.TemporaryDirectory() as td:
+            path = Path(td) / "demo.jsonc"
+            path.write_text(text, encoding="utf-8")
+            cfg = load_option_config(path)
+            self.assertIsNotNone(cfg)
+            self.assertEqual(cfg.id, "jsonc_demo")
+            self.assertEqual(cfg.uid_addr, 0x1000)
+            self.assertEqual(cfg.option_bytes[0].desc,
+                             "URL: http://example.invalid/*not-comment*/ // tail")
+            self.assertEqual(cfg.extra["memory_mapped"]["program_method"], "direct")
+
+    def test_legacy_and_v2_memory_profile_equivalence(self):
+        old_data = {
+            "id": "legacy_equiv",
+            "adapter": "memory_mapped",
+            "match": {"vendor": "OldVendor", "series": ["FAM*"], "devices": ["DEV?"]},
+            "uid": {"addr": "0x1000", "size": 4},
+            "ap": 2,
+            "address": "0x1FFFC000",
+            "mask": "FF FF FF FF",
+            "storage_size": 16,
+            "register_map": ["MAP0"],
+            "option_bytes": [{
+                "requires_inverse": True,
+                "name": "OB0",
+                "desc": "旧描述",
+                "size": 8,
+                "offset": "0x0",
+                "reserved": True,
+                "fields": [
+                    {"name": "MODE", "type": "enum", "bits": [7, 0],
+                     "default": "0xAA", "desc": "模式",
+                     "options": [{"data": "0xAA", "desc": "A"},
+                                 {"data": "0x55", "desc": "B"}]},
+                    {"name": "FLAG", "type": "bool", "bits": [1],
+                     "default": "1", "options": [{"data": "1", "desc": "on"}]},
+                    {"name": "NUM", "type": "edit", "bits": [7, 0], "default": "0x1"},
+                ],
+            }],
+            "memory_mapped": {
+                "base": "0x1FFFC000",
+                "write_mode": "FLM",
+                "write_unit": 2,
+                "write_offsets": "option_offsets",
+                "skip_chunk_if_ff": True,
+                "erase_via_flm": False,
+                "read_source": "legacy-read",
+                "write_detail": "legacy-write",
+                "reset": False,
+                "verify": False,
+                "reset_delay_ms": 50,
+                "allow_verify_read_error": True,
+                "variables": {"x": "1"},
+                "guards": [
+                    {"type": "field", "field": "MODE", "source": "old",
+                     "values": ["0xCC"], "message": "m1"},
+                    {"type": "register", "address": "0x40000000", "mask": "0x1",
+                     "value": "0x1", "message": "m2"},
+                ],
+                "steps": {
+                    "unlock": [{
+                        "op": "wait_until", "address": "0x1", "mask": "0x1",
+                        "value": "=0", "timeout": 3, "when_expr": "x == 1",
+                    }],
+                    "program_before": [{
+                        "op": "write_register", "address": "0x40000000",
+                        "value": "0x1", "when_expr": "x == 1",
+                        "when": {"address": "0x2", "mask": "0x1", "value": "0x1"},
+                    }],
+                    "program_after": [{
+                        "op": "delay_ms", "ms": 2, "when_expr": "True",
+                    }],
+                    "lock": [],
+                },
+            },
+        }
+        new_data = {
+            "schema_version": 2,
+            "id": "legacy_equiv",
+            "packs": ["OldVendor.Pack"],
+            "adapter": "memory_mapped",
+            "match": {
+                "vendors": ["OldVendor"], "families": ["FAM*"], "models": ["DEV?"],
+            },
+            "uid": {"address": "0x1000", "length_bytes": 4},
+            "ap": 2,
+            "address": "0x1FFFC000",
+            "mask": "FF FF FF FF",
+            "register_notes": ["MAP0"],
+            "option_bytes": [{
+                "name": "OB0",
+                "description": "旧描述",
+                "width_bits": 8,
+                "offset": "0x0",
+                "stores_complement": True,
+                "reserved": "保留字（固定值 0xAA）",
+                "fields": [
+                    {"name": "MODE", "type": "enum", "bit_range": [7, 0],
+                     "default": "0xAA", "description": "模式",
+                     "choices": [{"value": "0xAA", "description": "A"},
+                                 {"value": "0x55", "description": "B"}]},
+                    {"name": "FLAG", "type": "bool", "bit_range": [1, 1],
+                     "default": "1",
+                     "choices": [{"value": "1", "description": "on"}]},
+                    {"name": "NUM", "type": "integer", "bit_range": [7, 0],
+                     "default": "0x1"},
+                ],
+            }],
+            "memory_mapped": {
+                "base_address": "0x1FFFC000",
+                "size_bytes": 16,
+                "program_method": "flm",
+                "write_width_bytes": 2,
+                "write_scope": "option_bytes",
+                "skip_ff_chunks": True,
+                "erase_with_flm": False,
+                "read_source_label": "legacy-read",
+                "write_result_note": "legacy-write",
+                "reset_after_write": False,
+                "reset_delay_ms": 50,
+                "verify_readback": False,
+                "allow_verify_read_error": True,
+                "variables": {"x": "1"},
+                "guards": [
+                    {"kind": "field", "field": "MODE", "source": "old",
+                     "values": ["0xCC"], "message": "m1"},
+                    {"kind": "register_bits", "address": "0x40000000", "mask": "0x1",
+                     "value": "0x1", "message": "m2"},
+                ],
+                "steps": {
+                    "unlock": [{
+                        "op": "wait_until", "address": "0x1", "mask": "0x1",
+                        "value": "=0", "timeout_seconds": 3, "when_expression": "x == 1",
+                    }],
+                    "before_programming": [{
+                        "op": "write", "address": "0x40000000", "value": "0x1",
+                        "when_expression": "x == 1",
+                        "when_register": {"address": "0x2", "mask": "0x1", "value": "0x1"},
+                    }],
+                    "after_programming": [{
+                        "op": "delay", "duration_ms": 2, "when_expression": "True",
+                    }],
+                    "lock": [],
+                },
+            },
+        }
+        with tempfile.TemporaryDirectory() as td:
+            tmp = Path(td)
+            old_path = tmp / "old.json"
+            new_path = tmp / "new.json"
+            old_path.write_text(json.dumps(old_data, ensure_ascii=False), encoding="utf-8")
+            new_path.write_text(json.dumps(new_data, ensure_ascii=False), encoding="utf-8")
+            old = load_option_config(old_path)
+            new = load_option_config(new_path)
+            self.assertIsNotNone(old)
+            self.assertIsNotNone(new)
+            self.assertEqual(old.schema_version, 1)
+            self.assertEqual(new.schema_version, 2)
+            self.assertEqual(new.packs, ["OldVendor.Pack"])
+            self.assertEqual(old.id, new.id)
+            self.assertEqual(old.adapter_id, new.adapter_id)
+            self.assertEqual(old.address, new.address)
+            self.assertEqual(old.mask, new.mask)
+            self.assertEqual(old.uid_addr, new.uid_addr)
+            self.assertEqual(old.uid_size, new.uid_size)
+            self.assertEqual(old.ap, new.ap)
+            self.assertEqual(old.match, new.match)
+            self.assertEqual(old.match, {
+                "vendors": ["OldVendor"], "families": ["FAM*"], "models": ["DEV?"],
+            })
+            def _ob_tuple(cfg):
+                return [(
+                    ob.name, ob.desc, ob.size, ob.requires_inverse, ob.offset,
+                    [(f.name, f.ftype, f.bits, f.default, f.options, f.desc)
+                     for f in ob.fields],
+                ) for ob in cfg.option_bytes]
+            self.assertEqual(_ob_tuple(old), _ob_tuple(new))
+            self.assertTrue(old.option_bytes[0].meta["reserved"])
+            self.assertEqual(new.option_bytes[0].meta["reserved"], "保留字（固定值 0xAA）")
+            self.assertEqual(new.option_bytes[0].fields[1].bits, [1, 1])
+            self.assertEqual(new.option_bytes[0].fields[2].ftype, "integer")
+            self.assertEqual(old.extra["register_notes"], ["MAP0"])
+            self.assertEqual(new.extra["register_notes"], ["MAP0"])
+            self.assertNotIn("storage_size", old.extra)
+            self.assertNotIn("register_map", old.extra)
+            self.assertEqual(old.extra["memory_mapped"], new.extra["memory_mapped"])
+
+    def test_legacy_and_v2_register_sequence_equivalence(self):
+        old_data = {
+            "id": "rs_old",
+            "adapter": "register_sequence",
+            "match": {"vendors": ["V"], "families": ["F"]},
+            "option_bytes": [
+                {"name": "W0", "size": 32,
+                 "fields": [{"name": "F", "type": "enum", "bits": [7, 0], "default": "0"}]},
+                {"name": "W1", "size": 32, "fields": []},
+            ],
+            "register_sequence": {
+                "variables": {"v": "1"},
+                "words": [
+                    {"read": "0x10", "write": "0x20", "mask": "0xFF", "shift": 4,
+                     "read_mask": "0xF", "verify": False, "verify_mask": "0x7",
+                     "when_expr": "v == 1",
+                     "when": {"address": "0x30", "mask": "0x1", "value": "0x1"}},
+                    {"skip": True, "unless_expr": "v == 1",
+                     "unless": {"address": "0x30", "mask": "0x2", "value": "0x2",
+                                "invert": True}},
+                ],
+                "guards": [{
+                    "type": "option_field", "name": "F", "source": "both",
+                    "values": ["0xCC"], "message": "m",
+                }],
+                "steps": {
+                    "unlock": [{
+                        "op": "write_register", "address": "0x4", "value": "0x1",
+                        "when_expr": "v == 1",
+                    }],
+                    "write": [
+                        {"op": "write_word", "index": 0},
+                        {"op": "write_word", "index": 1, "address": "0x21",
+                         "mask": "0xFF", "preserve": True},
+                    ],
+                    "lock": [],
+                },
+                "read_source": "old-rs-read",
+                "write_detail": "old-rs-write",
+                "reset": False,
+                "reset_delay_ms": 10,
+                "verify": False,
+                "ignore_verify_read_error_expr": "v == 1",
+            },
+        }
+        new_data = {
+            "schema_version": 2,
+            "id": "rs_old",
+            "packs": ["V.Pack"],
+            "adapter": "register_sequence",
+            "match": {"vendors": ["V"], "families": ["F"]},
+            "option_bytes": [
+                {"name": "W0", "width_bits": 32, "stores_complement": False,
+                 "fields": [{"name": "F", "type": "enum", "bit_range": [7, 0],
+                             "default": "0"}]},
+                {"name": "W1", "width_bits": 32, "stores_complement": False, "fields": []},
+            ],
+            "register_sequence": {
+                "variables": {"v": "1"},
+                "words": [
+                    {"read_address": "0x10", "write_address": "0x20",
+                     "write_mask": "0xFF", "read_shift": 4, "read_mask": "0xF",
+                     "verify_readback": False, "verify_mask": "0x7",
+                     "when_expression": "v == 1",
+                     "when_register": {"address": "0x30", "mask": "0x1",
+                                       "value": "0x1"}},
+                    {"skip": True, "unless_expression": "v == 1",
+                     "unless_register": {"address": "0x30", "mask": "0x2",
+                                         "value": "0x2", "invert": True}},
+                ],
+                "guards": [{
+                    "kind": "field", "field": "F", "source": "both",
+                    "values": ["0xCC"], "message": "m",
+                }],
+                "steps": {
+                    "unlock": [{
+                        "op": "write", "address": "0x4", "value": "0x1",
+                        "when_expression": "v == 1",
+                    }],
+                    "write": [
+                        {"op": "write_word", "word_index": 0},
+                        {"op": "write_word", "word_index": 1, "address": "0x21",
+                         "mask": "0xFF", "preserve": True},
+                    ],
+                    "lock": [],
+                },
+                "read_source_label": "old-rs-read",
+                "write_result_note": "old-rs-write",
+                "reset_after_write": False,
+                "reset_delay_ms": 10,
+                "verify_readback": False,
+                "ignore_verify_read_error_expression": "v == 1",
+            },
+        }
+        with tempfile.TemporaryDirectory() as td:
+            tmp = Path(td)
+            old_path = tmp / "rs_old.json"
+            new_path = tmp / "rs_new.json"
+            old_path.write_text(json.dumps(old_data, ensure_ascii=False), encoding="utf-8")
+            new_path.write_text(json.dumps(new_data, ensure_ascii=False), encoding="utf-8")
+            old = load_option_config(old_path)
+            new = load_option_config(new_path)
+            self.assertIsNotNone(old)
+            self.assertIsNotNone(new)
+            self.assertEqual(old.extra["register_sequence"],
+                             new.extra["register_sequence"])
+            self.assertEqual(old.extra["register_sequence"]["words"][0]["when_register"],
+                             {"address": "0x30", "mask": "0x1", "value": "0x1"})
+            self.assertTrue(
+                old.extra["register_sequence"]["words"][1]["unless_register"]["invert"]
+            )
+            self.assertEqual(
+                old.extra["register_sequence"]["steps"]["write"][0]["word_index"], 0
+            )
+            self.assertEqual(old.extra["register_sequence"]["guards"][0]["kind"], "field")
+
+    def test_template_jsonc_valid_covers_schema_and_not_loaded(self):
+        template_path = ROOT / "profiles" / "_template.jsonc"
+        self.assertTrue(template_path.is_file())
+        self.assertFalse(is_profile_file(template_path))
+        self.assertIsNone(load_option_config(template_path))
+        text = template_path.read_text(encoding="utf-8")
+        self.assertIn("//", text)
+        self.assertIn("/*", text)
+        self.assertIn('"program_method": "direct"', text)
+        self.assertIn('"flm"', text)
+        stripped = strip_jsonc_comments(text)
+        data = json.loads(stripped)
+        self.assertIsInstance(data, dict)
+        all_keys: set[str] = set()
+        ops: set[str] = set()
+        types: set[str] = set()
+        guard_kinds: set[str] = set()
+
+        def walk(obj):
+            if isinstance(obj, dict):
+                for key, value in obj.items():
+                    all_keys.add(key)
+                    if key == "op":
+                        ops.add(str(value))
+                    if key == "type":
+                        types.add(str(value))
+                    if key == "kind":
+                        guard_kinds.add(str(value))
+                    walk(value)
+            elif isinstance(obj, list):
+                for item in obj:
+                    walk(item)
+
+        walk(data)
+        required_keys = {
+            "schema_version", "id", "packs", "adapter", "match", "vendors",
+            "families", "models", "uid", "address", "length_bytes", "ap", "mask",
+            "register_notes", "option_bytes", "name", "description", "width_bits",
+            "offset", "stores_complement", "reserved", "fields", "type",
+            "bit_range", "default", "choices", "value", "memory_mapped",
+            "base_address", "size_bytes", "program_method", "write_width_bytes",
+            "write_scope", "skip_ff_chunks", "erase_with_flm", "read_source_label",
+            "write_result_note", "reset_after_write", "reset_delay_ms",
+            "verify_readback", "allow_verify_read_error", "variables", "guards",
+            "kind", "field", "source", "values", "message", "steps", "unlock",
+            "erase", "before_programming", "after_each_write", "after_programming",
+            "lock", "op", "when_register", "unless_register", "when_expression",
+            "unless_expression", "duration_ms", "timeout_seconds", "bits",
+            "count", "var", "index_var", "body", "items", "then", "else",
+            "value_expression", "register_sequence", "words", "write",
+            "read_address", "write_address", "write_mask", "read_shift",
+            "read_mask", "skip", "verify_mask",
+            "ignore_verify_read_error_expression", "word_index", "preserve",
+        }
+        self.assertEqual(required_keys - all_keys, set())
+        self.assertEqual(ops, {
+            "write", "set_bits", "clear_bits", "wait_until", "check", "delay",
+            "nop", "fail", "set", "read_reg", "if", "repeat", "for_each",
+            "write_word",
+        })
+        self.assertEqual(types, {"enum", "bool", "integer"})
+        self.assertEqual(guard_kinds, {"field", "register_bits"})
+        self.assertEqual(data["schema_version"], 2)
+        # Template must never be picked up by the built-in profile scanner.
+        with tempfile.TemporaryDirectory() as td:
+            reg = SupportRegistry.from_directories(
+                [], [], [ROOT / "profiles"], [], Path(td) / "cache",
+            )
+            names = [p.path.name for p in reg.profiles]
+            self.assertEqual(len(names), 12)
+            self.assertNotIn("_template.jsonc", names)
+            self.assertEqual(len(names), len(set(names)))
+
+    def test_builtin_profile_layout_and_packs_metadata(self):
+        profiles_dir = ROOT / "profiles"
+        expected = {
+            "STMicroelectronics/STM32F4": [
+                "stm32f4_STM32F401xx_OPT.json",
+                "stm32f4_STM32F40xxx_41xxx_OPT.json",
+                "stm32f4_STM32F410xx_412xx_OPT.json",
+                "stm32f4_STM32F411xx_OPT.json",
+                "stm32f4_STM32F413xx_423xx_OPT.json",
+                "stm32f4_STM32F42xxx_43xxx_OPT.json",
+                "stm32f4_STM32F446xx_OPT.json",
+                "stm32f4_STM32F469xx_479xx_OPT.json",
+            ],
+            "STMicroelectronics/STM32H7": ["stm32h7_opt.json"],
+            "ArteryTek/AT32F435_437": ["at32f437_usd.json"],
+            "ArteryTek/AT32F45x": ["at32f455_usd.json"],
+            "GigaDevice/GD32H7": ["gd32h7_opt.json"],
+        }
+        expected_packs = {
+            "STMicroelectronics/STM32F4": ["Keil.STM32F4xx_DFP"],
+            "STMicroelectronics/STM32H7": ["Keil.STM32H7xx_DFP"],
+            "ArteryTek/AT32F435_437": ["ArteryTek.AT32F435_437_DFP"],
+            "ArteryTek/AT32F45x": ["ArteryTek.AT32F45x_DFP"],
+            "GigaDevice/GD32H7": [
+                "GigaDevice.GD32H7xx_DFP",
+                "GigaDevice.GD32H73x_75x_DFP",
+                "GigaDevice.GD32H75E_DFP",
+                "GigaDevice.GD32H77x_78x_DFP",
+            ],
+        }
+        actual = [
+            p.relative_to(profiles_dir).as_posix()
+            for p in iter_profile_files(profiles_dir)
+        ]
+        expected_paths = sorted(
+            f"{folder}/{name}" for folder, names in expected.items() for name in names
+        )
+        self.assertEqual(sorted(actual), expected_paths)
+        self.assertEqual(len(actual), len({Path(p).name for p in actual}))
+        for old_dir in ("stm32f4", "stm32h7", "at32f437", "at32f455", "gd32h7"):
+            self.assertFalse((profiles_dir / old_dir).exists(), old_dir)
+        for rel in actual:
+            folder = str(Path(rel).parent).replace("\\", "/")
+            path = profiles_dir / rel
+            prof = load_option_config(path)
+            self.assertIsNotNone(prof, rel)
+            self.assertEqual(prof.schema_version, 2, rel)
+            self.assertEqual(prof.id, path.stem, rel)
+            self.assertEqual(prof.packs, expected_packs[folder], rel)
+            self.assertEqual(prof.extra["packs"], prof.packs, rel)
+            raw = json.loads(path.read_text(encoding="utf-8"))
+            self.assertEqual(raw["schema_version"], 2, rel)
+            self.assertEqual(raw["packs"], expected_packs[folder], rel)
+            self.assertEqual(set(raw["uid"]), {"address", "length_bytes"}, rel)
+            for ob in raw["option_bytes"]:
+                self.assertLessEqual(
+                    set(ob),
+                    {"name", "description", "width_bits", "offset",
+                     "stores_complement", "reserved", "fields"},
+                    rel,
+                )
+                self.assertIsInstance(ob["width_bits"], int, rel)
+                self.assertIsInstance(ob["stores_complement"], bool, rel)
+                if "reserved" in ob:
+                    self.assertIsInstance(ob["reserved"], str, rel)
+                for field in ob["fields"]:
+                    self.assertLessEqual(
+                        set(field),
+                        {"name", "type", "bit_range", "default",
+                         "description", "choices"},
+                        rel,
+                    )
+                    self.assertIn(field["type"], ("enum", "bool", "integer"), rel)
+                    self.assertEqual(len(field["bit_range"]), 2, rel)
+                    for choice in field.get("choices", []):
+                        self.assertEqual(set(choice), {"value", "description"}, rel)
+        for prof in [load_option_config(profiles_dir / rel) for rel in actual]:
+            if prof.extra.get("register_sequence"):
+                for word in prof.extra["register_sequence"]["words"]:
+                    self.assertTrue(
+                        set(word) <= {
+                            "read_address", "write_address", "write_mask",
+                            "read_shift", "read_mask", "skip", "verify_readback",
+                            "verify_mask", "when_expression", "unless_expression",
+                            "when_register", "unless_register",
+                        },
+                        prof.path.name,
+                    )
+
+    def test_registry_and_pack_manager_scan_jsonc_and_skip_templates(self):
+        minimal = {
+            "schema_version": 2,
+            "id": "minimal_jsonc",
+            "adapter": "",
+            "match": {"vendors": ["TestVendor"], "families": ["TESTFAM"]},
+            "uid": {"address": "0x1000", "length_bytes": 4},
+        }
+        template_like = dict(minimal, id="template_should_not_load")
+        hidden_like = dict(minimal, id="hidden_should_not_load")
+        with tempfile.TemporaryDirectory() as td:
+            tmp = Path(td)
+            prof_dir = tmp / "profiles"
+            sub = prof_dir / "Vendor" / "Series"
+            sub.mkdir(parents=True)
+            (sub / "sample.jsonc").write_text(
+                "// jsonc comment\n" + json.dumps(minimal), encoding="utf-8"
+            )
+            (prof_dir / "_template.jsonc").write_text(
+                json.dumps(template_like), encoding="utf-8"
+            )
+            (prof_dir / ".hidden.json").write_text(
+                json.dumps(hidden_like), encoding="utf-8"
+            )
+            reg = SupportRegistry.from_directories(
+                [], [], [prof_dir], [], tmp / "cache",
+            )
+            self.assertEqual([p.path.name for p in reg.profiles], ["sample.jsonc"])
+            self.assertEqual(reg.profiles[0].id, "minimal_jsonc")
+            # SupportPackManager must use the same recursive scan/filter and
+            # include .jsonc files in its database cache key.
+            packs_dir = tmp / "packs"
+            packs_dir.mkdir()
+            with patch.dict(os.environ, {"EMBERDAP_HOME": str(tmp / "home")}):
+                manager = SupportPackManager(
+                    packs_dir=packs_dir,
+                    cache_dir=tmp / "cache2",
+                    profile_dirs=[prof_dir],
+                )
+                db1 = manager.database()
+                names = {p.path.name for p in db1.registry.profiles}
+                self.assertEqual(names, {"sample.jsonc"})
+                self.assertIs(manager.database(), db1)
+                changed = dict(minimal, id="minimal_jsonc_changed")
+                (sub / "sample.jsonc").write_text(
+                    "// changed\n" + json.dumps(changed), encoding="utf-8"
+                )
+                stat = (sub / "sample.jsonc").stat()
+                os.utime(sub / "sample.jsonc", ns=(stat.st_atime_ns, stat.st_mtime_ns + 1000))
+                db2 = manager.database()
+                self.assertIsNot(db2, db1)
+                self.assertEqual(
+                    {p.id for p in db2.registry.profiles},
+                    {"minimal_jsonc_changed"},
+                )
+
 
 class FakeRegsTarget:
     """Small register/memory model for adapter unit tests."""
@@ -552,16 +1125,16 @@ class AdapterTests(unittest.TestCase):
         return prof
 
     def test_profiles_load_and_match(self):
-        f4 = self._profile("stm32f4/stm32f4_STM32F40xxx_41xxx_OPT.json")
+        f4 = self._profile("STMicroelectronics/STM32F4/stm32f4_STM32F40xxx_41xxx_OPT.json")
         self.assertEqual(f4.adapter_id, "stm32f4")
         self.assertTrue(f4.matches(_demo_chip("STM32(意法半导体)", "STM32F407", "STM32F4 Series", "STM32F407VG")))
-        h7 = self._profile("stm32h7/stm32h7_opt.json")
+        h7 = self._profile("STMicroelectronics/STM32H7/stm32h7_opt.json")
         self.assertEqual(h7.word_count, 9)
-        at = self._profile("at32f455/at32f455_usd.json")
+        at = self._profile("ArteryTek/AT32F45x/at32f455_usd.json")
         self.assertEqual(at.adapter_id, "memory_mapped")
         self.assertEqual(at.word_count, 22)
         self.assertEqual(at.option_bytes[0].offset, 0)
-        gd = self._profile("gd32h7/gd32h7_opt.json")
+        gd = self._profile("GigaDevice/GD32H7/gd32h7_opt.json")
         self.assertEqual(gd.adapter_id, "register_sequence")
         self.assertEqual(gd.word_count, 6)
         values = [{"BOR_TH": 1}] + [{} for _ in gd.option_bytes[1:]]
@@ -571,7 +1144,7 @@ class AdapterTests(unittest.TestCase):
 
     def test_stm32f4_adapter_basic(self):
         adapter = Stm32F4OptionAdapter()
-        prof = self._profile("stm32f4/stm32f4_STM32F40xxx_41xxx_OPT.json")
+        prof = self._profile("STMicroelectronics/STM32F4/stm32f4_STM32F40xxx_41xxx_OPT.json")
         chip = _demo_chip("STM32(意法半导体)", "STM32F407", "STM32F4 Series", "STM32F407VG")
         chip = ChipInfo(**{**chip.__dict__, "adapter_id": "stm32f4"})
         self.assertTrue(adapter.supports(chip, prof))
@@ -586,7 +1159,7 @@ class AdapterTests(unittest.TestCase):
 
     def test_stm32h7_adapter_dual_bank(self):
         adapter = GenericRegisterOptionAdapter()
-        prof = self._profile("stm32h7/stm32h7_opt.json")
+        prof = self._profile("STMicroelectronics/STM32H7/stm32h7_opt.json")
         self.assertEqual(prof.adapter_id, "register_sequence")
         chip = _demo_chip("STM32(意法半导体)", "STM32H743", "STM32H7 Series", "STM32H743VITx")
         chip = ChipInfo(**{**chip.__dict__, "adapter_id": prof.adapter_id,
@@ -609,7 +1182,7 @@ class AdapterTests(unittest.TestCase):
 
     def test_stm32h7_adapter_single_bank_skips_bank2(self):
         adapter = GenericRegisterOptionAdapter()
-        prof = self._profile("stm32h7/stm32h7_opt.json")
+        prof = self._profile("STMicroelectronics/STM32H7/stm32h7_opt.json")
         chip = _demo_chip("STM32(意法半导体)", "STM32H723", "STM32H7 Series", "STM32H723ZGT6")
         chip = ChipInfo(**{**chip.__dict__, "adapter_id": prof.adapter_id,
                            "extra": {"flash_ranges": [(0x08000000, 0x08100000)]}})
@@ -624,7 +1197,7 @@ class AdapterTests(unittest.TestCase):
 
     def test_stm32h7_generic_guard_refuses_rdp_level2(self):
         adapter = GenericRegisterOptionAdapter()
-        prof = self._profile("stm32h7/stm32h7_opt.json")
+        prof = self._profile("STMicroelectronics/STM32H7/stm32h7_opt.json")
         chip = _demo_chip("STM32(意法半导体)", "STM32H743", "STM32H7 Series", "STM32H743VITx")
         chip = ChipInfo(**{**chip.__dict__, "adapter_id": prof.adapter_id,
                            "extra": {"flash_ranges": [(0x08000000, 0x08100000),
@@ -642,7 +1215,7 @@ class AdapterTests(unittest.TestCase):
 
     def test_stm32h7_dual_bank_variable_fallback_without_flash_ranges(self):
         adapter = GenericRegisterOptionAdapter()
-        prof = self._profile("stm32h7/stm32h7_opt.json")
+        prof = self._profile("STMicroelectronics/STM32H7/stm32h7_opt.json")
         # No flash_ranges metadata -> fall back to family name heuristic.
         chip_h743 = _demo_chip("STM32(意法半导体)", "STM32H743", "STM32H7 Series", "STM32H743VITx")
         chip_h743 = ChipInfo(**{**chip_h743.__dict__, "family": "STM32H743",
@@ -734,7 +1307,7 @@ class AdapterTests(unittest.TestCase):
 
     def test_at32f455_adapter_roundtrip(self):
         adapter = GenericMemoryOptionAdapter()
-        prof = self._profile("at32f455/at32f455_usd.json")
+        prof = self._profile("ArteryTek/AT32F45x/at32f455_usd.json")
         chip = _demo_chip("Artery(雅特力)", "AT32F455", "AT32F45x Series", "AT32F455CCT7")
         chip = ChipInfo(**{**chip.__dict__, "adapter_id": prof.adapter_id})
         self.assertTrue(adapter.supports(chip, prof))
@@ -757,7 +1330,7 @@ class AdapterTests(unittest.TestCase):
 
     def test_at32f455_refuses_high_level_protection(self):
         adapter = GenericMemoryOptionAdapter()
-        prof = self._profile("at32f455/at32f455_usd.json")
+        prof = self._profile("ArteryTek/AT32F45x/at32f455_usd.json")
         chip = _demo_chip("Artery(雅特力)", "AT32F455", "AT32F45x Series", "AT32F455CCT7")
         chip = ChipInfo(**{**chip.__dict__, "adapter_id": prof.adapter_id})
         t = At32FakeTarget()
@@ -778,7 +1351,7 @@ class AdapterTests(unittest.TestCase):
 
     def test_at32f437_profile_roundtrip_and_guard(self):
         adapter = GenericMemoryOptionAdapter()
-        prof = self._profile("at32f437/at32f437_usd.json")
+        prof = self._profile("ArteryTek/AT32F435_437/at32f437_usd.json")
         self.assertEqual(prof.adapter_id, "memory_mapped")
         self.assertEqual(prof.address, 0x1FFFC000)
         self.assertEqual(prof.word_count, 28)
@@ -803,7 +1376,7 @@ class AdapterTests(unittest.TestCase):
 
     def test_gd32h7_adapter_roundtrip(self):
         adapter = GenericRegisterOptionAdapter()
-        prof = self._profile("gd32h7/gd32h7_opt.json")
+        prof = self._profile("GigaDevice/GD32H7/gd32h7_opt.json")
         chip = _demo_chip("GigaDevice(兆易创新)", "GD32H737", "GD32H7xx Series", "GD32H737VG")
         chip = ChipInfo(**{**chip.__dict__, "adapter_id": prof.adapter_id})
         self.assertTrue(adapter.supports(chip, prof))
@@ -828,7 +1401,7 @@ class AdapterTests(unittest.TestCase):
 
     def test_gd32h7_generic_guard_refuses_high_protection(self):
         adapter = GenericRegisterOptionAdapter()
-        prof = self._profile("gd32h7/gd32h7_opt.json")
+        prof = self._profile("GigaDevice/GD32H7/gd32h7_opt.json")
         chip = _demo_chip("GigaDevice(兆易创新)", "GD32H737", "GD32H7xx Series", "GD32H737VG")
         chip = ChipInfo(**{**chip.__dict__, "adapter_id": prof.adapter_id})
         t = Gd32FakeTarget()

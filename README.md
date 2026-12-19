@@ -10,7 +10,7 @@ EmberDAP 是面向 Windows + Linux 的通用 CMSIS-DAP 烧录与调试上位机�
 - 最新发布包见 [GitHub Releases](https://github.com/phtty/EmberDAP/releases/latest)：
   - Windows：`EmberDAP-<version>-windows-x64.zip`（解压后运行 `EmberDAP/EmberDAP.exe`）
   - Linux：`EmberDAP-<version>-linux-x86_64.tar.gz`
-- 当前版本 **1.0.0**；完整更新记录见 [CHANGELOG.md](CHANGELOG.md)。
+- 当前版本 **1.0.1**；完整更新记录见 [CHANGELOG.md](CHANGELOG.md)。
 
 ## 功能概览
 

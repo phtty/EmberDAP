@@ -1,6 +1,6 @@
 # 更新日志
 
-## [Unreleased]
+## [1.0.1] - 2026-12-19
 
 ### 改进
 - 应用 Logo 更换为矢量 DAPLink 形象（`assets/branding/logo.svg` 与根目录 `logo.svg`），重新生成 `logo.png`、圆角底板 `logo-app.png`、7 帧 `logo.ico`、根目录 `logo.jpg` 预览与 Linux 桌面图标；原徽标继续作为主窗口低对比度背景水印（浅色主题蓝色 / 深色主题橙色）。

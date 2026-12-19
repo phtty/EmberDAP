@@ -86,6 +86,24 @@ jobs:
         run: |
           VERSION=$(python -c "import tomllib; print(tomllib.load(open('pyproject.toml','rb'))['project']['version'])")
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+      - name: Verify version metadata and tag
+        run: |
+          python - <<'PY'
+          import pathlib
+          import re
+          import tomllib
+          version = tomllib.loads(pathlib.Path("pyproject.toml").read_text(encoding="utf-8"))["project"]["version"]
+          init = pathlib.Path("src/emberdap/__init__.py").read_text(encoding="utf-8")
+          match = re.search(r'__version__\s*=\s*"([^"]+)"', init)
+          assert match and match.group(1) == version, (match.group(1) if match else None, version)
+          print("version:", version)
+          PY
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
+            test "$GITHUB_REF_NAME" = "v${{ steps.version.outputs.version }}" || {
+              echo "Tag $GITHUB_REF_NAME does not match v${{ steps.version.outputs.version }}"
+              exit 1
+            }
+          fi
       - name: Install runtime libraries
         run: |
           sudo apt-get update

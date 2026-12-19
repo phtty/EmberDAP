@@ -33,7 +33,13 @@ def main() -> None:
             tb = win.findChildren(QToolBar)[0]
             labels = [a.text() for a in tb.actions() if a.text()]
             print("toolbar:", labels)
-            assert "选项字节" in labels and "清除日志" in labels
+            for common in ("打开", "保存", "连接", "调试器ID", "擦除", "编程", "校验", "读取", "烧录"):
+                assert common in labels, common
+            for moved in ("选项字节", "RTT", "JScope", "量产", "清除日志"):
+                assert moved not in labels, moved
+            tools_menu = next(a.menu() for a in win.menuBar().actions()
+                              if win.act_clear_log in a.menu().actions())
+            assert win.act_clear_log in tools_menu.actions()
             for old in ("解锁", "写入", "设置"):
                 assert old not in labels, old
             # search

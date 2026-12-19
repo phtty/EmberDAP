@@ -35,6 +35,9 @@ profiles/
         └── gd32h7_opt.json
 ```
 
+> 上树仅列出手工精调 Profile 所在的 5 个系列目录作为示例；其余 88 个厂商的
+> `opt_`/`base_` 自动生成 Profile 同样按 `<厂商>/<系列>/` 分布。
+
 | 厂商目录 | 系列目录 | 对应 CMSIS-Pack（`packs` 字段） | Adapter |
 |---|---|---|---|
 | `STMicroelectronics` | `STM32F4` | `Keil.STM32F4xx_DFP` | `stm32f4` |
@@ -49,7 +52,9 @@ profiles/
   `packs` 为元数据（不参与芯片匹配），仅用于说明该 Profile 面向的 CMSIS-Pack。
 - 加载器递归扫描本目录与用户目录 `profiles/` 下的 `.json`/`.jsonc`，跳过文件名以
   `_` 或 `.` 开头的模板/隐藏文件，并跳过隐藏目录（`.` 开头）。
-- 用户目录（`%LOCALAPPDATA%\EmberDAP\profiles` 等）中的 Profile `id` 与内置 Profile
+- 用户目录（Windows `%LOCALAPPDATA%\EmberDAP\profiles`，Linux `$XDG_CONFIG_HOME/emberdap/profiles`
+  或默认 `~/.config/emberdap/profiles`，macOS `~/Library/Application Support/EmberDAP/profiles`，
+  均受 `EMBERDAP_HOME` 覆盖；`EMBERDAP_PROFILES` 可指定最高优先级目录）中的 Profile `id` 与内置 Profile
   相同时覆盖内置定义；同一目录内重复 `id` 会在注册表 `errors` 中记录冲突并忽略后者。
 - 每个 `.json`/`.jsonc` 支持 `//` 行注释与 `/* ... */` 块注释；解析跳过字符串内的
   注释标记，未闭合的注释或字符串、JSON 语法错误都会导致加载失败并记录具体原因。
@@ -91,11 +96,11 @@ profiles/
 
 `option_bytes[]` 与 `fields[]`：
 
-- 选项字：`name`（必填，全局唯一）、`description`、`width_bits`（必填，8/16/32）、
+- 选项字：`name`（必填，同一 Profile 内唯一）、`description`、`width_bits`（必填，8/16/32）、
   `offset`（memory_mapped 必填，其他模式可选）、`stores_complement`（可选布尔，
   仅 `width_bits=8` 支持 `true`）、`reserved`（可选元数据说明，在 GUI 提示/详情可见）、
   `fields`（必填数组）。
-- 字段：`name`（必填，合法标识符，全局唯一）、`type`（`enum`/`bool`/`integer`；
+- 字段：`name`（必填，合法标识符，同一 Profile 内唯一）、`type`（`enum`/`bool`/`integer`；
   `bool` 必须为 1 位）、`bit_range`（必填 `[msb, lsb]`，`msb >= lsb` 且在
   `width_bits` 内）、`default`（必填，在字段位宽内）、`description`、`choices`
   （`[{"value": "...", "description": "..."}]`；`enum`/`bool` 必须非空且 `default`
@@ -154,7 +159,7 @@ STM32H7 等均由 Profile 驱动的通用 Adapter 处理。
 
 本目录共包含 **413** 个严格通过 Schema v2 校验的 Profile：
 
-- **选项字节 Profile**：248 个（247 个 `adapter: memory_mapped`，1 个 STM32F2 Profile 使用 `adapter: stm32f4`）；提供选项字节字段布局、默认值、选项列表与保护值守卫。
+- **选项字节 Profile（自动生成 `opt_`）**：248 个（247 个 `adapter: memory_mapped`，1 个 STM32F2 Profile 使用 `adapter: stm32f4`）；提供选项字节字段布局、默认值、选项列表与保护值守卫。另有 12 个手工精调 Profile 也包含 `option_bytes`（全库含 `option_bytes` 的 Profile 共 260 个）。
 - **系列基础 Profile**：60 个（`match.vendors + families`，带一致有效的 `uid`，无 Adapter）；提供系列级器件准入、UID 读取与基础烧录。
 - **厂商基础 Profile**：93 个（仅 `match.vendors`，位于 `profiles/<厂商>/Base/`）；提供厂商级器件准入与基础烧录。
 - **手工精调 Profile**：12 个（STM32F4 8 个、STM32H7 1 个、AT32F437 1 个、AT32F455 1 个、GD32H7 1 个），保持独立维护。
@@ -163,6 +168,7 @@ STM32H7 等均由 Profile 驱动的通用 Adapter 处理。
 
 - 目录布局：`profiles/<厂商>/<系列>/<id>.json`；厂商基础 Profile 位于 `profiles/<厂商>/Base/`。
 - `id` 与文件名 stem 相同、全局唯一，只允许 `[A-Za-z0-9_.-]`；文件名以 `opt_` 表示选项字节 Profile，`base_` 表示基础 Profile。
+- 上述 `opt_`/`base_` 命名规则适用于自动生成的 Profile；12 个手工精调 Profile 使用独立文件名（如 `stm32f4_*_OPT.json`、`stm32h7_opt.json`、`at32f437_usd.json`、`gd32h7_opt.json`）。
 - 系列目录去除尾部 `" Series"` 并规范化为安全名称；厂商目录使用 `STMicroelectronics`、`ArteryTek`、`GigaDevice` 等规范化名称。
 
 ### 匹配规则
@@ -179,8 +185,8 @@ STM32H7 等均由 Profile 驱动的通用 Adapter 处理。
 - 普通选项字节 Profile 使用 `program_method: "flm"`、`erase_with_flm`、`verify_readback`、`reset_after_write` 与 `reset_delay_ms: 100`。
 - STM32F2 Profile 使用 `stm32f4` 适配器与顶层 `address: 0x1FFFC000`，包含 `RDP_USER` 与 `nWPR` 两个 16 位选项字。
 - 字段名均为合法且 Profile 内唯一的标识符；位域按 `[msb, lsb]` 存储，字段不重叠；`enum`/`bool` 具有非空 `choices` 且默认值在合法范围内。
-- 保护位守卫：字段名含 `RDP`/`FAP`/`SPC` 且选项描述包含不可恢复/永久保护/最高等级等语义时，在 `memory_mapped.guards` 中生成 `field` 守卫（`source: "both"`）；当前共覆盖 96 个 Profile、105 条守卫。
-- `uid` 仅在 UID 地址与长度有效时写入；当前 109 个选项字节 Profile 与 60 个系列基础 Profile 带 `uid`。
+- 保护位守卫：自动生成的 `opt_` Profile 中，字段名含 `RDP`/`FAP`/`SPC` 且选项描述包含不可恢复/永久保护/最高等级等语义时，在 `memory_mapped.guards` 中生成 `field` 守卫（`source: "both"`），覆盖 96 个 Profile、105 条守卫；全库（含手工 Profile）合计 98 个 Profile、109 条守卫（107 条 `field` + 2 条 `register_bits`）。
+- `uid` 仅在 UID 地址与长度有效时写入；当前自动生成 `opt_` 109 个、手工 12 个与系列基础 60 个（合计 181 个 Profile）带 `uid`。
 
 ### 验证与限制
 

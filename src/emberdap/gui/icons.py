@@ -90,7 +90,7 @@ def make_icon(name: str, color: str | None = None, size: int = 64) -> QIcon:
         p.drawLine(25, 30, 32, 23); p.drawLine(39, 30, 32, 23)
     elif name == "flash":
         _poly(p, [(36, 6), (18, 34), (30, 34), (25, 58), (46, 28), (34, 28)], close=True)
-    elif name == "settings":
+    elif name in ("settings", "sun"):
         p.drawEllipse(QRectF(22, 22, 20, 20))
         p.drawEllipse(QRectF(29, 29, 6, 6))
         for i in range(8):
@@ -98,6 +98,15 @@ def make_icon(name: str, color: str | None = None, size: int = 64) -> QIcon:
             x1, y1 = 32 + 15 * math.cos(a), 32 + 15 * math.sin(a)
             x2, y2 = 32 + 21 * math.cos(a), 32 + 21 * math.sin(a)
             p.drawLine(QPointF(x1, y1), QPointF(x2, y2))
+    elif name == "moon":
+        crescent = QPainterPath()
+        crescent.moveTo(42, 10)
+        crescent.cubicTo(25, 13, 14, 23, 14, 34)
+        crescent.cubicTo(14, 45, 25, 54, 42, 55)
+        crescent.cubicTo(30, 47, 26, 40, 26, 33)
+        crescent.cubicTo(26, 25, 30, 18, 42, 10)
+        crescent.closeSubpath()
+        p.drawPath(crescent)
     elif name == "uid":
         _poly(p, [(12, 22), (32, 10), (52, 30), (30, 52), (12, 34)], close=True)
         p.drawEllipse(QPointF(23, 24), 3.5, 3.5)

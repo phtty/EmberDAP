@@ -11,7 +11,7 @@
 包含的脚本：
 
 - `test_pack_flash_hw.py`：主 Flash 整片读取/备份、扇区擦写/恢复或整片擦除
-  + 回写恢复，并校验选项字节/UID 未变。
+  + 回写恢复，并校验选项字节未变（结束前打印 UID）。
   参数：`--model <型号>`、`--mode sector|full`、`--clock <Hz>`、
   `--probe <唯一ID>`、`--evidence-dir <目录>`（默认 `build/hw-evidence`）。
 - `test_option_bytes_hw.py`：STM32F4 选项字节读取、同值写入、切换 `nRST_STOP`
@@ -19,7 +19,7 @@
   参数：`--model <型号>`（默认 `STM32F407ZG`）、`--clock <Hz>`、
   `--probe <唯一ID>`、`--backup <整片备份文件>`（可选，用于校验主 Flash 未变）。
 - `test_rdp_roundtrip.py`：STM32F4 RDP Level 0 → Level 1 → Level 0 读保护往返
-  测试（解锁会触发整片擦除，执行前务必备份）。
+  测试（解锁会触发整片擦除，执行前务必备份，测试结束后需自行从备份恢复主 Flash 固件）。
   参数：`--model <型号>`（默认 `STM32F407ZG`）、`--clock <Hz>`、`--probe <唯一ID>`。
 
 示例：
@@ -27,4 +27,12 @@
 ```powershell
 .\.venv\Scripts\python.exe tests\hardware\test_pack_flash_hw.py --model AT32F437ZMT7 --mode sector --clock 4000000
 .\.venv\Scripts\python.exe tests\hardware\test_option_bytes_hw.py --model STM32F407ZG --clock 1000000
+```
+
+Linux（先按 README 安装 `packaging/99-emberdap.rules` 并确认 `emberdap probes` 或
+`.venv/bin/python -m emberdap probes` 能枚举探针）：
+
+```bash
+.venv/bin/python tests/hardware/test_pack_flash_hw.py --model AT32F437ZMT7 --mode sector --clock 4000000
+.venv/bin/python tests/hardware/test_option_bytes_hw.py --model STM32F407ZG --clock 1000000
 ```

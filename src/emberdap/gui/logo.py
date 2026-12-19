@@ -2,9 +2,10 @@
 # Copyright (C) 2026 EmberDAP contributors
 """Application logo and window watermark rendering.
 
-The app logo is the hand-drawn raster artwork in ``assets/branding/logo.png``
-(composed onto a light rounded tile in ``logo-app.png`` for window headers and
-application icons). The previous emblem stays available as
+The app logo is rendered from the vector artwork in
+``assets/branding/logo.svg`` (pre-rendered to ``logo.png`` and composed onto a
+light rounded tile in ``logo-app.png`` for window headers and application
+icons). The previous emblem stays available as
 ``assets/branding/background.svg`` and is painted as a low-contrast window
 watermark, tinted per theme (blue in the light theme, orange in the dark one).
 """

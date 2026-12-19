@@ -3,17 +3,21 @@
 """Light blue/white theme (default) and an optional dark theme stylesheet."""
 from __future__ import annotations
 
+import atexit
+import os
+import shutil
+import tempfile
 from pathlib import Path
-from tempfile import gettempdir
 
 from PySide6.QtCore import Qt, QPointF
 from PySide6.QtGui import QColor, QPainter, QPen, QPixmap, QPolygonF
 
+_THEME_ASSET_DIR: Path | None = None
+
 
 def ensure_theme_assets() -> dict[str, str]:
-    """Generate tiny PNG assets (dropdown arrow, check mark) for QSS url()."""
-    d = Path(gettempdir()) / "emberdap-ui"
-    d.mkdir(parents=True, exist_ok=True)
+    """Generate tiny PNG assets (arrows, check mark, tab-close icons) for QSS url()."""
+    d = _theme_asset_dir()
     chevron = d / "chevron-down.png"
     chevron_dark = d / "chevron-down-orange.png"
     check = d / "checkmark.png"
@@ -79,6 +83,26 @@ def ensure_theme_assets() -> dict[str, str]:
     }
 
 
+def _theme_asset_dir() -> Path:
+    """Private per-process temporary directory for generated QSS images.
+
+    On POSIX systems ``/tmp`` is shared between users; a predictable fixed
+    path could be pre-created by another user or be a symlink. ``mkdtemp``
+    creates a mode-0700 directory atomically, and it is removed on exit.
+    """
+    global _THEME_ASSET_DIR
+    if _THEME_ASSET_DIR is not None and _THEME_ASSET_DIR.is_dir():
+        return _THEME_ASSET_DIR
+    directory = Path(tempfile.mkdtemp(prefix="emberdap-ui-"))
+    try:
+        os.chmod(directory, 0o700)
+    except OSError:
+        pass
+    atexit.register(shutil.rmtree, directory, True)
+    _THEME_ASSET_DIR = directory
+    return directory
+
+
 def get_qss(dark: bool = False) -> str:
     assets = ensure_theme_assets()
     qss = DARK_QSS if dark else LIGHT_QSS
@@ -93,7 +117,7 @@ def get_qss(dark: bool = False) -> str:
 
 LIGHT_QSS = """
 * {
-    font-family: "Microsoft YaHei UI", "Segoe UI", "Noto Sans CJK SC", "WenQuanYi Micro Hei", sans-serif;
+    font-family: "Microsoft YaHei UI", "Segoe UI", "Noto Sans CJK SC", "Noto Sans SC", "Source Han Sans SC", "WenQuanYi Micro Hei", "Droid Sans Fallback", sans-serif;
     font-size: 13px;
 }
 QMainWindow, QDialog { background-color: #eef4fb; color: #1f2d3d; }
@@ -106,6 +130,7 @@ QMenuBar::item:selected { background: #e8f1fd; color: #1d4ed8; }
 QMenu { background: #ffffff; border: 1px solid #dbe4ef; border-radius: 8px; padding: 4px; }
 QMenu::item { padding: 6px 24px 6px 12px; border-radius: 5px; }
 QMenu::item:selected { background: #e8f1fd; color: #1d4ed8; }
+QWidget#autoResetMenuItem:hover { background: #e8f1fd; border-radius: 5px; }
 QMenu::separator { height: 1px; background: #e6edf6; margin: 4px 8px; }
 
 QToolBar { background: #ffffff; border: none; border-bottom: 1px solid #dbe4ef; spacing: 2px; padding: 6px 10px; }
@@ -152,6 +177,7 @@ QCheckBox::indicator {
 QCheckBox::indicator:hover { border-color: #2563eb; }
 QCheckBox::indicator:checked { background: #2563eb; border-color: #2563eb; image: url(@CHECKMARK@); }
 QCheckBox::indicator:disabled { background: #f2f6fb; border-color: #d6e0ed; }
+QCheckBox#autoResetCheck { spacing: 0px; padding: 0px; }
 QComboBox QAbstractItemView {
     background: #ffffff; border: 1px solid #cfdced; outline: 0; padding: 2px;
     selection-background-color: #e8f1fd; selection-color: #1d4ed8;
@@ -258,7 +284,7 @@ QPushButton#modeButton:hover:!checked { background: #e8f1fd; }
 
 DARK_QSS = """
 * {
-    font-family: "Microsoft YaHei UI", "Segoe UI", "Noto Sans CJK SC", "WenQuanYi Micro Hei", sans-serif;
+    font-family: "Microsoft YaHei UI", "Segoe UI", "Noto Sans CJK SC", "Noto Sans SC", "Source Han Sans SC", "WenQuanYi Micro Hei", "Droid Sans Fallback", sans-serif;
     font-size: 13px;
 }
 QMainWindow, QDialog { background-color: #12100d; color: #f2e8dc; }
@@ -271,6 +297,7 @@ QMenuBar::item:selected { background: #3b2a17; color: #ff9f2e; }
 QMenu { background: #1f1a15; color: #f2e8dc; border: 1px solid #4a3726; border-radius: 8px; padding: 4px; }
 QMenu::item { padding: 6px 24px 6px 12px; border-radius: 5px; }
 QMenu::item:selected { background: #3b2a17; color: #ffb04d; }
+QWidget#autoResetMenuItem:hover { background: #3b2a17; border-radius: 5px; }
 QMenu::separator { height: 1px; background: #3a2c1f; margin: 4px 8px; }
 
 QToolBar { background: #1a1612; border: none; border-bottom: 1px solid #3a2c1f; spacing: 2px; padding: 6px 10px; }
@@ -332,6 +359,7 @@ QCheckBox::indicator {
 QCheckBox::indicator:hover { border-color: #ff9f2e; }
 QCheckBox::indicator:checked { background: #ff8c1a; border-color: #ff8c1a; image: url(@CHECKMARK@); }
 QCheckBox::indicator:disabled { background: #241f1a; border-color: #3d2f22; }
+QCheckBox#autoResetCheck { spacing: 0px; padding: 0px; }
 
 QListWidget { padding: 2px; }
 QListWidget::item { padding: 4px 6px; border-radius: 4px; }
@@ -432,7 +460,7 @@ __all__ = [
 
 
 def disable_tooltip_animation(app=None) -> None:
-    """Disable Qt's tooltip show animation (avoids a Windows flash).
+    """Disable Qt's tooltip show animation (avoids a tooltip flash on show).
 
     Qt 6.12's ``UI_AnimateTooltip`` effect first shows a temporary tooltip
     window and then swaps it for the final drop-shadow window, which appears

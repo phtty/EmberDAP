@@ -136,7 +136,7 @@ class SupportRegistry:
             try:
                 reg.load_pack(path)
             except Exception as exc:  # noqa: BLE001
-                # Keep going: one broken user pack must not block others.
+            # Keep going: one broken support pack must not block others.
                 reg.errors.append((str(path), str(exc)))
         return reg
 

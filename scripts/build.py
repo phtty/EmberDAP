@@ -6,136 +6,165 @@ Usage (from the project root directory, inside its venv):
     pip install pyinstaller
     python scripts/build.py
 Output: dist/EmberDAP/ (Windows: EmberDAP.exe; Linux: EmberDAP)
+
+Platform-specific layout knowledge, trim rules and verification live in the
+``scripts/build_kit`` package so the Windows and Linux policies stay explicit
+and testable.
 """
 from __future__ import annotations
 
+import argparse
 import shutil
 import subprocess
 import sys
 from pathlib import Path
 
+from build_kit import (
+    BuildVerificationError,
+    DistributionTrimmer,
+    DistributionVerifier,
+    current_layout,
+)
+from build_kit.layout import BuildLayout
+
+
 ROOT = Path(__file__).resolve().parents[1]
-ENTRY = ROOT / "scripts" / "entry_gui.py"
-
-# Files/directories collected by PyInstaller hooks that EmberDAP never uses at
-# runtime. Qt core/gui/widgets and the Windows platform plugin remain intact.
-TRIM_PATHS = [
-    # Software OpenGL fallback (~20 MB) - widgets use the native paint engine.
-    "_internal/PySide6/opengl32sw.dll",
-    # Qt modules not imported by EmberDAP (Core/Gui/Widgets and QtSvg for the
-    # background watermark are used; Qt6Svg.dll is intentionally kept).
-    "_internal/PySide6/Qt6Quick.dll",
-    "_internal/PySide6/Qt6Qml.dll",
-    "_internal/PySide6/Qt6QmlModels.dll",
-    "_internal/PySide6/Qt6QmlMeta.dll",
-    "_internal/PySide6/Qt6QmlWorkerScript.dll",
-    "_internal/PySide6/Qt6Pdf.dll",
-    "_internal/PySide6/Qt6OpenGL.dll",
-    "_internal/PySide6/Qt6Network.dll",
-    "_internal/PySide6/Qt6VirtualKeyboard.dll",
-    "_internal/PySide6/QtNetwork.pyd",
-    # Qt translations (~7 MB): EmberDAP ships its own JSON language packs.
-    "_internal/PySide6/translations",
-    # Unneeded Qt plugins (image formats, TLS, network info, SVG icons,
-    # virtual keyboard, alternate platform plugins).
-    "_internal/PySide6/plugins/imageformats",
-    "_internal/PySide6/plugins/tls",
-    "_internal/PySide6/plugins/networkinformation",
-    "_internal/PySide6/plugins/iconengines",
-    "_internal/PySide6/plugins/platforminputcontexts",
-    "_internal/PySide6/plugins/platforms/qdirect2d.dll",
-    "_internal/PySide6/plugins/platforms/qminimal.dll",
-    "_internal/PySide6/plugins/platforms/qoffscreen.dll",
-    # pyOCD dependencies we do not use (capstone disassembler, terminal width).
-    "_internal/capstone",
-    "_internal/wcwidth",
-    # SVD register database (~14.5 MB) used only by pyOCD's target debugger.
-    "_internal/pyocd/debug/svd/svd_data.zip",
-]
 
 
-def trim_distribution(out_dir: Path) -> tuple[int, int]:
-    """Delete unused files collected by PyInstaller; return (count, bytes)."""
-    removed_count = 0
-    removed_bytes = 0
-    for rel in TRIM_PATHS:
-        target = out_dir / rel
-        if not target.exists():
-            continue
-        if target.is_dir():
-            files = [p for p in target.rglob("*") if p.is_file()]
-            removed_count += len(files)
-            removed_bytes += sum(p.stat().st_size for p in files)
-            shutil.rmtree(target)
-        else:
-            removed_count += 1
-            removed_bytes += target.stat().st_size
-            target.unlink()
-    return removed_count, removed_bytes
+class EmberDapBuilder:
+    """Orchestrates source validation, PyInstaller invocation, trimming and verification."""
 
+    def __init__(self, root: Path = ROOT, layout: BuildLayout | None = None) -> None:
+        self.root = Path(root)
+        self.layout = layout or current_layout()
+        self.entry = self.root / "scripts" / "entry_gui.py"
+        self.out_dir = self.root / "dist" / "EmberDAP"
 
-def main() -> int:
-    try:
-        import PyInstaller  # noqa: F401
-    except ImportError:
-        print("PyInstaller is not installed: run `pip install pyinstaller` first")
-        return 2
-    branding = ROOT / "assets" / "branding"
-    lang_dir = ROOT / "assets" / "lang"
-    profiles = ROOT / "profiles"
-    if not (branding / "logo.png").is_file():
-        print(f"missing branding assets: {branding / 'logo.png'}")
-        return 2
-    if not (branding / "logo-app.png").is_file():
-        print(f"missing branding assets: {branding / 'logo-app.png'}")
-        return 2
-    if not (branding / "background.svg").is_file():
-        print(f"missing branding assets: {branding / 'background.svg'}")
-        return 2
-    if not list(lang_dir.glob("*.json")):
-        print(f"missing language packs: {lang_dir}")
-        return 2
-    if not profiles.is_dir():
-        print(f"missing profiles directory: {profiles}")
-        return 2
-    sep = ";" if sys.platform == "win32" else ":"
-    cmd = [
-        sys.executable, "-m", "PyInstaller", "--noconfirm", "--clean", "--windowed",
-        "--name", "EmberDAP",
-        "--paths", str(ROOT / "src"),
-        # Only the branding assets are shipped with the application.
-        "--add-data", f"{branding}{sep}assets/branding",
-        "--add-data", f"{lang_dir}{sep}assets/lang",
-        "--add-data", f"{profiles}{sep}profiles",
-        "--collect-all", "libusb_package",
-        "--collect-all", "hidapi",
-        "--collect-all", "pyocd",
-        "--exclude-module", "cmsis_pack_manager",
-        str(ENTRY),
-    ]
-    icon = branding / "logo.ico"
-    if sys.platform == "win32" and icon.is_file():
-        cmd[cmd.index(str(ENTRY)):cmd.index(str(ENTRY))] = ["--icon", str(icon)]
-    print("running:", " ".join(cmd))
-    rc = subprocess.call(cmd, cwd=str(ROOT))
-    if rc == 0:
-        out_dir = ROOT / "dist" / "EmberDAP"
-        # Ship GPL license, third-party notices and README alongside the executable.
+    def validate_sources(self) -> list[str]:
+        errors: list[str] = []
+        branding = self.root / "assets" / "branding"
+        lang_dir = self.root / "assets" / "lang"
+        profiles = self.root / "profiles"
+        for name in ("logo.png", "logo-app.png", "background.svg"):
+            if not (branding / name).is_file():
+                errors.append(f"missing branding asset: {branding / name}")
+        try:
+            has_lang = any(
+                path.is_file() and path.suffix.lower() == ".json"
+                for path in lang_dir.iterdir()
+            )
+        except OSError:
+            has_lang = False
+        if not has_lang:
+            errors.append(f"missing language packs: {lang_dir}")
+        if not profiles.is_dir():
+            errors.append(f"missing profiles directory: {profiles}")
+        return errors
+
+    def pyinstaller_command(self) -> list[str]:
+        branding = self.root / "assets" / "branding"
+        lang_dir = self.root / "assets" / "lang"
+        profiles = self.root / "profiles"
+        sep = self.layout.data_separator
+        command = [
+            sys.executable, "-m", "PyInstaller", "--noconfirm", "--clean",
+            "--windowed", "--name", "EmberDAP",
+            "--paths", str(self.root / "src"),
+            "--add-data", f"{branding}{sep}assets/branding",
+            "--add-data", f"{lang_dir}{sep}assets/lang",
+            "--add-data", f"{profiles}{sep}profiles",
+            "--collect-all", "libusb_package",
+            "--collect-all", "hidapi",
+            "--collect-all", "pyocd",
+            "--exclude-module", "cmsis_pack_manager",
+            *self.layout.pyinstaller_icon_args(self.root),
+            str(self.entry),
+        ]
+        return command
+
+    def copy_runtime_docs(self, out_dir: Path) -> None:
         for fname in ("LICENSE", "THIRD_PARTY_NOTICES.md", "README.md"):
-            src = ROOT / fname
+            src = self.root / fname
             if src.is_file():
                 shutil.copy2(src, out_dir / fname)
-        lic_src = ROOT / "licenses"
+        lic_src = self.root / "licenses"
         if lic_src.is_dir():
             shutil.copytree(lic_src, out_dir / "licenses", dirs_exist_ok=True)
-        removed_count, removed_bytes = trim_distribution(out_dir)
-        remaining = sum(p.stat().st_size for p in out_dir.rglob("*") if p.is_file())
-        print(
-            f"trimmed {removed_count} unused files "
-            f"({removed_bytes / 1024 / 1024:.1f} MB), final size {remaining / 1024 / 1024:.1f} MB"
+        for src, relative_dest in self.layout.packaging_entries(self.root):
+            shutil.copytree(src, out_dir / relative_dest, dirs_exist_ok=True)
+        for dirname in self.layout.runtime_dirs():
+            (out_dir / dirname).mkdir(parents=True, exist_ok=True)
+
+    def verify(self, out_dir: Path | None = None) -> None:
+        DistributionVerifier(
+            self.layout, out_dir or self.out_dir, self.root
+        ).verify()
+
+    def build(self) -> int:
+        try:
+            import PyInstaller  # noqa: F401
+        except ImportError:
+            print("PyInstaller is not installed: run `pip install pyinstaller` first")
+            return 2
+        errors = self.validate_sources()
+        if errors:
+            for error in errors:
+                print(error)
+            return 2
+        if self.out_dir.exists():
+            shutil.rmtree(self.out_dir)
+        command = self.pyinstaller_command()
+        print("running:", " ".join(command))
+        rc = subprocess.call(command, cwd=str(self.root))
+        if rc != 0:
+            return rc
+        self.copy_runtime_docs(self.out_dir)
+        report = DistributionTrimmer(self.layout, self.out_dir).trim()
+        try:
+            self.verify()
+        except BuildVerificationError as exc:
+            print(str(exc), file=sys.stderr)
+            return 1
+        remaining = sum(
+            path.stat().st_size
+            for path in self.out_dir.rglob("*")
+            if path.is_file() and not path.is_symlink()
         )
-        print("build finished:", out_dir)
-    return rc
+        print(
+            f"trimmed {report.removed_files} unused files"
+            f" (+{report.removed_symlinks} symlinks), "
+            f"{report.removed_bytes / 1024 / 1024:.1f} MB, "
+            f"final size {remaining / 1024 / 1024:.1f} MB"
+        )
+        for note in report.notes:
+            print(f"trim note: {note}")
+        print(f"build finished: {self.out_dir} ({self.layout.name})")
+        return 0
+
+    def verify_existing(self) -> int:
+        if not self.out_dir.is_dir():
+            print(f"output directory does not exist: {self.out_dir}")
+            return 2
+        try:
+            self.verify()
+        except BuildVerificationError as exc:
+            print(str(exc), file=sys.stderr)
+            return 1
+        print(f"distribution verified: {self.out_dir} ({self.layout.name})")
+        return 0
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--verify-only", action="store_true",
+        help="only verify an existing dist/EmberDAP bundle",
+    )
+    args = parser.parse_args(argv)
+    builder = EmberDapBuilder()
+    if args.verify_only:
+        return builder.verify_existing()
+    return builder.build()
 
 
 if __name__ == "__main__":

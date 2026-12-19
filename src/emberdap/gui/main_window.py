@@ -10,14 +10,16 @@ from contextlib import contextmanager
 from pathlib import Path
 
 from PySide6.QtCore import Qt, QThread, Signal, QSettings, QSize, QPoint, QEvent, QUrl
-from PySide6.QtGui import QAction, QKeySequence, QFont, QDesktopServices, QPainter
+from PySide6.QtGui import (
+    QAction, QKeySequence, QDesktopServices, QGuiApplication, QPainter,
+)
 from PySide6.QtWidgets import (
     QApplication, QMainWindow, QWidget, QVBoxLayout, QHBoxLayout, QGroupBox,
     QFormLayout, QGridLayout, QLabel, QComboBox, QPushButton, QToolBar, QListWidget,
     QTableWidget, QTableWidgetItem, QHeaderView, QPlainTextEdit, QListWidgetItem,
     QLineEdit, QMessageBox, QFileDialog, QInputDialog,
     QAbstractItemView, QSizePolicy, QStatusBar, QStackedWidget, QTabWidget,
-    QScrollArea, QFrame, QAbstractButton,
+    QScrollArea, QFrame, QAbstractButton, QCheckBox, QWidgetAction,
 )
 
 from ..chips import ChipInfo
@@ -32,8 +34,13 @@ from .hex_view import HexDocument, HexViewWidget
 from .probe_utils import close_probe_safe, probe_entries
 from .resources import find_resource
 from .custom_flm import custom_algo_tooltip, flm_file_filter, validate_custom_algo
+from .file_dialogs import FileDialogService
+from .platform_policy import UiPlatformPolicy
 from ..branding import APP_NAME, APP_VERSION
-from ..i18n import DEFAULT_LOCALE
+from ..i18n import DEFAULT_LOCALE, system_locale
+from ..support.paths import settings_file
+
+_QSETTINGS_INI_FORMAT = QSettings.IniFormat
 
 MAX_DISPLAY_SPAN = 64 * 1024 * 1024
 
@@ -96,6 +103,50 @@ class _BackgroundCentral(QWidget):
         painter.end()
 
 
+class AutoResetMenuRow(QWidget):
+    """Settings-menu row: reset icon + label + a right-aligned real checkbox."""
+
+    toggled = Signal(bool)
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.setObjectName("autoResetMenuItem")
+        self.setAttribute(Qt.WA_Hover, True)
+        layout = QHBoxLayout(self)
+        layout.setContentsMargins(0, 5, 2, 5)
+        layout.setSpacing(0)
+        self.icon_label = QLabel(self)
+        self.icon_label.setFixedSize(16, 16)
+        self.icon_label.setAttribute(Qt.WA_TransparentForMouseEvents, True)
+        self.text_label = QLabel(self)
+        self.text_label.setAttribute(Qt.WA_TransparentForMouseEvents, True)
+        self.checkbox = QCheckBox(self)
+        self.checkbox.setObjectName("autoResetCheck")
+        self.checkbox.setFixedSize(18, 18)
+        layout.addWidget(self.icon_label)
+        layout.addSpacing(16)
+        layout.addWidget(self.text_label)
+        layout.addSpacing(12)
+        layout.addStretch(1)
+        layout.addWidget(self.checkbox)
+        self.checkbox.toggled.connect(self.toggled.emit)
+        self.refresh_icon()
+
+    def refresh_icon(self) -> None:
+        self.icon_label.setPixmap(make_icon("reset").pixmap(16, 16))
+
+    def set_checked(self, checked: bool) -> None:
+        if self.checkbox.isChecked() != checked:
+            self.checkbox.blockSignals(True)
+            self.checkbox.setChecked(checked)
+            self.checkbox.blockSignals(False)
+
+    def mouseReleaseEvent(self, event) -> None:  # noqa: N802
+        if event.button() == Qt.LeftButton and self.isEnabled():
+            self.checkbox.toggle()
+        super().mouseReleaseEvent(event)
+
+
 class TaskWorker(QThread):
     log = Signal(str)
     ok = Signal(object)
@@ -116,6 +167,7 @@ class TaskWorker(QThread):
 class MainWindow(QMainWindow):
     def __init__(self):
         super().__init__()
+        self._platform_policy = UiPlatformPolicy.current()
         self._using_packs = False
         self._pack_errors: list[tuple[str, str]] = []
         self._pack_file_count = 0
@@ -145,9 +197,16 @@ class MainWindow(QMainWindow):
         self._erase_scope: str | None = None
         self._busy = False
         self._worker: TaskWorker | None = None
-        self.settings = QSettings(APP_NAME, APP_NAME)
+        settings_path = settings_file()
+        if settings_path is not None:
+            self.settings = QSettings(str(settings_path), _QSETTINGS_INI_FORMAT)
+        else:
+            self.settings = QSettings(APP_NAME, APP_NAME)
         saved_lang = str(self.settings.value("ui/language", "") or "").strip()
-        requested_lang = saved_lang or os.environ.get("EMBERDAP_LANG") or DEFAULT_LOCALE
+        requested_lang = (
+            saved_lang or os.environ.get("EMBERDAP_LANG")
+            or system_locale() or DEFAULT_LOCALE
+        )
         self._translator.start_watching()
         self._translator.set_locale(requested_lang)
         self._translator.reloadFailed.connect(self._on_language_reload_failed)
@@ -161,8 +220,9 @@ class MainWindow(QMainWindow):
             w = max(940, min(1360, avail.width() - 32))
             h = max(560, min(860, avail.height() - 36))
             self.resize(w, h)
-            self.move(avail.x() + max(0, (avail.width() - w) // 2),
-                      avail.y() + max(0, (avail.height() - h) // 2))
+            if self._platform_policy.can_position_windows:
+                self.move(avail.x() + max(0, (avail.width() - w) // 2),
+                          avail.y() + max(0, (avail.height() - h) // 2))
         self._build_ui()
         self._setup_search_popup()
         for cb in self.findChildren(QComboBox):
@@ -197,8 +257,9 @@ class MainWindow(QMainWindow):
         if (new_w, new_h) != (self.width(), self.height()):
             self.resize(new_w, new_h)
         frame = self.frameGeometry()
-        if (frame.left() < avail.left() + 4 or frame.top() < avail.top() + 4 or
-                frame.right() > avail.right() - 4 or frame.bottom() > avail.bottom() - 4):
+        if (self._platform_policy.can_position_windows and
+                (frame.left() < avail.left() + 4 or frame.top() < avail.top() + 4 or
+                 frame.right() > avail.right() - 4 or frame.bottom() > avail.bottom() - 4)):
             x = avail.left() + max(4, (avail.width() - frame.width()) // 2)
             y = avail.top() + max(4, (avail.height() - frame.height()) // 2)
             self.move(x, y)
@@ -247,18 +308,31 @@ class MainWindow(QMainWindow):
         self.act_rtt = self._make_action("rtt", "main.action.rtt", self.action_rtt)
         self.act_jscope = self._make_action("jscope", "main.action.jscope", self._open_jscope_dialog)
         self.act_multi = self._make_action("multi", "main.action.multi", self._open_multi_flash_dialog)
+        self.act_clear_log = self._make_action(
+            "log_clear", "main.toolbar.clear_log", self.clear_log,
+            tooltip_key="main.toolbar.clear_log_tip",
+        )
 
         self.act_ob = self._make_action("config", "main.action.option_bytes", self.action_option_bytes)
         self.act_support_packs = self._make_action(
             "open", "main.action.support_packs", self._open_support_packs_dialog)
-        self.act_auto_reset = self._make_action(
-            "settings", "main.action.auto_reset",
-            self._set_flash_auto_reset, checkable=True,
-            tooltip_key="main.action.auto_reset_tooltip",
-        )
+        self._auto_reset_row = AutoResetMenuRow(self)
+        self.chk_auto_reset = self._auto_reset_row.checkbox
+        self.act_auto_reset = QWidgetAction(self)
+        self.act_auto_reset.setProperty("icon_name", "reset")
+        self.act_auto_reset.setIcon(make_icon("reset"))
+        self.act_auto_reset.setCheckable(True)
         self.act_auto_reset.setChecked(self._flash_auto_reset_enabled())
+        self._auto_reset_row.set_checked(self._flash_auto_reset_enabled())
+        self._i18n.bind_text(self.act_auto_reset, "main.action.auto_reset")
+        self._i18n.bind_text(self._auto_reset_row.text_label, "main.action.auto_reset")
+        self._i18n.bind_tooltip(self.act_auto_reset, "main.action.auto_reset_tooltip")
+        self._i18n.bind_call(self._retranslate_auto_reset_tooltip)
+        self._auto_reset_row.toggled.connect(self._on_auto_reset_row_toggled)
+        self.act_auto_reset.triggered.connect(self._set_flash_auto_reset)
+        self.act_auto_reset.setDefaultWidget(self._auto_reset_row)
         self.act_dark = self._make_action(
-            "settings", "main.action.dark_theme", self._apply_theme, checkable=True
+            "moon", "main.action.dark_theme", self._apply_theme, checkable=True
         )
         self._i18n.bind_call(self._update_theme_action)
         self.act_about = self._make_action("about", "main.action.about", self.action_about)
@@ -283,7 +357,10 @@ class MainWindow(QMainWindow):
         m_tools = mb.addMenu("")
         self._i18n.bind_title(m_tools, "main.menu.tools")
         m_tools.addActions([self.act_rtt, self.act_jscope, self.act_multi])
+        m_tools.addSeparator()
+        m_tools.addAction(self.act_clear_log)
         m_settings = mb.addMenu("")
+        self._settings_menu = m_settings
         self._i18n.bind_title(m_settings, "main.menu.settings")
         m_settings.addActions([self.act_ob, self.act_support_packs])
         m_settings.addSeparator()
@@ -330,14 +407,6 @@ class MainWindow(QMainWindow):
         add_tb("read", "main.toolbar.read", self.action_read_flash, "main.toolbar.read_tip")
         self.act_flash = add_tb("flash", "main.toolbar.flash", self.action_flash, "main.toolbar.flash_tip")
         self._update_flash_action_tip()
-        tb.addSeparator()
-        add_tb("config", "main.toolbar.option_bytes", self.action_option_bytes, "main.toolbar.option_bytes_tip")
-        tb.addSeparator()
-        add_tb("rtt", "main.toolbar.rtt", self.action_rtt, "main.toolbar.rtt_tip")
-        add_tb("jscope", "main.toolbar.jscope", self._open_jscope_dialog, "main.toolbar.jscope_tip")
-        add_tb("multi", "main.toolbar.multi", self._open_multi_flash_dialog, "main.toolbar.multi_tip")
-        tb.addSeparator()
-        self.act_clear_log = add_tb("log_clear", "main.toolbar.clear_log", self.clear_log, "main.toolbar.clear_log_tip")
 
         # ---------- central layout ----------
         central = _BackgroundCentral(self)
@@ -453,6 +522,9 @@ class MainWindow(QMainWindow):
         cl.setHorizontalSpacing(8)
         cl.setVerticalSpacing(4)
         self.search_edit = QLineEdit()
+        self.search_edit.setInputMethodHints(
+            Qt.ImhLatinOnly | Qt.ImhNoPredictiveText
+        )
         self.search_edit.setPlaceholderText("")
         self.search_edit.setClearButtonEnabled(True)
         self.search_edit.returnPressed.connect(self._on_search)
@@ -745,6 +817,9 @@ class MainWindow(QMainWindow):
         if not hasattr(self, "act_dark"):
             return
         key = "main.action.light_theme" if self._dark else "main.action.dark_theme"
+        icon_name = "sun" if self._dark else "moon"
+        self.act_dark.setProperty("icon_name", icon_name)
+        self.act_dark.setIcon(make_icon(icon_name))
         self.act_dark.blockSignals(True)
         self.act_dark.setChecked(self._dark)
         self.act_dark.setText(self._i18n.tr(key))
@@ -984,9 +1059,7 @@ class MainWindow(QMainWindow):
     def _setup_search_popup(self) -> None:
         self._search_candidates: list[ChipInfo] = []
         self.search_popup = QListWidget(self)
-        self.search_popup.setWindowFlags(
-            Qt.Tool | Qt.FramelessWindowHint | Qt.WindowStaysOnTopHint | Qt.WindowDoesNotAcceptFocus
-        )
+        self.search_popup.setWindowFlags(self._platform_policy.search_popup_flags())
         self.search_popup.setAttribute(Qt.WA_ShowWithoutActivating, True)
         self.search_popup.setObjectName("searchPopup")
         self.search_popup.setFocusPolicy(Qt.NoFocus)
@@ -1023,7 +1096,8 @@ class MainWindow(QMainWindow):
 
     def eventFilter(self, obj, event):  # noqa: N802
         if obj is self and event.type() == QEvent.WindowDeactivate:
-            if self.search_popup.isVisible():
+            if (self.search_popup.isVisible()
+                    and QApplication.activeWindow() is not self.search_popup):
                 self._hide_search_popup()
             return False
         if self.search_popup.isVisible() and event.type() == QEvent.MouseButtonPress:
@@ -1088,7 +1162,7 @@ class MainWindow(QMainWindow):
         rows = min(len(candidates), 8)
         self.search_popup.setFixedHeight(rows * row_h + 12)
         pos = self.search_edit.mapToGlobal(QPoint(0, self.search_edit.height() + 2))
-        screen = QApplication.primaryScreen()
+        screen = QGuiApplication.screenAt(pos) or QApplication.primaryScreen()
         if screen is not None:
             avail = screen.availableGeometry()
             if pos.x() + width > avail.right():
@@ -1957,7 +2031,7 @@ class MainWindow(QMainWindow):
                 self._i18n.tr("main.message.no_firmware_to_save"),
             )
             return
-        path, _ = QFileDialog.getSaveFileName(
+        path, selected_filter = QFileDialog.getSaveFileName(
             self,
             self._i18n.tr("main.dialog.save_firmware"),
             "merged.hex",
@@ -1965,6 +2039,7 @@ class MainWindow(QMainWindow):
         )
         if not path:
             return
+        path = FileDialogService.ensure_suffix(path, selected_filter, ".hex")
         try:
             if path.lower().endswith(".bin"):
                 self.firmware.save_bin(path)
@@ -1995,7 +2070,8 @@ class MainWindow(QMainWindow):
             dpidr = probe.read_idcode()
             t = CortexMTarget(probe)
             cpuid = t.read_memory(0xE000ED00)
-            return {"product": info.product, "uid": info.unique_id, "protocol": info.protocol,
+            return {"product": info.product or info.vendor or "CMSIS-DAP",
+                    "uid": info.unique_id, "protocol": info.protocol,
                     "dpidr": dpidr, "cpuid": cpuid}
 
     def _show_connect_result(self, res) -> None:
@@ -2133,13 +2209,16 @@ class MainWindow(QMainWindow):
                 size=_format_size(len(data)),
                 address=display_start,
             ))
-            path, _ = QFileDialog.getSaveFileName(
+            path, selected_filter = QFileDialog.getSaveFileName(
                 self,
                 self._i18n.tr("main.dialog.save_read_result"),
                 "readback.bin",
                 self._i18n.tr("main.filter.save_read_result"),
             )
             if path:
+                path = FileDialogService.ensure_suffix(
+                    path, selected_filter, ".bin"
+                )
                 img = FirmwareImage([Segment(display_start, data)])
                 if path.lower().endswith(".hex"):
                     img.save_hex(path)
@@ -2403,11 +2482,28 @@ class MainWindow(QMainWindow):
         checked = bool(checked)
         self.settings.setValue("flash/auto_reset", checked)
         self.settings.sync()
+        if hasattr(self, "act_auto_reset") and self.act_auto_reset.isChecked() != checked:
+            self.act_auto_reset.blockSignals(True)
+            self.act_auto_reset.setChecked(checked)
+            self.act_auto_reset.blockSignals(False)
+        if hasattr(self, "_auto_reset_row"):
+            self._auto_reset_row.set_checked(checked)
         self._update_flash_action_tip()
         self.log(self._i18n.tr(
             "main.log.auto_reset_changed",
             state=self._i18n.tr("main.state.on" if checked else "main.state.off"),
         ))
+
+    def _retranslate_auto_reset_tooltip(self) -> None:
+        row = getattr(self, "_auto_reset_row", None)
+        if row is None:
+            return
+        tip = self._i18n.tr("main.action.auto_reset_tooltip")
+        for widget in (row, row.icon_label, row.text_label, row.checkbox):
+            widget.setToolTip(tip)
+
+    def _on_auto_reset_row_toggled(self, checked: bool) -> None:
+        self._set_flash_auto_reset(checked)
 
     def _update_flash_action_tip(self) -> None:
         if not hasattr(self, "act_flash"):
@@ -2535,6 +2631,8 @@ class MainWindow(QMainWindow):
                 name = btn.property("icon_name")
                 if name:
                     btn.setIcon(make_icon(str(name)))
+        if hasattr(self, "_auto_reset_row"):
+            self._auto_reset_row.refresh_icon()
         if hasattr(self, "ph_icon"):
             self.ph_icon.setPixmap(make_icon("open", size=64).pixmap(64, 64))
         self._update_theme_action()
@@ -2590,9 +2688,11 @@ class MainWindow(QMainWindow):
 def run_gui(argv: list[str] | None = None) -> int:
     app = QApplication(argv or sys.argv)
     app.setStyle("Fusion")
+    policy = UiPlatformPolicy.current()
+    policy.configure_application(app)
     disable_tooltip_animation(app)
     app.setWindowIcon(make_app_icon())
-    app.setFont(QFont("Microsoft YaHei UI", 9))
+    policy.apply_application_font(app)
     win = MainWindow()
     win.show()
     return app.exec()

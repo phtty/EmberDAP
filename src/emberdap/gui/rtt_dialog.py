@@ -193,3 +193,10 @@ class RttDialog(QDialog):
         self._timer.stop()
         self._cleanup_probe()
         super().closeEvent(event)
+
+    def done(self, result: int) -> None:
+        # Esc / reject() bypasses closeEvent unless the dialog is closed via
+        # the window close button; always stop polling and release the probe.
+        self._timer.stop()
+        self._cleanup_probe()
+        super().done(result)

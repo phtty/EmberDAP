@@ -18,9 +18,10 @@ EmberDAP 从标准 **CMSIS-Pack（`.pack`）** 提取厂商/系列/型号、内�
 | ArteryTek | AT32F455 | `profiles/ArteryTek/AT32F45x/at32f455_usd.json` | `ArteryTek.AT32F45x_DFP` | `memory_mapped` |
 | GigaDevice | GD32H7 | `profiles/GigaDevice/GD32H7/gd32h7_opt.json` | `GigaDevice.GD32H7xx_DFP`、`GigaDevice.GD32H73x_75x_DFP`、`GigaDevice.GD32H75E_DFP`、`GigaDevice.GD32H77x_78x_DFP` | `register_sequence` |
 
-此外内置 Profile 库共包含 413 个 Profile（12 个手工 Profile + 248 个选项字节
-Profile + 60 个系列基础 Profile + 93 个厂商基础 Profile），覆盖 93 个厂商的器件
-准入与大量选项字节布局；部分 Profile 尚未逐型号实机验证，
+此外内置 Profile 库共包含 413 个 Profile（12 个手工精调 Profile，均含
+`option_bytes`；248 个自动生成的选项字节 Profile；60 个系列基础 Profile；
+93 个厂商基础 Profile），覆盖 93 个厂商的器件准入与大量选项字节布局；
+部分 Profile 尚未逐型号实机验证，
 详见 [`profiles/README.md`](../profiles/README.md)。设备匹配到 Profile 后才会进入可选
 芯片列表，选项字节能力进一步取决于匹配的 Adapter。
 
@@ -82,16 +83,17 @@ Profile + 60 个系列基础 Profile + 93 个厂商基础 Profile），覆盖 93
   `memory_mapped`/`register_sequence`/无 Adapter 的 Profile 不允许顶层 `address`。
 - `register_notes`: 可选字符串数组，元数据，在选项字节对话框详情中显示。
 - `option_bytes`: 仅在声明 `adapter` 时必须非空；无 `adapter` 时不允许出现。
+  `stm32f4` 适配器要求至少 2 个选项字（`RDP`/`USER` 与 `nWPR`）。
 - `memory_mapped` 与 `register_sequence` 互斥，且必须与 `adapter` 对应：
   `adapter="memory_mapped"` 必须有 `memory_mapped` 段；`adapter="register_sequence"`
   必须有 `register_sequence` 段；`stm32f4`/自定义 Adapter 不接受这两段。
 
 ### option_bytes 与 fields
 
-- 选项字：`name`（全局唯一）、`description`、`width_bits`（8/16/32）、
+- 选项字：`name`（同一 Profile 内唯一）、`description`、`width_bits`（8/16/32）、
   `offset`（`memory_mapped` 必填，其他可选）、`stores_complement`（仅 8 位可 true）、
   `reserved`（可选元数据说明，在 GUI 提示与详情中显示）、`fields`。
-- 字段：`name`（合法标识符且全局唯一）、`type`（`enum`/`bool`/`integer`，
+- 字段：`name`（合法标识符且同一 Profile 内唯一）、`type`（`enum`/`bool`/`integer`，
   `bool` 必须 1 位）、`bit_range`（`[msb, lsb]`，`msb >= lsb`、位于 `width_bits`
   内）、`default`（必填且在字段位宽内）、`description`、`choices`
   （`[{value, description}]`；`enum`/`bool` 必须非空且 `default` 在 choices 中；
@@ -101,7 +103,8 @@ Profile + 60 个系列基础 Profile + 93 个厂商基础 Profile），覆盖 93
 ### memory_mapped
 
 - 必填 `base_address`、`size_bytes`；每个 option byte 必须提供 `offset`，所有偏移区间
-  （8 位值+反码占 2 字节，其他按 `width_bits/8`）不得重叠且不得超出 `size_bytes`。
+  （`stores_complement=true` 的 8 位值+反码占 2 字节，其余按 `width_bits/8`，即无补码
+  8 位占 1 字节）不得重叠且不得超出 `size_bytes`。
 - `program_method`（`direct`/`flm`）、`write_width_bytes`（1/2/4）、
   `write_scope`（`option_bytes`/`all`）、`skip_ff_chunks`、`erase_with_flm`、
   `read_source_label`、`write_result_note`、`reset_after_write`、`reset_delay_ms`、
@@ -130,12 +133,12 @@ Profile + 60 个系列基础 Profile + 93 个厂商基础 Profile），覆盖 93
 - 条件键：`when_expression`/`unless_expression`（表达式）与 `when_register`/
   `unless_register`（`address`/`mask`/`value`/`invert`）可独立组合。对 `if` 步骤，
   条件用于选择 `then`/`else` 分支（各条件均独立生效）；对其他步骤，条件不满足则跳过。
-- 步骤 op 白名单：`write`、`write_word`、`set_bits`、`clear_bits`、`wait_until`
+- 步骤 op 白名单：`write`、`write_word`（`word_index` 加可选 `address`/`mask`/
+  `preserve`）、`set_bits`、`clear_bits`、`wait_until`
   （`timeout_seconds`）、`check`、`delay`（`duration_ms`）、`nop`、`fail`、`set`
   （`value` 或 `value_expression` 二选一）、`read_reg`、`if`（`then`/`else`）、
   `repeat`（`count`/`var`/`index_var`/`body`）、`for_each`（`items` 列表或表达式/
-  `var`/`index_var`/`body`）、`write_word`（`word_index` 加可选 `address`/`mask`/
-  `preserve`）。步骤键与参数类型均在加载时严格校验。
+  `var`/`index_var`/`body`）。步骤键与参数类型均在加载时严格校验。
 - 回读忽略异常统一使用 `ignore_verify_read_error_expression`：回读抛异常时若表达式
   求值为真则跳过校验并继续返回；否则报错。`memory_mapped` 与 `register_sequence`
   使用同一机制。
@@ -153,16 +156,23 @@ Profile + 60 个系列基础 Profile + 93 个厂商基础 Profile），覆盖 93
 ## 使用流程
 
 1. 从芯片厂商/Keil/Arm 官方渠道下载 CMSIS-Pack（`.pack`）。
-2. 打开 EmberDAP **设置 → 芯片支持包(&P)...**，点击“导入支持包(.pack)”。
+2. 打开 EmberDAP **设置 → 芯片支持包(&P)...**，点击“导入支持包(.pack)...”临时选择一个或多个文件；
+   批量导入则点击“导入目录...”临时选择一个目录，导入其中顶层所有 `.pack`（不递归子目录）。
 3. 导入时解析 `.pack` 并提取为精简目录：
-   `<用户数据目录>/packs/<pack_id>/manifest.json` + `flm/<被引用算法>.FLM`
-   （Windows `%LOCALAPPDATA%\EmberDAP\packs`，Linux `~/.config/emberdap/packs`，
-   macOS `~/Library/Application Support/EmberDAP/packs`）。不复制原始 `.pack`。
-   已有 `.pack` 原样副本会在首次访问时自动迁移为精简目录，成功校验后删除原 `.pack`；
+   `<支持包目录>/<pack_id>/manifest.json` + `flm/<被引用算法>.FLM`。
+   默认支持包目录为软件根目录 `packs/`（源码运行为项目根目录，PyInstaller 分发包为
+   `EmberDAP/packs`，pip/wheel 安装为 `<prefix>/share/emberdap/packs`）；
+   可用 `EMBERDAP_PACKS` 显式指定，设置 `EMBERDAP_HOME` 时为 `<EMBERDAP_HOME>/packs`
+   （测试/隔离用）。不会复制或保留原始 `.pack`，导入完成后原始 `.pack` 由用户自行处理。
+   界面中的“打开支持包目录”打开的就是这个已导入支持包目录。
+   兼容旧版：已有放在 `<支持包目录>` 中的 `.pack` 原样副本会在首次访问时自动迁移为精简目录，成功校验后删除原 `.pack`；
    失败保留原包并记录错误；源版本不高于现有版本时不会覆盖已存在的更新版本。
 4. 未导入支持包或没有匹配 Profile 时界面不显示任何芯片/厂商/型号。
-5. 用户可直接把自定义 Profile JSON/JSONC 放入用户目录 `profiles/`
-   （`%LOCALAPPDATA%\EmberDAP\profiles` 等）即时生效；同 `id` 覆盖内置 Profile。
+5. 用户可把自定义 Profile JSON/JSONC 放入用户目录 `profiles/`
+   （Windows `%LOCALAPPDATA%\EmberDAP\profiles`，Linux `$XDG_CONFIG_HOME/emberdap/profiles`
+   或默认 `~/.config/emberdap/profiles`，macOS `~/Library/Application Support/EmberDAP/profiles`，
+   均受 `EMBERDAP_HOME` 覆盖；另可用 `EMBERDAP_PROFILES` 指定最高优先级目录），下次启动或
+   重新加载支持包数据库后生效（当前没有 Profile 文件监听热重载）；同 `id` 覆盖内置 Profile。
 
 ### CMSIS-Pack 实际使用的资源
 
@@ -171,7 +181,7 @@ Profile + 60 个系列基础 Profile + 93 个厂商基础 Profile），覆盖 93
   （主 Flash 算法、选项算法 `*_OPT.FLM`/`*_USD.FLM`）→ `flm/`。
 - **丢弃**：原始 `.pack` 压缩包本身；未被任何设备引用的 FLM；SVD 文件；设备头文件/
   SDK；示例、文档与其他 pack 资源；原始 PDSC XML。
-- 效果：本机 106 个支持包（约 226 MiB）精简为约 7.8 MiB（约 3.3%），并避免重复
+- 效果：历史样本实测 106 个支持包（约 226 MiB）精简为约 7.8 MiB（约 3.5%），并避免重复
 保存原始压缩包；同一个厂商+包名的更新版本会原子替换现有精简目录。
 
 ### 自定义 FLM 算法
@@ -190,7 +200,12 @@ GUI 左侧“烧录算法”区提供“加载自定义 FLM...”与“恢复默
 ```text
 src/emberdap/
 ├── chips.py                     # ChipInfo / AlgoProgram / ChipCapabilities（纯模型）
+├── dap.py                       # CMSIS-DAP 探针访问与自动重连
+├── target.py                    # Cortex-M 调试/内存/UID/复位
+├── flm.py                       # FLM ELF 解析与扇区展开
+├── flash_runner.py              # FLM 烧录执行、擦除/编程/校验/重连重试
 ├── option_bytes.py              # Schema v2 模型、严格加载/校验、JSONC、Profile 扫描
+├── option_hw.py                 # STM32F4 FLASH_OPTCR 选项字节硬件读写与 AP 解锁
 └── support/
     ├── interfaces.py            # ChipProvider / SupportPackLoader / OptionByteAdapter
     ├── container.py             # 轻量集合容器（集合注册 + resolve_all + metadata）
@@ -199,8 +214,8 @@ src/emberdap/
     ├── cmsis_pack.py            # SlimPackLoader（精简目录）与 CmsisPackLoader（源 .pack 解析）
     ├── registry.py              # 支持包 + Profile(id) + Adapter 注册/匹配/错误记录
     ├── chip_catalog.py          # PackChipDatabase（查询/搜索/能力/设备列表）
-    ├── pack_manager.py          # 用户支持包导入/移除/自动迁移/缓存签名
-    ├── paths.py                 # 用户目录 / 内置 Profile 目录 / 有效扫描目录
+    ├── pack_manager.py          # 支持包导入/移除/自动迁移/缓存签名
+    ├── paths.py                 # 软件根目录 packs/、XDG 用户目录、内置 Profile/语言包与 share 路径
     ├── plugins.py               # 用户 Adapter 插件加载
     ├── bootstrap.py             # 组合根（依赖注入装配）
     └── adapters/
@@ -220,7 +235,8 @@ Adapter/配置加载失败时禁用读取与写入并显示原因。
 ## Adapter 插件加载
 
 - 用户插件目录：`%LOCALAPPDATA%\EmberDAP\plugins\*.py`（Linux
-  `~/.config/emberdap/plugins/`），模块必须定义可调用的 `register(container)`。
+  `$XDG_CONFIG_HOME/emberdap/plugins/` 或默认 `~/.config/emberdap/plugins/`），
+  模块必须定义可调用的 `register(container)`。
 - Python entry point 组：`emberdap.adapters`（Python 3.11+ `entry_points(group=...)`
   API）；entry point 可指向暴露 `register(container)` 的模块，或直接指向可调用对象。
 - 插件注册示例：
@@ -270,19 +286,21 @@ Adapter/配置加载失败时禁用读取与写入并显示原因。
 
 | 系列 | 读取 | 写入 | 验证摘要 |
 |---|---|---|---|
-| STM32F4 | FLASH_OPTCR 寄存器 | OPT FLM / AHB-AP OPTCR 流程（RDP 0↔1 解锁） | 沿用 STM32F407xG 实机验证流程；新架构回读一致 |
-| STM32H7 | OPTSR/BOOT/PRAR/SCAR/WPSN 寄存器 | Profile 驱动 `register_sequence` + 表达式（单/双 Bank、RDP 守卫） | FakeTransport 单测；STM32H743II 实机只读与同值写入/校验通过 |
-| AT32F455 | USD 区域（0x1FFFF800，值+反码） | Profile 驱动 `memory_mapped`（unlock/erase/编程与 FAP 守卫） | FakeTransport 单测；AT32F455 实机只读与同值写入/校验通过 |
-| AT32F435/437 | USD 区域（0x1FFFC000，16 位半字，值+反码） | Profile 驱动 `memory_mapped`（半字编程与 FAP 守卫） | FakeTransport 单测；AT32F437 实机只读与同值写入/校验通过 |
-| GD32H7 | FMC OBSTAT/DCRPADDR/SCRADDR/WP/BTADDR 寄存器 | Profile 驱动 `register_sequence`（条件解锁/OBSTART/SPC 守卫） | FakeTransport 单测；GD32H757ZM 实机只读与同值写入/校验通过 |
+| STM32F4 | FLASH_OPTCR 寄存器 | OPT FLM / AHB-AP OPTCR 流程（RDP 0↔1 解锁） | STM32F407ZG 实机完成扇区/整片擦除回写、选项字节切换恢复与 RDP Level 0→1→0 往返（含固件恢复） |
+| STM32H7 | OPTSR/BOOT/PRAR/SCAR/WPSN 寄存器 | Profile 驱动 `register_sequence` + 表达式（单/双 Bank、RDP 守卫） | 假目标对象单测（`H7FakeTarget` 等）；STM32H743II 实机只读与同值写入/校验通过 |
+| AT32F455 | USD 区域（0x1FFFF800，值+反码） | Profile 驱动 `memory_mapped`（unlock/erase/编程与 FAP 守卫） | 假目标对象单测（`At32FakeTarget` 等）；AT32F455 实机只读与同值写入/校验通过 |
+| AT32F435/437 | USD 区域（0x1FFFC000，16 位半字，值+反码） | Profile 驱动 `memory_mapped`（半字编程与 FAP 守卫） | 假目标对象单测（`At32F437FakeTarget` 等）；AT32F437 实机只读与同值写入/校验通过 |
+| GD32H7 | FMC OBSTAT/DCRPADDR/SCRADDR/WP/BTADDR 寄存器 | Profile 驱动 `register_sequence`（条件解锁/OBSTART/SPC 守卫） | 假目标对象单测（`Gd32FakeTarget` 等）；GD32H757ZM 实机只读与同值写入/校验通过 |
 
-所有 Adapter 都有 FakeTransport 离线单测（`tests/test_support.py`）。修改
+所有 Adapter 都有假目标/假传输对象离线单测（`tests/test_support.py` 中的
+`FakeRegsTarget`、`H7FakeTarget`、`At32FakeTarget`、`At32F437FakeTarget`、`Gd32FakeTarget` 等）。修改
 RDP/FAP/SPC 等保护位可能触发整片擦除或不可恢复的锁死；Profile 守卫与 Adapter
 会拒绝明确不可恢复的 Level 2/高级别保护，但实机操作前请先备份。
 
 主 Flash 链路（读取、扇区擦除/编程/校验/恢复、`EraseChip`、全量回写）已在
 STM32F407ZG、STM32H743IITx、AT32F437ZMT7、AT32F455CET7、GD32H757ZM 板卡上完成
-实机验证；`FlashProgrammer` 在运行 FLM 前会关闭 D-Cache/I-Cache，避免 Cortex-M7
+实机验证；STM32F407ZG 还完成了 RDP Level 0→1→0 往返与固件恢复验证。
+`FlashProgrammer` 在运行 FLM 前会关闭 D-Cache/I-Cache，避免 Cortex-M7
 缓存一致性问题。
 
 ## FlashProgrammer 自动重连与分块重试

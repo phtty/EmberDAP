@@ -51,9 +51,18 @@ def main() -> None:
         assert "3 个" in dlg.status_label.text() or "可选器件 3" in dlg.status_label.text()
         slim_dirs = manager.pack_files()
         assert len(slim_dirs) == 1
+        assert slim_dirs[0].parent == packs_dir
         assert (slim_dirs[0] / "manifest.json").is_file()
         assert not list(packs_dir.glob("*.pack"))
         assert dlg.table.item(0, 0).toolTip() == str(slim_dirs[0])
+        assert dlg.btn_open.toolTip() == str(packs_dir)
+        opened: list[str] = []
+        with patch(
+            "emberdap.gui.support_packs_dialog.QDesktopServices.openUrl",
+            side_effect=lambda url: opened.append(url.toLocalFile()) or True,
+        ):
+            dlg.open_packs_dir()
+        assert opened == [str(packs_dir)], opened
         with patch.object(QMessageBox, "question", return_value=QMessageBox.Yes):
             dlg.table.selectRow(0)
             dlg.remove_selected()

@@ -6,19 +6,13 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any
 
+from ..dap import safe_unique_id as _core_safe_unique_id
 from ..i18n import tr
 
 
 def safe_unique_id(dev: Any) -> str:
     """Read a probe UID without letting a transport failure abort enumeration."""
-    try:
-        return str(dev.get_unique_id() or "")
-    except Exception:  # noqa: BLE001
-        try:
-            dev.open()
-            return str(dev.get_unique_id() or "")
-        except Exception:  # noqa: BLE001
-            return ""
+    return _core_safe_unique_id(dev)
 
 
 def close_probe_safe(probe: Any) -> None:

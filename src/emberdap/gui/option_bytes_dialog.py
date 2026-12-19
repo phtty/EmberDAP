@@ -5,6 +5,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
+from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
     QDialog, QVBoxLayout, QHBoxLayout, QLabel, QPushButton, QTableWidget,
     QTableWidgetItem, QComboBox, QLineEdit, QMessageBox, QHeaderView,
@@ -468,6 +469,9 @@ class OptionBytesDialog(QDialog):
                 self._widgets[(wi, f.name)] = combo
             else:
                 edit = QLineEdit(f"0x{f.default:X}")
+                edit.setInputMethodHints(
+                    Qt.ImhLatinOnly | Qt.ImhNoPredictiveText
+                )
                 edit.setToolTip(value_tip)
                 self.table.setCellWidget(r, 3, edit)
                 self._widgets[(wi, f.name)] = edit

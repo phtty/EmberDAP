@@ -2,7 +2,7 @@
 # Copyright (C) 2026 EmberDAP contributors
 """Compact CMSIS-Pack storage.
 
-A slim support pack is a directory below the per-user packs directory::
+A slim support pack is a directory below the active support-pack directory::
 
     <pack_id>/
         manifest.json
@@ -11,7 +11,7 @@ A slim support pack is a directory below the per-user packs directory::
 Only the device/algorithm metadata and the FLM binaries actually referenced
 by device algorithm elements are persisted.  SVD files, headers, examples,
 documents, unreferenced FLMs and the original ``.pack`` archive are never
-stored in the user data directory.
+stored in the support-pack directory.
 """
 from __future__ import annotations
 
@@ -1170,6 +1170,25 @@ def iter_slim_files(pack_dir: Path) -> list[Path]:
     return files
 
 
+def legacy_pack_files(packs_dir: Path) -> list[Path]:
+    """Return legacy raw ``.pack`` archives (case-insensitive extension)."""
+    packs_dir = Path(packs_dir)
+    if not packs_dir.is_dir():
+        return []
+    try:
+        entries = packs_dir.iterdir()
+    except OSError:
+        return []
+    return sorted(
+        (
+            path for path in entries
+            if path.is_file() and not path.is_symlink()
+            and path.suffix.lower() == ".pack"
+        ),
+        key=lambda path: path.name.lower(),
+    )
+
+
 def migrate_legacy_packs(
     packs_dir: Path,
     *,
@@ -1191,13 +1210,7 @@ def migrate_legacy_packs(
     errors: list[tuple[str, str]] = []
     if not packs_dir.is_dir():
         return errors
-    legacy = sorted(
-        (
-            p for p in packs_dir.glob("*.pack")
-            if p.is_file() and not p.is_symlink()
-        ),
-        key=lambda p: p.name.lower(),
-    )
+    legacy = legacy_pack_files(packs_dir)
     if not legacy:
         return errors
 
@@ -1231,9 +1244,13 @@ def migrate_legacy_packs(
             try:
                 pack_file.unlink()
             except PermissionError:
-                # Legacy copies are often marked read-only on Windows.
-                os.chmod(pack_file, stat.S_IREAD | stat.S_IWRITE)
-                pack_file.unlink()
+                # Legacy copies are often marked read-only on Windows; on
+                # POSIX unlink depends on the parent directory permissions.
+                if os.name == "nt":
+                    os.chmod(pack_file, stat.S_IREAD | stat.S_IWRITE)
+                    pack_file.unlink()
+                else:
+                    raise
         except Exception as exc:  # noqa: BLE001
             errors.append((
                 str(pack_file),

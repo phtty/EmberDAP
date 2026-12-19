@@ -5,7 +5,9 @@
 Two discovery mechanisms are supported:
 
 * Local Python files in ``<app-data>/plugins/*.py`` (e.g. on Windows
-  ``%LOCALAPPDATA%\\EmberDAP\\plugins``). Each file must define
+  ``%LOCALAPPDATA%\\EmberDAP\\plugins``, on Linux
+  ``$XDG_CONFIG_HOME/emberdap/plugins`` or ``~/.config/emberdap/plugins``).
+  Each file must define
   ``register(container)`` and may call
   ``container.register_collection_item(OptionByteAdapter, MyAdapter())``.
 * Python entry points in the ``emberdap.adapters`` group.  The entry point may
@@ -30,7 +32,15 @@ def load_adapter_plugins(container: Container,
     errors: list[str] = []
     directory = Path(plugin_dir) if plugin_dir is not None else user_plugins_dir()
     if directory.is_dir():
-        for path in sorted(directory.glob("*.py")):
+        try:
+            candidates = sorted(
+                path
+                for path in directory.iterdir()
+                if path.is_file() and path.suffix.lower() == ".py"
+            )
+        except OSError:
+            candidates = []
+        for path in candidates:
             if path.name.startswith("_"):
                 continue
             try:

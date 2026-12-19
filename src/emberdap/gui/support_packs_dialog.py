@@ -19,7 +19,7 @@ from .translations import WidgetTranslations
 
 
 class SupportPacksDialog(QDialog):
-    """Import/remove user CMSIS-Packs and show supported device counts."""
+    """Import/remove CMSIS-Packs in the support-pack directory and show device counts."""
 
     def __init__(self, parent, manager: SupportPackManager | None = None):
         super().__init__(parent)
@@ -66,6 +66,7 @@ class SupportPacksDialog(QDialog):
         self.btn_open = QPushButton()
         self._i18n.bind_text(self.btn_open, "dialog.support_packs.btn.open_dir")
         self.btn_open.clicked.connect(self.open_packs_dir)
+        self.btn_open.setToolTip(str(self.manager.packs_dir))
         self.btn_refresh = QPushButton()
         self._i18n.bind_text(self.btn_refresh, "dialog.support_packs.btn.refresh")
         self.btn_refresh.clicked.connect(self.refresh)
@@ -244,7 +245,14 @@ class SupportPacksDialog(QDialog):
         )
         if not directory:
             return
-        paths = sorted(Path(directory).glob("*.pack"))
+        try:
+            paths = sorted(
+                path
+                for path in Path(directory).iterdir()
+                if path.is_file() and path.suffix.lower() == ".pack"
+            )
+        except OSError:
+            paths = []
         if not paths:
             QMessageBox.information(
                 self,
@@ -370,4 +378,6 @@ class SupportPacksDialog(QDialog):
     def open_packs_dir(self) -> None:
         if self._busy:
             return
-        QDesktopServices.openUrl(QUrl.fromLocalFile(str(self.manager.packs_dir)))
+        packs_dir = Path(self.manager.packs_dir)
+        packs_dir.mkdir(parents=True, exist_ok=True)
+        QDesktopServices.openUrl(QUrl.fromLocalFile(str(packs_dir)))

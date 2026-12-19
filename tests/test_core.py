@@ -635,7 +635,7 @@ class TestCli(unittest.TestCase):
                        staticmethod(lambda: [])):
                 rc, out, err = self._run(["probes"])
             self.assertEqual(rc, 0, err)
-            self.assertIn("no CMSIS-DAP probe found", out)
+            self.assertIn("未找到 CMSIS-DAP 探针", out)
 
 
 if __name__ == "__main__":

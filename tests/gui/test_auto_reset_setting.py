@@ -11,6 +11,7 @@ from _common import fixture_home  # noqa: E402
 
 from unittest.mock import patch  # noqa: E402
 
+from PySide6.QtTest import QTest  # noqa: E402
 from PySide6.QtWidgets import QApplication  # noqa: E402
 
 
@@ -93,8 +94,15 @@ def main() -> None:
             assert hasattr(win, "act_auto_reset")
             assert win.act_auto_reset.isCheckable()
             assert "自动复位" in win.act_auto_reset.text()
+            assert win.act_auto_reset.defaultWidget() is win._auto_reset_row
+            assert not win.act_auto_reset.icon().isNull()
+            assert win.act_auto_reset.property("icon_name") == "reset"
+            assert win.chk_auto_reset is win._auto_reset_row.checkbox
+            assert win._auto_reset_row.text_label.text() == "烧录完成后自动复位"
+            assert not win._auto_reset_row.icon_label.pixmap().isNull()
             assert win._flash_auto_reset_enabled() is True
             assert win.act_auto_reset.isChecked() is True
+            assert win.chk_auto_reset.isChecked() is True
             assert "复位" in win.act_flash.toolTip()
 
             calls = []
@@ -108,6 +116,7 @@ def main() -> None:
                 win.act_auto_reset.trigger()
                 app.processEvents()
                 assert win.act_auto_reset.isChecked() is False
+                assert win.chk_auto_reset.isChecked() is False
                 assert win._flash_auto_reset_enabled() is False
                 assert "不复位" in win.act_flash.toolTip()
                 win.action_flash()
@@ -145,6 +154,7 @@ def main() -> None:
                 win.act_auto_reset.trigger()
                 app.processEvents()
                 assert win.act_auto_reset.isChecked() is True
+                assert win.chk_auto_reset.isChecked() is True
                 assert win._flash_auto_reset_enabled() is True
                 assert "复位" in win.act_flash.toolTip()
                 win.action_flash()
@@ -156,6 +166,24 @@ def main() -> None:
                                FakeDialog):
                         win._open_multi_flash_dialog()
                     assert captured.get("auto_reset") is True
+
+                # Clicking the menu checkbox toggles the same setting.
+                win._settings_menu.popup(win.mapToGlobal(win.rect().center()))
+                QTest.qWait(120)
+                assert win._settings_menu.isVisible()
+                win.chk_auto_reset.click()
+                QTest.qWait(120)
+                assert win._settings_menu.isVisible(), "menu must stay open while toggling"
+                assert win.chk_auto_reset.isChecked() is False
+                assert win.act_auto_reset.isChecked() is False
+                assert win._flash_auto_reset_enabled() is False
+                win.chk_auto_reset.click()
+                QTest.qWait(120)
+                assert win._settings_menu.isVisible()
+                assert win.chk_auto_reset.isChecked() is True
+                assert win.act_auto_reset.isChecked() is True
+                assert win._flash_auto_reset_enabled() is True
+                win._settings_menu.hide()
             finally:
                 win._verify_or_program = orig_verify
 
@@ -172,6 +200,7 @@ def main() -> None:
                 win2.show()
                 app.processEvents()
                 assert win2.act_auto_reset.isChecked() is False
+                assert win2.chk_auto_reset.isChecked() is False
                 assert win2._flash_auto_reset_enabled() is False
                 assert "不复位" in win2.act_flash.toolTip()
             finally:

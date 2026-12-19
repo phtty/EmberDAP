@@ -4,12 +4,15 @@
 
 Source runs resolve from the project root; PyInstaller bundles resolve from
 the temporary extraction directory (``sys._MEIPASS``) and the executable
-directory (including the ``_internal`` onedir layout).
+directory (including the ``_internal`` onedir layout); pip/wheel installs
+resolve from ``<prefix>/share/emberdap``.
 """
 from __future__ import annotations
 
 import sys
 from pathlib import Path
+
+from ..support.paths import share_data_dirs
 
 
 def resource_roots() -> list[Path]:
@@ -26,6 +29,7 @@ def resource_roots() -> list[Path]:
         roots.append(Path(__file__).resolve().parents[3])
     except (IndexError, OSError):
         pass
+    roots.extend(share_data_dirs())
     seen: set[Path] = set()
     out: list[Path] = []
     for root in roots:

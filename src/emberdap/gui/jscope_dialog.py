@@ -254,3 +254,9 @@ class JScopeDialog(QDialog):
         self._timer.stop()
         self._cleanup()
         super().closeEvent(event)
+
+    def done(self, result: int) -> None:
+        # Esc / reject() bypasses closeEvent; always stop acquisition first.
+        self._timer.stop()
+        self._cleanup()
+        super().done(result)

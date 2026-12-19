@@ -28,7 +28,14 @@ FIXTURE_PACK = FIXTURE_PACKS / FIXTURE_PACK_NAME
 FIXTURE_PROFILES = ROOT / "profiles"
 UI_EVIDENCE_DIR = ROOT / "build" / "ui-evidence"
 
-_ENV_KEYS = ("EMBERDAP_HOME", "EMBERDAP_PROFILES")
+_ENV_KEYS = (
+    "EMBERDAP_HOME",
+    "EMBERDAP_PACKS",
+    "EMBERDAP_PROFILES",
+    "EMBERDAP_LANG",
+    "EMBERDAP_LANG_DIR",
+    "XDG_CONFIG_HOME",
+)
 
 
 def ensure_src_on_path() -> None:
@@ -106,7 +113,20 @@ def fixture_home(
     tmp = Path(tempfile.mkdtemp(prefix=prefix))
     previous = {key: os.environ.get(key) for key in _ENV_KEYS}
     os.environ["EMBERDAP_HOME"] = str(tmp)
+    os.environ["EMBERDAP_LANG"] = "zh-CN"
+    os.environ["XDG_CONFIG_HOME"] = str(tmp / ".config")
+    os.environ.pop("EMBERDAP_PACKS", None)
+    os.environ.pop("EMBERDAP_LANG_DIR", None)
     os.environ.pop("EMBERDAP_PROFILES", None)
+    try:
+        from emberdap.i18n import peek_translator, reset_translator
+
+        translator = peek_translator()
+        if translator is not None and translator.is_watching:
+            translator.stop_watching()
+        reset_translator()
+    except Exception:  # noqa: BLE001 - translator is optional in core fixtures
+        pass
     patcher = None
     try:
         packs_dir = tmp / "packs"
@@ -131,6 +151,15 @@ def fixture_home(
     finally:
         if patcher is not None:
             patcher.stop()
+        try:
+            from emberdap.i18n import peek_translator, reset_translator
+
+            translator = peek_translator()
+            if translator is not None and translator.is_watching:
+                translator.stop_watching()
+            reset_translator()
+        except Exception:  # noqa: BLE001
+            pass
         for key, value in previous.items():
             if value is None:
                 os.environ.pop(key, None)

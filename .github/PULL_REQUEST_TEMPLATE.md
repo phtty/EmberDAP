@@ -22,4 +22,7 @@
 - [ ] 新增 Profile 通过严格 Schema v2 校验，`id` 与文件名唯一
 - [ ] 涉及 RDP/FAP/SPC 等危险保护位时已配置 `guards` 或说明人工确认流程
 - [ ] 已补充或更新相关测试
+- [ ] 已运行 `scripts/check_i18n.py` 与单元测试（`python -m unittest discover -s tests -p "test_*.py"`）
+- [ ] 涉及 GUI 时已在 Linux 无显示环境（`tests/gui/run_all.py --platform offscreen`）或 Xvfb/XCB 下验证
+- [ ] 涉及打包脚本/平台代码时已运行 `scripts/build.py` 并通过 `--verify-only`
 - [ ] 已更新相关文档与 `CHANGELOG.md`（如适用）

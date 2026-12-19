@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # Copyright (C) 2026 EmberDAP contributors
-"""User support-pack store and lifecycle management.
+"""Support-pack store and lifecycle management.
 
 Imported CMSIS-Packs are stored as compact slim pack directories
 (``manifest.json`` + referenced ``flm/`` files).  Legacy raw ``*.pack`` copies
@@ -20,6 +20,7 @@ from .pack_store import (
     MANIFEST_NAME,
     iter_slim_files,
     iter_slim_packs,
+    legacy_pack_files,
     migrate_legacy_packs as _migrate_legacy_packs,
     parse_pack_source,
     write_slim_pack,
@@ -96,7 +97,7 @@ class SupportPackManager:
         pack are cleaned up without downgrading the slim pack; those notes
         are available in :attr:`last_migration_skipped`.
         """
-        had_legacy = any(self.packs_dir.glob("*.pack"))
+        had_legacy = bool(legacy_pack_files(self.packs_dir))
         skipped: list[tuple[str, str]] = []
         errors = _migrate_legacy_packs(self.packs_dir, skipped=skipped)
         self.last_migration_errors = list(errors)

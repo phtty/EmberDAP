@@ -119,6 +119,7 @@ def main() -> None:
                 btn_refresh = next(b for b in win.findChildren(QPushButton) if b.text() == "刷新")
                 mark(btn_refresh)
                 btn_refresh.click()
+                mark(win.chk_auto_reset)
                 mark(win.dev_combo)
                 win.dev_combo.setCurrentIndex(0)
 
@@ -239,13 +240,11 @@ def main() -> None:
                     act = btn.defaultAction()
                     if act is not None and act.text():
                         toolbar_buttons.append(btn)
-                assert len(toolbar_buttons) >= 17, len(toolbar_buttons)
+                assert len(toolbar_buttons) >= 12, len(toolbar_buttons)
                 file_state["open_multi"] = []  # toolbar open invokes dialog but adds no tabs
                 for btn in toolbar_buttons:
                     act = btn.defaultAction()
                     mark(btn, act)
-                    if act.text() == "清除日志":
-                        win.log("coverage log line")
                     btn.click()
                     QTest.qWait(80)
                 assert not win.log_view.toPlainText().startswith("[") or win.log_view.toPlainText() != ""

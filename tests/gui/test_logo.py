@@ -46,8 +46,10 @@ def test_logo() -> None:
     branding = ROOT / "assets" / "branding"
     assert (ROOT / "logo.jpg").is_file()
     assert (ROOT / "logo.png").is_file()
+    assert (ROOT / "logo.svg").is_file()
     assert (branding / "logo.png").is_file()
     assert (branding / "logo-app.png").is_file()
+    assert (branding / "logo.svg").is_file()
     assert (branding / "background.svg").is_file()
     ico = branding / "logo.ico"
     assert ico.is_file() and ico.read_bytes()[:4] == b"\x00\x00\x01\x00"
@@ -55,6 +57,7 @@ def test_logo() -> None:
     text = (branding / "background.svg").read_text(encoding="utf-8")
     assert "<path" in text and "<image" not in text
     assert QSvgRenderer(str(branding / "background.svg")).isValid()
+    assert QSvgRenderer(str(branding / "logo.svg")).isValid()
 
     logo_img = QImage(str(branding / "logo.png"))
     assert not logo_img.isNull() and logo_img.hasAlphaChannel()

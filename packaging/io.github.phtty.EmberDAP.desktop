@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=EmberDAP
+Comment=Cross-platform CMSIS-DAP flashing and debugging tool
+Exec=emberdap gui
+Icon=emberdap
+Terminal=false
+Categories=Development;Electronics;
+StartupWMClass=EmberDAP

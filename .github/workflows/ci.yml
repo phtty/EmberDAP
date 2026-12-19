@@ -1,0 +1,82 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+
+jobs:
+  linux:
+    name: Linux tests and package verification
+    runs-on: ubuntu-22.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: pyproject.toml
+      - name: Install runtime libraries
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            libegl1 libgl1 libxkbcommon-x11-0 libxcb-cursor0 libxcb-icccm4 \
+            libxcb-image0 libxcb-keysyms1 libxcb-randr0 libxcb-render-util0 \
+            libxcb-shape0 libxcb-xinerama0 libxcb-xkb1 libusb-1.0-0 \
+            libwayland-client0 libwayland-cursor0 libwayland-egl1 \
+            xvfb xauth fonts-dejavu-core fonts-noto-cjk udev
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install . pyinstaller
+      - name: Check i18n and unit tests
+        env:
+          PYTHONIOENCODING: utf-8
+        run: |
+          python scripts/check_i18n.py
+          python -m unittest discover -s tests -p "test_*.py"
+      - name: Run GUI tests
+        env:
+          PYTHONIOENCODING: utf-8
+        run: |
+          python tests/gui/run_all.py --platform offscreen
+      - name: Build and verify distribution
+        run: |
+          python scripts/build.py
+          python scripts/build.py --verify-only
+      - name: Smoke test frozen binary
+        run: |
+          set +e
+          timeout 10 env QT_QPA_PLATFORM=offscreen EMBERDAP_HOME="$(mktemp -d)" \
+            ./dist/EmberDAP/EmberDAP > /tmp/emberdap-smoke.log 2>&1
+          rc=$?
+          set -e
+          if [ "$rc" -ne 124 ]; then
+            echo "frozen binary exited unexpectedly (rc=$rc)"
+            cat /tmp/emberdap-smoke.log || true
+            exit 1
+          fi
+          set +e
+          timeout 10 xvfb-run -a -s "-screen 0 1280x1024x24" \
+            env QT_QPA_PLATFORM=xcb EMBERDAP_HOME="$(mktemp -d)" \
+            ./dist/EmberDAP/EmberDAP > /tmp/emberdap-smoke-xcb.log 2>&1
+          rc=$?
+          set -e
+          if [ "$rc" -ne 124 ]; then
+            echo "frozen binary xcb smoke exited unexpectedly (rc=$rc)"
+            cat /tmp/emberdap-smoke-xcb.log || true
+            exit 1
+          fi
+          echo "frozen binary stayed alive for 10s (offscreen + xcb)"
+
+  verify-udev-rules:
+    name: Verify udev rules
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify udev rules
+        run: |
+          udevadm --version
+          udevadm verify packaging/99-emberdap.rules

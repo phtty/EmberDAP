@@ -15,11 +15,16 @@ import sys
 import time
 import types
 
-import libusb_package  # noqa: F401  (locates the bundled libusb-1.0.dll on Windows)
+try:
+    # pyOCD's pyusb backend prefers libusb_package's bundled library when
+    # available; importing it is optional so system-libusb installs work too.
+    import libusb_package  # noqa: F401
+except ImportError:  # pragma: no cover - falls back to system libusb
+    libusb_package = None  # type: ignore[assignment]
 
 # pyOCD eagerly imports its CMSIS pack subsystem, which imports the optional
 # cmsis_pack_manager native extension. We never use pack management, and the
-# native DLL is awkward to bundle with PyInstaller, so fall back to a tiny stub
+# native extension is awkward to bundle with PyInstaller, so fall back to a tiny stub
 # when the real extension cannot be loaded.
 try:
     import cmsis_pack_manager  # noqa: F401
@@ -65,6 +70,7 @@ class CmsisDapProbe:
     def __init__(self, dev: Any):
         self._dev = dev
         self._open = False
+        self._needs_release = False
         self._connected_port: str | None = None
         self._csw_value = 0x23000052
         self._port_name = "swd"
@@ -88,28 +94,38 @@ class CmsisDapProbe:
         return probe
 
     def open(self) -> None:
-        if not self._open:
+        if self._open:
+            return
+        self._needs_release = True
+        try:
             self._dev.open()
-            self._open = True
+        except Exception:
+            # pyOCD may have claimed the USB interface (and started its RX
+            # thread) before failing its identification phase. Make sure a
+            # half-open probe is released so a retry does not hit EBUSY.
+            self._open = False
+            self._force_close_device()
+            self._needs_release = False
+            raise
+        self._open = True
 
     def close(self) -> None:
         """Best-effort idempotent teardown; never masks the caller's error."""
-        if not self._open:
-            self._connected_port = None
-            return
-        try:
-            if self._connected_port:
-                try:
-                    self._dev.disconnect()
-                except Exception:  # noqa: BLE001 - close must be safe
-                    pass
-        finally:
-            self._connected_port = None
-            self._open = False
+        if self._connected_port:
             try:
-                self._dev.close()
+                self._dev.disconnect()
             except Exception:  # noqa: BLE001 - close must be safe
                 pass
+        self._connected_port = None
+        was_open = self._open or self._needs_release
+        self._open = False
+        self._needs_release = False
+        if was_open:
+            self._force_close_device()
+
+    def _force_close_device(self) -> None:
+        """Release the pyOCD device even after a partially failed open/close."""
+        _release_device(self._dev)
 
     def __enter__(self) -> "CmsisDapProbe":
         self.open()
@@ -127,10 +143,19 @@ class CmsisDapProbe:
             return None
 
     def info(self) -> ProbeInfo:
+        vendor = self.identify(ID.VENDOR)
+        product = self.identify(ID.PRODUCT)
+        # Some probes (for example Horco CMSIS-DAP) return an empty DAP_Info
+        # product/vendor string; the USB descriptor names are still valid and
+        # are also what probe enumeration displays.
+        if not vendor:
+            vendor = getattr(self._dev, "vendor_name", None) or None
+        if not product:
+            product = getattr(self._dev, "product_name", None) or None
         return ProbeInfo(
             unique_id=_safe_unique_id(self._dev),
-            vendor=self.identify(ID.VENDOR),
-            product=self.identify(ID.PRODUCT),
+            vendor=vendor,
+            product=product,
             firmware=self.identify(ID.PRODUCT_FW_VERSION),
             protocol=self.identify(ID.CMSIS_DAP_PROTOCOL_VERSION),
             capabilities=self.identify(ID.CAPABILITIES),
@@ -406,14 +431,41 @@ def _safe_unique_id(dev: Any) -> str:
     during open; reconnect treats a missing id as an error instead of
     guessing another device.
     """
+    return safe_unique_id(dev)
+
+
+def safe_unique_id(dev: Any) -> str:
+    """Best-effort unique id lookup that never leaves a probe half-open."""
     try:
-        return str(dev.get_unique_id())
+        return str(dev.get_unique_id() or "")
     except Exception:
+        opened = False
         try:
             dev.open()
-            return str(dev.get_unique_id())
+            opened = True
+            return str(dev.get_unique_id() or "")
         except Exception:
+            if not opened:
+                _release_device(dev)
             return ""
+        finally:
+            if opened:
+                _release_device(dev)
+
+
+def _release_device(dev: Any) -> None:
+    """Best-effort release of a (possibly half-open) pyOCD DAP device."""
+    if hasattr(dev, "close"):
+        try:
+            dev.close()
+        except Exception:  # noqa: BLE001
+            pass
+    interface = getattr(dev, "_interface", None)
+    if interface is not None and getattr(interface, "closed", True) is False:
+        try:
+            interface.close()
+        except Exception:  # noqa: BLE001
+            pass
 
 
 def _dp_reg(addr: int):

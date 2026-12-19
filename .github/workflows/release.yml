@@ -39,15 +39,14 @@ jobs:
           python -m pip install --upgrade pip
           python -m pip install .
           python -m pip install pyinstaller
-      - name: Run unit tests
+      - name: Check i18n and run unit tests
         shell: pwsh
         env:
           PYTHONIOENCODING: utf-8
         run: |
-          foreach ($p in @("test_core.py","test_support.py","test_runtime.py","test_pack_store.py","test_profile_library.py","test_i18n.py")) {
-            python -m unittest discover -s tests -p $p
-            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          }
+          python scripts/check_i18n.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python -m unittest discover -s tests -p "test_*.py"
       - name: Build executable
         shell: pwsh
         run: python scripts/build.py
@@ -71,7 +70,8 @@ jobs:
 
   build-linux:
     name: Build Linux package
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-22.04
+    timeout-minutes: 30
     outputs:
       version: ${{ steps.version.outputs.version }}
     steps:
@@ -92,26 +92,63 @@ jobs:
           sudo apt-get install -y --no-install-recommends \
             libegl1 libgl1 libxkbcommon-x11-0 libxcb-cursor0 libxcb-icccm4 \
             libxcb-image0 libxcb-keysyms1 libxcb-randr0 libxcb-render-util0 \
-            libxcb-shape0 libxcb-xinerama0 libxcb-xkb1 libusb-1.0-0
+            libxcb-shape0 libxcb-xinerama0 libxcb-xkb1 libusb-1.0-0 \
+            libwayland-client0 libwayland-cursor0 libwayland-egl1 \
+            xvfb xauth fonts-dejavu-core fonts-noto-cjk udev
       - name: Install dependencies
         run: |
           python -m pip install --upgrade pip
           python -m pip install . pyinstaller
-      - name: Run unit tests
+      - name: Check i18n and run unit tests
         env:
           PYTHONIOENCODING: utf-8
         run: |
-          for p in test_core.py test_support.py test_runtime.py test_pack_store.py test_profile_library.py test_i18n.py; do
-            python -m unittest discover -s tests -p "$p"
-          done
+          python scripts/check_i18n.py
+          python -m unittest discover -s tests -p "test_*.py"
+      - name: Run GUI tests
+        env:
+          PYTHONIOENCODING: utf-8
+        run: |
+          python tests/gui/run_all.py --platform offscreen
       - name: Build executable
         run: python scripts/build.py
+      - name: Verify distribution
+        run: |
+          python scripts/build.py --verify-only
+      - name: Smoke test frozen binary
+        run: |
+          set +e
+          timeout 10 env QT_QPA_PLATFORM=offscreen EMBERDAP_HOME="$(mktemp -d)" \
+            ./dist/EmberDAP/EmberDAP > /tmp/emberdap-smoke.log 2>&1
+          rc=$?
+          set -e
+          if [ "$rc" -ne 124 ]; then
+            echo "frozen binary exited unexpectedly (rc=$rc)"
+            cat /tmp/emberdap-smoke.log || true
+            exit 1
+          fi
+          set +e
+          timeout 10 xvfb-run -a -s "-screen 0 1280x1024x24" \
+            env QT_QPA_PLATFORM=xcb EMBERDAP_HOME="$(mktemp -d)" \
+            ./dist/EmberDAP/EmberDAP > /tmp/emberdap-smoke-xcb.log 2>&1
+          rc=$?
+          set -e
+          if [ "$rc" -ne 124 ]; then
+            echo "frozen binary xcb smoke exited unexpectedly (rc=$rc)"
+            cat /tmp/emberdap-smoke-xcb.log || true
+            exit 1
+          fi
+          echo "frozen binary stayed alive for 10s (offscreen + xcb)"
       - name: Package tar.gz
         run: |
           VERSION="${{ steps.version.outputs.version }}"
           cd dist
-          tar -czf "EmberDAP-$VERSION-linux-x86_64.tar.gz" EmberDAP
+          tar --sort=name --mtime='UTC 2026-01-01' --owner=0 --group=0 \
+            --numeric-owner -czf "EmberDAP-$VERSION-linux-x86_64.tar.gz" EmberDAP
           sha256sum "EmberDAP-$VERSION-linux-x86_64.tar.gz" > "EmberDAP-$VERSION-linux-x86_64.tar.gz.sha256"
+          sha256sum -c "EmberDAP-$VERSION-linux-x86_64.tar.gz.sha256"
+          tar -tzf "EmberDAP-$VERSION-linux-x86_64.tar.gz" | grep -q "EmberDAP/packaging/99-emberdap.rules"
+          tar -tzf "EmberDAP-$VERSION-linux-x86_64.tar.gz" | grep -q "EmberDAP/packaging/io.github.phtty.EmberDAP.desktop"
       - name: Upload Linux artifact
         uses: actions/upload-artifact@v4
         with:
@@ -121,9 +158,19 @@ jobs:
             dist/EmberDAP-*-linux-x86_64.tar.gz.sha256
           if-no-files-found: error
 
+  verify-udev-rules:
+    name: Verify udev rules
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify udev rules
+        run: |
+          udevadm --version
+          udevadm verify packaging/99-emberdap.rules
+
   release:
     name: Publish GitHub Release
-    needs: [build-windows, build-linux]
+    needs: [build-windows, build-linux, verify-udev-rules]
     if: startsWith(github.ref, 'refs/tags/v') || inputs.release_tag != ''
     runs-on: ubuntu-latest
     steps:

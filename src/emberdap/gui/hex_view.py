@@ -21,6 +21,7 @@ from PySide6.QtWidgets import (
 )
 
 from ..firmware import FirmwareImage, Segment
+from .file_dialogs import FileDialogService
 from .icons import make_icon
 from .translations import WidgetTranslations
 
@@ -106,6 +107,9 @@ class HexViewWidget(QWidget):
         self.base_edit.setFixedWidth(108)
         self.base_edit.setMaxLength(10)
         self.base_edit.setAlignment(Qt.AlignCenter)
+        self.base_edit.setInputMethodHints(
+            Qt.ImhLatinOnly | Qt.ImhNoPredictiveText
+        )
         self.base_edit.returnPressed.connect(self.change_base)
         bl.addWidget(self.base_edit)
 
@@ -359,7 +363,7 @@ class HexViewWidget(QWidget):
         path = self.doc.path
         if self.doc.fmt == "elf":
             default = str(path.with_suffix(".hex")) if path is not None else (self.doc.filename + ".hex")
-            p, _ = QFileDialog.getSaveFileName(
+            p, selected_filter = QFileDialog.getSaveFileName(
                 self,
                 self._i18n.tr("hex.dialog.export.title"),
                 default,
@@ -367,6 +371,7 @@ class HexViewWidget(QWidget):
             )
             if not p:
                 return
+            p = FileDialogService.ensure_suffix(p, selected_filter, ".hex")
             try:
                 if self.doc.firmware is None:
                     self.doc.build_firmware()
@@ -389,7 +394,7 @@ class HexViewWidget(QWidget):
                 )
             return
         if path is None:
-            p, _ = QFileDialog.getSaveFileName(
+            p, selected_filter = QFileDialog.getSaveFileName(
                 self,
                 self._i18n.tr("hex.save_file"),
                 self.doc.filename,
@@ -397,6 +402,7 @@ class HexViewWidget(QWidget):
             )
             if not p:
                 return
+            p = FileDialogService.ensure_suffix(p, selected_filter, ".bin")
             path = Path(p)
             self.doc.path = path
             self.doc.filename = path.name

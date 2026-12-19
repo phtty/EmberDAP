@@ -63,11 +63,13 @@ def main() -> None:
             assert win.windowTitle() == "EmberDAP · 通用 CMSIS-DAP 烧录与调试工具"
             assert win.act_open.text() == "打开固件(&O)..."
             assert win.act_dark.text() == "深色主题"
+            assert win.act_dark.property("icon_name") == "moon"
             assert win._language_menu.title() == "语言"
             assert win.search_edit.placeholderText() == "输入型号搜索，如 F407ZG / STM32F407"
             tb = win.findChildren(QToolBar)[0]
             labels = [a.text() for a in tb.actions() if a.text()]
-            assert "选项字节" in labels and "清除日志" in labels
+            assert "烧录" in labels and "清除日志" not in labels
+            assert win.chk_auto_reset.isChecked()
             sub = win.findChild(QLabel, "appSubtitle")
             assert sub is not None and sub.text().startswith("通用 CMSIS-DAP")
 
@@ -88,7 +90,7 @@ def main() -> None:
             assert win._language_menu.title() == "Language"
             assert win.search_edit.placeholderText() == "Search, e.g. F407ZG"
             labels = [a.text() for a in tb.actions() if a.text()]
-            assert "Option bytes" in labels and "Clear log" in labels
+            assert "Flash" in labels and "Clear log" not in labels
             assert sub.text() == "Universal CMSIS-DAP flashing and debugging tool · Windows / Linux"
             assert "Language switched: English" in win.log_view.toPlainText()
             assert str(win.settings.value("ui/language")) == "en-US"
@@ -105,9 +107,11 @@ def main() -> None:
             win._apply_theme(True)
             app.processEvents()
             assert win.act_dark.text() == "Light theme"
+            assert win.act_dark.property("icon_name") == "sun"
             win._apply_theme(False)
             app.processEvents()
             assert win.act_dark.text() == "Dark theme"
+            assert win.act_dark.property("icon_name") == "moon"
 
             # Hot reload: user override merges with the built-in en-US pack.
             translator = get_translator()

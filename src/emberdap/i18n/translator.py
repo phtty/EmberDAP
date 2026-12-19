@@ -4,10 +4,11 @@
 from __future__ import annotations
 
 import os
+import re
 from pathlib import Path
 from typing import Iterable, Mapping
 
-from PySide6.QtCore import QFileSystemWatcher, QObject, QTimer, Signal
+from PySide6.QtCore import QFileSystemWatcher, QLocale, QObject, QTimer, Signal
 
 from .catalog import (
     DEFAULT_LOCALE,
@@ -18,6 +19,37 @@ from .catalog import (
     format_message,
     normalize_locale,
 )
+
+_POSIX_LOCALE_RE = re.compile(r"^[A-Za-z]{2,3}(?:[_-][A-Za-z0-9]+)*(?:[.@].*)?$")
+
+
+def system_locale() -> str | None:
+    """Detect the desktop/system UI locale as a normalized locale tag.
+
+    POSIX environment variables take precedence because tests and users can
+    override them explicitly; ``C``/``POSIX`` map to English, and Qt's system
+    locale is used as a cross-platform fallback.
+    """
+    for key in ("LC_ALL", "LC_MESSAGES", "LANG"):
+        value = os.environ.get(key, "").strip()
+        if not value:
+            continue
+        tag = value.split(".", 1)[0].split("@", 1)[0]
+        if tag.upper() in {"C", "POSIX"}:
+            return "en-US"
+        if not _POSIX_LOCALE_RE.match(value):
+            continue
+        normalized = normalize_locale(value)
+        if normalized:
+            return normalized
+    try:
+        for language in QLocale.system().uiLanguages():
+            normalized = normalize_locale(language)
+            if normalized and not normalized.lower().startswith("c"):
+                return normalized
+    except Exception:  # noqa: BLE001 - Qt locale lookup is best effort
+        pass
+    return None
 
 
 class Translator(QObject):
@@ -48,7 +80,11 @@ class Translator(QObject):
         self._explicit_lang_dirs = [Path(d) for d in lang_dirs] if lang_dirs is not None else None
         self._explicit_user_dir = Path(user_dir) if user_dir is not None else None
         env_locale = os.environ.get("EMBERDAP_LANG")
-        self._locale = normalize_locale(locale or env_locale or DEFAULT_LOCALE) or DEFAULT_LOCALE
+        # Core/CLI default stays zh-CN for backwards compatibility; the GUI
+        # explicitly consults system_locale() when no saved/override locale
+        # exists (see MainWindow).
+        preferred = locale or env_locale or DEFAULT_LOCALE
+        self._locale = normalize_locale(preferred) or DEFAULT_LOCALE
         self._catalog = LanguageCatalog.discover(self._scan_dirs())
         resolved = self._catalog.resolve(self._locale)
         self._locale = resolved or DEFAULT_LOCALE
@@ -224,6 +260,11 @@ def get_translator() -> Translator:
     return _translator
 
 
+def peek_translator() -> Translator | None:
+    """Return the existing process-wide translator without creating one."""
+    return _translator
+
+
 def set_translator(translator: Translator | None) -> None:
     """Replace the process-wide translator (primarily for tests/embedding)."""
     global _translator
@@ -243,7 +284,9 @@ def tr(key: str, **params: object) -> str:
 __all__ = [
     "Translator",
     "get_translator",
+    "peek_translator",
     "reset_translator",
     "set_translator",
+    "system_locale",
     "tr",
 ]

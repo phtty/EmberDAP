@@ -90,10 +90,10 @@ class _StubManager:
         if path.name in self.failures:
             raise OSError(f"simulated failure: {path.name}")
         if path.parent.resolve() != self.packs_dir.resolve():
-            raise ValueError("只能移除用户支持包目录中的精简支持包")
+            raise ValueError("只能移除支持包目录中的精简支持包")
         if path.exists():
             if not (path / "manifest.json").is_file():
-                raise ValueError("只能移除用户支持包目录中的精简支持包")
+                raise ValueError("只能移除支持包目录中的精简支持包")
             shutil.rmtree(path)
 
 

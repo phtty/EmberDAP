@@ -1,19 +1,114 @@
-# udev rules for DAPLink/CMSIS-DAP probes on Linux
-# Install: sudo cp 99-emberdap.rules /etc/udev/rules.d/ && sudo udevadm control --reload-rules && sudo udevadm trigger
+# udev rules for CMSIS-DAP / DAPLink probes on Linux
+#
+# Install (system-wide, requires root):
+#   sudo install -m 0644 99-emberdap.rules /etc/udev/rules.d/99-emberdap.rules
+#   sudo udevadm control --reload-rules && sudo udevadm trigger --action=add
+#
+# Access is granted to the active local desktop session through
+# TAG+="uaccess" (systemd-logind). For headless/SSH or logind-less
+# systems, add yourself to a dedicated group and use a local rule with
+# GROUP=<group>, MODE="0660" instead.
 
-# CMSIS-DAP v1 (HID) and v2 (WinUSB/bulk) devices: allow regular users access
-SUBSYSTEM=="usb", ATTR{idVendor}=="0d28", MODE="0666"
-SUBSYSTEM=="usb", ATTR{idVendor}=="0d28", ATTR{idProduct}=="0204", MODE="0666"
-SUBSYSTEM=="usb", ATTR{idVendor}=="0d28", ATTR{idProduct}=="0030", MODE="0666"
-SUBSYSTEM=="hidraw", ATTRS{idVendor}=="0d28", MODE="0666"
+# Arm DAPLink
+SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", ATTR{idVendor}=="0d28", ATTR{idProduct}=="0204", MODE="0660", TAG+="uaccess"
+KERNEL=="hidraw*", SUBSYSTEM=="hidraw", ATTRS{idVendor}=="0d28", ATTRS{idProduct}=="0204", MODE="0660", TAG+="uaccess"
 
-# Horco CMSIS-DAP (test probe)
-SUBSYSTEM=="usb", ATTR{idVendor}=="faed", ATTR{idProduct}=="4873", MODE="0666"
-SUBSYSTEM=="hidraw", ATTRS{idVendor}=="faed", ATTRS{idProduct}=="4873", MODE="0666"
+# Arm mbed DAPLink (legacy)
+SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", ATTR{idVendor}=="0d28", ATTR{idProduct}=="0030", MODE="0660", TAG+="uaccess"
+KERNEL=="hidraw*", SUBSYSTEM=="hidraw", ATTRS{idVendor}=="0d28", ATTRS{idProduct}=="0030", MODE="0660", TAG+="uaccess"
 
-# Common CMSIS-DAP / DAPLink probe vendors
-SUBSYSTEM=="usb", ATTR{idVendor}=="c251", MODE="0666"
-SUBSYSTEM=="hidraw", ATTRS{idVendor}=="c251", MODE="0666"
-SUBSYSTEM=="usb", ATTR{idVendor}=="1366", MODE="0666"
-SUBSYSTEM=="hidraw", ATTRS{idVendor}=="1366", MODE="0666"
-SUBSYSTEM=="usb", ATTR{idVendor}=="0d28", ATTRS{idProduct}=="0204", MODE="0666"
+# Microchip EDBG
+SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", ATTR{idVendor}=="03eb", ATTR{idProduct}=="2111", MODE="0660", TAG+="uaccess"
+KERNEL=="hidraw*", SUBSYSTEM=="hidraw", ATTRS{idVendor}=="03eb", ATTRS{idProduct}=="2111", MODE="0660", TAG+="uaccess"
+
+# Microchip JTAGICE3
+SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", ATTR{idVendor}=="03eb", ATTR{idProduct}=="2140", MODE="0660", TAG+="uaccess"
+KERNEL=="hidraw*", SUBSYSTEM=="hidraw", ATTRS{idVendor}=="03eb", ATTRS{idProduct}=="2140", MODE="0660", TAG+="uaccess"
+
+# Microchip Atmel-ICE
+SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", ATTR{idVendor}=="03eb", ATTR{idProduct}=="2141", MODE="0660", TAG+="uaccess"
+KERNEL=="hidraw*", SUBSYSTEM=="hidraw", ATTRS{idVendor}=="03eb", ATTRS{idProduct}=="2141", MODE="0660", TAG+="uaccess"
+
+# Microchip Power Debugger
+SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", ATTR{idVendor}=="03eb", ATTR{idProduct}=="2144", MODE="0660", TAG+="uaccess"
+KERNEL=="hidraw*", SUBSYSTEM=="hidraw", ATTRS{idVendor}=="03eb", ATTRS{idProduct}=="2144", MODE="0660", TAG+="uaccess"
+
+# Microchip mEDBG
+SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", ATTR{idVendor}=="03eb", ATTR{idProduct}=="2145", MODE="0660", TAG+="uaccess"
+KERNEL=="hidraw*", SUBSYSTEM=="hidraw", ATTRS{idVendor}=="03eb", ATTRS{idProduct}=="2145", MODE="0660", TAG+="uaccess"
+
+# Microchip EDBGC
+SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", ATTR{idVendor}=="03eb", ATTR{idProduct}=="216c", MODE="0660", TAG+="uaccess"
+KERNEL=="hidraw*", SUBSYSTEM=="hidraw", ATTRS{idVendor}=="03eb", ATTRS{idProduct}=="216c", MODE="0660", TAG+="uaccess"
+
+# Microchip nEDBG
+SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", ATTR{idVendor}=="03eb", ATTR{idProduct}=="2175", MODE="0660", TAG+="uaccess"
+KERNEL=="hidraw*", SUBSYSTEM=="hidraw", ATTRS{idVendor}=="03eb", ATTRS{idProduct}=="2175", MODE="0660", TAG+="uaccess"
+
+# Cypress KitProg1/2 (CMSIS-DAP)
+SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", ATTR{idVendor}=="04b4", ATTR{idProduct}=="f138", MODE="0660", TAG+="uaccess"
+KERNEL=="hidraw*", SUBSYSTEM=="hidraw", ATTRS{idVendor}=="04b4", ATTRS{idProduct}=="f138", MODE="0660", TAG+="uaccess"
+
+# Cypress KitProg1/2 (CMSIS-DAP)
+SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", ATTR{idVendor}=="04b4", ATTR{idProduct}=="f148", MODE="0660", TAG+="uaccess"
+KERNEL=="hidraw*", SUBSYSTEM=="hidraw", ATTRS{idVendor}=="04b4", ATTRS{idProduct}=="f148", MODE="0660", TAG+="uaccess"
+
+# Cypress MiniProg4 bulk
+SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", ATTR{idVendor}=="04b4", ATTR{idProduct}=="f151", MODE="0660", TAG+="uaccess"
+KERNEL=="hidraw*", SUBSYSTEM=="hidraw", ATTRS{idVendor}=="04b4", ATTRS{idProduct}=="f151", MODE="0660", TAG+="uaccess"
+
+# Cypress MiniProg4 HID
+SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", ATTR{idVendor}=="04b4", ATTR{idProduct}=="f152", MODE="0660", TAG+="uaccess"
+KERNEL=="hidraw*", SUBSYSTEM=="hidraw", ATTRS{idVendor}=="04b4", ATTRS{idProduct}=="f152", MODE="0660", TAG+="uaccess"
+
+# Cypress KitProg3 HID
+SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", ATTR{idVendor}=="04b4", ATTR{idProduct}=="f154", MODE="0660", TAG+="uaccess"
+KERNEL=="hidraw*", SUBSYSTEM=="hidraw", ATTRS{idVendor}=="04b4", ATTRS{idProduct}=="f154", MODE="0660", TAG+="uaccess"
+
+# Cypress KitProg3 bulk
+SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", ATTR{idVendor}=="04b4", ATTR{idProduct}=="f155", MODE="0660", TAG+="uaccess"
+KERNEL=="hidraw*", SUBSYSTEM=="hidraw", ATTRS{idVendor}=="04b4", ATTRS{idProduct}=="f155", MODE="0660", TAG+="uaccess"
+
+# Cypress KitProg3 bulk (2x UART)
+SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", ATTR{idVendor}=="04b4", ATTR{idProduct}=="f166", MODE="0660", TAG+="uaccess"
+KERNEL=="hidraw*", SUBSYSTEM=="hidraw", ATTRS{idVendor}=="04b4", ATTRS{idProduct}=="f166", MODE="0660", TAG+="uaccess"
+
+# Keil ULINKplus
+SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", ATTR{idVendor}=="c251", ATTR{idProduct}=="2750", MODE="0660", TAG+="uaccess"
+KERNEL=="hidraw*", SUBSYSTEM=="hidraw", ATTRS{idVendor}=="c251", ATTRS{idProduct}=="2750", MODE="0660", TAG+="uaccess"
+
+# NXP LPC-LinkII
+SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", ATTR{idVendor}=="1fc9", ATTR{idProduct}=="0090", MODE="0660", TAG+="uaccess"
+KERNEL=="hidraw*", SUBSYSTEM=="hidraw", ATTRS{idVendor}=="1fc9", ATTRS{idProduct}=="0090", MODE="0660", TAG+="uaccess"
+
+# NXP MCU-Link
+SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", ATTR{idVendor}=="1fc9", ATTR{idProduct}=="0143", MODE="0660", TAG+="uaccess"
+KERNEL=="hidraw*", SUBSYSTEM=="hidraw", ATTRS{idVendor}=="1fc9", ATTRS{idProduct}=="0143", MODE="0660", TAG+="uaccess"
+
+# Vega VT-LinkII
+SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", ATTR{idVendor}=="30cc", ATTR{idProduct}=="9527", MODE="0660", TAG+="uaccess"
+KERNEL=="hidraw*", SUBSYSTEM=="hidraw", ATTRS{idVendor}=="30cc", ATTRS{idProduct}=="9527", MODE="0660", TAG+="uaccess"
+
+# WCH-Link
+SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", ATTR{idVendor}=="1a86", ATTR{idProduct}=="8011", MODE="0660", TAG+="uaccess"
+KERNEL=="hidraw*", SUBSYSTEM=="hidraw", ATTRS{idVendor}=="1a86", ATTRS{idProduct}=="8011", MODE="0660", TAG+="uaccess"
+
+# WCH-Link clone
+SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", ATTR{idVendor}=="2a86", ATTR{idProduct}=="8011", MODE="0660", TAG+="uaccess"
+KERNEL=="hidraw*", SUBSYSTEM=="hidraw", ATTRS{idVendor}=="2a86", ATTRS{idProduct}=="8011", MODE="0660", TAG+="uaccess"
+
+# Horco CMSIS-DAP
+SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", ATTR{idVendor}=="faed", ATTR{idProduct}=="4873", MODE="0660", TAG+="uaccess"
+KERNEL=="hidraw*", SUBSYSTEM=="hidraw", ATTRS{idVendor}=="faed", ATTRS{idProduct}=="4873", MODE="0660", TAG+="uaccess"
+
+# SEGGER J-Link
+SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", ATTR{idVendor}=="1366", ATTR{idProduct}=="0101", MODE="0660", TAG+="uaccess"
+KERNEL=="hidraw*", SUBSYSTEM=="hidraw", ATTRS{idVendor}=="1366", ATTRS{idProduct}=="0101", MODE="0660", TAG+="uaccess"
+
+# SEGGER J-Link OB
+SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", ATTR{idVendor}=="1366", ATTR{idProduct}=="0105", MODE="0660", TAG+="uaccess"
+KERNEL=="hidraw*", SUBSYSTEM=="hidraw", ATTRS{idVendor}=="1366", ATTRS{idProduct}=="0105", MODE="0660", TAG+="uaccess"
+
+# SEGGER J-Link
+SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", ATTR{idVendor}=="1366", ATTR{idProduct}=="1015", MODE="0660", TAG+="uaccess"
+KERNEL=="hidraw*", SUBSYSTEM=="hidraw", ATTRS{idVendor}=="1366", ATTRS{idProduct}=="1015", MODE="0660", TAG+="uaccess"

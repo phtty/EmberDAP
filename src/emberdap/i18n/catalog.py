@@ -35,8 +35,13 @@ class LanguageFileError:
 
 
 def normalize_locale(tag: str) -> str:
-    """Normalize a BCP-47-like tag to ``ll-CC``/``ll-Script`` form."""
-    parts = [part for part in tag.strip().replace("_", "-").split("-") if part]
+    """Normalize a BCP-47-like tag to ``ll-CC``/``ll-Script`` form.
+
+    POSIX locale strings such as ``zh_CN.UTF-8`` or ``sr_RS@latin`` are
+    accepted by stripping the codeset and modifier suffixes first.
+    """
+    cleaned = tag.strip().split(".", 1)[0].split("@", 1)[0]
+    parts = [part for part in cleaned.replace("_", "-").split("-") if part]
     if not parts:
         return ""
     normalized = [parts[0].lower()]
@@ -88,7 +93,7 @@ class LanguagePack:
     def from_file(cls, path: Path) -> "LanguagePack":
         path = Path(path)
         try:
-            text = path.read_text(encoding="utf-8")
+            text = path.read_text(encoding="utf-8-sig")
         except OSError as exc:
             raise LanguagePackError(f"cannot read {path.name}: {exc}") from exc
         try:
@@ -179,7 +184,11 @@ class LanguageCatalog:
             try:
                 if not directory.is_dir():
                     continue
-                files = sorted(directory.glob("*.json"))
+                files = sorted(
+                    path
+                    for path in directory.iterdir()
+                    if path.is_file() and path.suffix.lower() == ".json"
+                )
             except OSError:
                 continue
             for path in files:

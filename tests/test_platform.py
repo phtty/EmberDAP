@@ -189,7 +189,9 @@ class PathResolutionTests(unittest.TestCase):
             exe.write_text("", encoding="utf-8")
             with patch.object(paths_module.sys, "frozen", True, create=True), \
                     patch.object(paths_module.sys, "executable", str(exe)):
-                self.assertEqual(paths_module.app_root_dir(), exe.parent)
+                self.assertEqual(
+                    paths_module.app_root_dir().resolve(), exe.parent.resolve()
+                )
 
     def test_profile_override_precedence(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

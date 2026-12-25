@@ -62,7 +62,7 @@ def main() -> None:
             side_effect=lambda url: opened.append(url.toLocalFile()) or True,
         ):
             dlg.open_packs_dir()
-        assert opened == [str(packs_dir)], opened
+        assert len(opened) == 1 and Path(opened[0]).resolve() == packs_dir.resolve(), opened
         with patch.object(QMessageBox, "question", return_value=QMessageBox.Yes):
             dlg.table.selectRow(0)
             dlg.remove_selected()
